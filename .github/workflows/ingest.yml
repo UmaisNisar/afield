@@ -1,0 +1,81 @@
+name: ingest
+
+# Scheduled ingestion into Neon (TECHNICAL_ARCHITECTURE.md §5). Each source runs only when it is
+# due (its sync_interval: City 6 h, TPL 12 h, Ticketmaster 24 h), then `health` decides the job's
+# result: it fails when an enabled source has had no ok run in 2x its interval, and that failure
+# email is the alert. A single failed source run does not fail the job on its own.
+#
+# Off until the owner sets BOTH the secret NEON_INGEST_URL (the ingest login) and the repository
+# variable INGEST_ENABLED=true (Settings -> Secrets and variables -> Actions -> Variables). Until
+# then the job is skipped, which bills 0 minutes. TICKETMASTER_API_KEY is optional.
+#
+# Minutes (private repo, ~2,000/month): ~1 min setup + build (NuGet cached), plus ~1-2 min when
+# the City's 247 MB feed changed (a 304 skips it) and well under a minute for TPL and Ticketmaster.
+# Estimate 2-4 billed minutes per run x 4 runs/day x 30 days = about 240-480 minutes a month.
+# The pipeline stops starting sources after 14 min. No tests run here: ci-ingest covers them.
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run every enabled source now, ignoring sync_interval"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    if: vars.INGEST_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+    steps:
+      # Second lock: with the variable on but no ingest credentials, stop before checkout and build.
+      # (The CLI also refuses an empty AFIELD_DB_URL before connecting.)
+      - name: Require credentials
+        env:
+          HAS_DB_URL: ${{ secrets.NEON_INGEST_URL != '' }}
+        run: |
+          if [ "$HAS_DB_URL" != "true" ]; then
+            echo "::error::INGEST_ENABLED is true but the NEON_INGEST_URL secret is not set." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('ingest/Directory.Packages.props', 'ingest/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build ingest/Afield.Ingest -c Release
+
+      # A failed source is recorded in source_runs; health below turns lasting failures into an alert.
+      - name: Ingest
+        continue-on-error: true
+        env:
+          AFIELD_DB_URL: ${{ secrets.NEON_INGEST_URL }}
+          TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
+        run: dotnet run --project ingest/Afield.Ingest -c Release --no-build -- ingest --all ${{ inputs.force && '--force' || '' }}
+
+      - name: Health
+        env:
+          AFIELD_DB_URL: ${{ secrets.NEON_INGEST_URL }}
+          TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
+        run: dotnet run --project ingest/Afield.Ingest -c Release --no-build -- health

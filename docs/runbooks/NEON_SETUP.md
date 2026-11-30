@@ -1,0 +1,89 @@
+# Neon setup (owner only)
+
+Claude never writes to Neon. These are the steps the owner runs, in order. Each one is safe to
+repeat.
+
+## 1. Apply the schema (after each merge that adds a migration)
+
+GitHub → Actions → **db-migrate** → Run workflow:
+1. `mode = dry-run` and read the pending list.
+2. `mode = apply`, `confirm = migrate-neon`.
+
+The workflow uses the `NEON_DIRECT_URL` secret (the owner role, direct host, not `-pooler`).
+
+## 2. Create the two login roles (once, after 0003 is applied)
+
+Neon console → project `afield` → **SQL Editor**, database `afield`, role `afield_owner`.
+Generate two strong passwords in your password manager. Don't paste them anywhere else.
+
+```sql
+-- Ingestion: read/write on tables through the afield_write group.
+CREATE ROLE afield_ingest LOGIN PASSWORD '<password 1>' IN ROLE afield_write;
+
+-- Web tier (M3): SELECT on the read-model views only, through afield_read.
+CREATE ROLE afield_web LOGIN PASSWORD '<password 2>' IN ROLE afield_read;
+```
+
+Check that they're least-privilege (both should be `false`):
+
+```sql
+SELECT rolname,
+       pg_has_role(rolname, 'neon_superuser', 'member') AS is_neon_superuser,
+       rolcreaterole
+FROM pg_roles WHERE rolname IN ('afield_ingest', 'afield_web');
+```
+
+Roles made from the Neon console or CLI join `neon_superuser`, which is why these are made with
+SQL instead.
+
+## 3. Store the ingestion connection string
+
+Build the URI from the **direct** host shown in Neon → Connect, not the `-pooler` one:
+
+```
+postgresql://afield_ingest:<password 1>@<direct-host>/afield?sslmode=require
+```
+
+```powershell
+gh secret set NEON_INGEST_URL --repo UmaisNisar/afield   # paste the URI at the prompt
+```
+
+Then switch the scheduled job on. It is skipped, costing 0 Actions minutes, until this repo
+variable is `true`:
+
+```powershell
+gh variable set INGEST_ENABLED --body true --repo UmaisNisar/afield
+```
+
+To pause ingestion later, set it to `false`.
+
+## 4. Ticketmaster (whenever the key arrives)
+
+```powershell
+gh secret set TICKETMASTER_API_KEY --repo UmaisNisar/afield    # paste the key at the prompt
+dotnet user-secrets set TICKETMASTER_API_KEY "<key>" --project ingest/Afield.Ingest   # local runs only
+```
+
+The pipeline registers the Ticketmaster connector only when the key is set.
+
+## 5. First run and checks
+
+GitHub → Actions → **ingest** → Run workflow (`force = true` the first time). Then, in the SQL
+Editor:
+
+```sql
+-- Latest run per source
+SELECT DISTINCT ON (s.key) s.key, r.started_at, r.status, r.fetched, r.created, r.updated,
+       r.unchanged, r.rejected, r.error_summary
+FROM source_runs r JOIN sources s ON s.id = r.source_id
+ORDER BY s.key, r.started_at DESC;
+
+-- M2 exit criterion: at least 150 events in the next 7 days
+SELECT count(DISTINCT event_id) FROM v_feed_candidates WHERE starts_at < now() + interval '7 days';
+```
+
+## Kill switches
+
+```sql
+UPDATE sources SET enabled = false WHERE key = '<source key>';   -- stop a source, no deploy needed
+```

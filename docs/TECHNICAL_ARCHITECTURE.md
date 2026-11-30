@@ -144,21 +144,29 @@ with a 400 and a generic message.
   held in memory.
 - Per-source timeouts and a run budget of ≤ 15 min. Each source run is isolated, so one failure
   doesn't stop the others. A failed run never unlists events (see `EVENT_DATA_MODEL.md` §6).
-- Address geocoding: the City Address Points CSV is downloaded to the runner, cached between runs
-  with `actions/cache`, and matched in memory. Misses go to Photon (1 req/s, cached forever in a
-  `geocode_cache` table).
+- Address geocoding (**deferred in M2**): every M2 source already carries coordinates (City feed
+  98 % via `location_gps`, TPL via the branch dataset join, Ticketmaster venues), so the Address
+  Points + Photon geocoder would have no caller yet. Events without coordinates are rejected and
+  counted (`no_location`). When a source without coordinates arrives (the venue connector), the
+  plan stands: the City Address Points CSV downloaded to the runner, cached between runs with
+  `actions/cache`, and matched in memory, with misses going to Photon (1 req/s, cached forever in
+  `geocode_cache`).
+- Runs per source are gated by `sources.sync_interval` (City 6 h, TPL 12 h, Ticketmaster 24 h), so
+  the 6-hourly cron mostly does conditional GETs. Owner setup steps: `docs/runbooks/NEON_SETUP.md`.
 - Alerting: if a source has no `ok` run in 2× its interval, the workflow fails and GitHub emails
   the owner.
 
 ## 6. Security
 
-- **DB roles** (implemented in M1 as NOLOGIN groups in `0003_roles.sql`): `afield_write`
-  (read/write on tables, for the ingestion login), and `afield_read` (SELECT on tables). The
-  **web login role is not a member of `afield_read`**: in M2 it is granted SELECT on the
-  read-model views only. Login roles and passwords are never in migrations. The owner creates
-  them with SQL handed over at that point (Neon roles created from its console or CLI join
-  `neon_superuser`, so they can't be least-privilege). In M1, the only Neon login is the owner role
-  `afield_owner`, used by the manual `db-migrate` workflow. Secrets live in Actions secrets and
+- **DB roles** (NOLOGIN groups from `0003_roles.sql`, view grants from `0004`): `afield_write`
+  (read/write on tables, for the ingestion login) and `afield_read` (schema USAGE plus SELECT on
+  the four read-model views **only, never on tables**). The web login `afield_web` is a member of
+  `afield_read`, so it can read the views and nothing else. Views run with their owner's rights
+  (`security_invoker = false`), which is what lets them read tables the web role can't.
+  Login roles and passwords are never in migrations: the owner creates `afield_ingest` and
+  `afield_web` with the SQL in `docs/runbooks/NEON_SETUP.md` (Neon roles created from its console
+  or CLI join `neon_superuser`, so they can't be least-privilege). `afield_owner` is used only by
+  the manual `db-migrate` workflow. Secrets live in Actions secrets and
   Vercel env vars, never in the repo.
 - **Input validation:** zod on every route. Ingested HTML is sanitised to plain text, and source
   URLs are validated as `https:` before rendering as links.

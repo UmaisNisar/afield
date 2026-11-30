@@ -24,6 +24,10 @@ public class CliTests
         Assert.Equal(new CliCommand("migrate", true, "x"), Cli.Parse(["migrate", "--dry-run", "--migrations", "x"]));
         Assert.Equal(new CliCommand("status"), Cli.Parse(["status"]));
         Assert.Equal(new CliCommand("ingest"), Cli.Parse(["ingest", "--all"]));
+        Assert.Equal(new CliCommand("ingest", Force: true), Cli.Parse(["ingest", "--all", "--force"]));
+        Assert.Equal(new CliCommand("ingest", SourceKey: "tpl-events", Force: true), Cli.Parse(["ingest", "--source", "tpl-events", "--force"]));
+        Assert.Equal(new CliCommand("reference", Reference: "neighbourhoods"), Cli.Parse(["reference", "neighbourhoods"]));
+        Assert.Equal(new CliCommand("health"), Cli.Parse(["health"]));
     }
 
     [Theory]
@@ -33,6 +37,12 @@ public class CliTests
     [InlineData("migrate", "--all")]
     [InlineData("migrate", "--migrations")]
     [InlineData("status", "--dry-run")]
+    [InlineData("ingest", "--all", "--source", "x")]
+    [InlineData("ingest", "--source")]
+    [InlineData("ingest", "--force")]
+    [InlineData("reference")]
+    [InlineData("reference", "parking")]
+    [InlineData("health", "--all")]
     public async Task Bad_arguments_exit_2_with_usage(params string[] args)
     {
         var (code, _, err) = await RunAsync(args);
@@ -57,15 +67,10 @@ public class CliTests
     public async Task Ingest_with_no_sources_exits_0() => Assert.Equal(Cli.Ok, (await RunAsync(["ingest", "--all"])).Code);
 
     [Fact]
-    public async Task Ingest_isolates_a_failing_source_and_exits_1()
-    {
-        var good = new FakeSource("good", count: 2);
-        var (code, _, _) = await RunAsync(["ingest", "--all"], sources: [new FakeSource("broken", count: -1), good]);
-        Assert.Equal(Cli.Failure, code);
-        Assert.Equal(2, good.Yielded);
-    }
+    public async Task Ingest_an_unregistered_source_exits_2() =>
+        Assert.Equal(Cli.BadArgs, (await RunAsync(["ingest", "--source", "nope"], sources: [new FakeSource("good", 1)])).Code);
 
-    private sealed class FakeSource(string key, int count) : IEventSource
+    internal sealed class FakeSource(string key, int count) : IEventSource
     {
         public string Key => key;
         public int Yielded { get; private set; }
@@ -80,6 +85,80 @@ public class CliTests
                 yield return new SourceEvent { SourceEventId = $"{i}", Title = "t", Occurrences = [new Occurrence(ctx.Clock.UtcNow)] };
             }
         }
+    }
+}
+
+/// <summary>CLI commands that need a migrated database (ingest, health, status).</summary>
+[Collection("postgres")]
+public class CliDatabaseTests : Pipeline.PipelineTest
+{
+    private Task<(int Code, string Out, string Err)> CliAsync(string[] args, IReadOnlyList<IEventSource> sources) =>
+        CliRunAsync(args, sources);
+
+    private async Task<(int Code, string Out, string Err)> CliRunAsync(string[] args, IReadOnlyList<IEventSource> sources)
+    {
+        var (stdout, stderr) = (new StringWriter(), new StringWriter());
+        string? Config(string key) => key == Cli.DbUrlVariable ? ConnectionString : null;
+        var code = await Cli.RunAsync(args, Config, sources, NullLoggerFactory.Instance, stdout, stderr, CancellationToken.None, Http, Clock);
+        return (code, stdout.ToString(), stderr.ToString());
+    }
+
+    [Fact]
+    public async Task Ingest_isolates_a_failing_source_and_exits_1()
+    {
+        await AddSourceAsync("broken");
+        await AddSourceAsync("good");
+        var good = new CliTests.FakeSource("good", count: 2);
+        var (code, _, _) = await CliAsync(["ingest", "--all"], [new CliTests.FakeSource("broken", count: -1), good]);
+        Assert.Equal(Cli.Failure, code);
+        Assert.Equal(2, good.Yielded);
+        Assert.Equal("ok", await ScalarAsync<string>("SELECT r.status::text FROM source_runs r JOIN sources s ON s.id = r.source_id WHERE s.key = 'good'"));
+    }
+
+    [Fact]
+    public async Task Health_exit_codes_follow_the_last_ok_run()
+    {
+        await AddSourceAsync("six", interval: "6 hours");
+        await AddSourceAsync("off", enabled: false);
+        IEventSource[] registered = [new CliTests.FakeSource("six", 0), new CliTests.FakeSource("off", 0)];
+        Task Run(string status, double hoursAgo) => ExecAsync($"""
+            INSERT INTO source_runs (source_id, started_at, finished_at, status)
+            SELECT id, ts, ts, '{status}' FROM sources, (SELECT timestamptz '{Clock.UtcNow.AddHours(-hoursAgo):O}' AS ts) t WHERE key = 'six'
+            """);
+
+        var (code, output, _) = await CliAsync(["health"], registered);
+        Assert.Equal(Cli.Ok, code); // never run yet
+        Assert.Contains("never run", output);
+        Assert.Contains("disabled", output);
+
+        await Run("failed", 7); // first run 7 h ago, no ok run: past its first interval
+        Assert.Equal(Cli.Failure, (await CliAsync(["health"], registered)).Code);
+
+        await Run("ok", 11); // within 2 x 6 h
+        Assert.Equal(Cli.Ok, (await CliAsync(["health"], registered)).Code);
+
+        Clock.Advance(TimeSpan.FromHours(2)); // now 13 h since the ok run
+        (code, output, _) = await CliAsync(["health"], registered);
+        Assert.Equal(Cli.Failure, code);
+        Assert.Contains("FAIL  six", output);
+    }
+
+    [Fact]
+    public async Task Health_ignores_unregistered_sources()
+    {
+        // The seeded ticketmaster row is enabled but never ran; unregistered (no API key) means not checked.
+        await ExecAsync("INSERT INTO source_runs (source_id, started_at) SELECT id, now() - interval '30 days' FROM sources WHERE key = 'ticketmaster'");
+        Assert.Equal(Cli.Ok, (await CliAsync(["health"], [])).Code);
+    }
+
+    [Fact]
+    public async Task Status_prints_the_last_run_per_source()
+    {
+        await AddSourceAsync("good");
+        await CliAsync(["ingest", "--source", "good"], [new CliTests.FakeSource("good", 0)]);
+        var (code, output, _) = await CliAsync(["status"], [new CliTests.FakeSource("good", 0)]);
+        Assert.Equal(Cli.Ok, code);
+        Assert.Matches(@"good\s+\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ\s+ok\s+fetched 0, created 0", output);
     }
 }
 

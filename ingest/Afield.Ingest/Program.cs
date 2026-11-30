@@ -26,4 +26,4 @@ var userSecrets = new Lazy<IConfiguration>(() =>
 string? Config(string key) =>
     Environment.GetEnvironmentVariable(key) is { Length: > 0 } fromEnv ? fromEnv : userSecrets.Value[key];
 
-return await Cli.RunAsync(args, Config, SourceRegistry.All, loggers, Console.Out, Console.Error, cts.Token);
+return await Cli.RunAsync(args, Config, SourceRegistry.Create(Config), loggers, Console.Out, Console.Error, cts.Token);

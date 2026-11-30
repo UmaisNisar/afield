@@ -2,4 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Afield.Domain\Afield.Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Afield.Tests" />
+  </ItemGroup>
 </Project>

@@ -1,8 +1,9 @@
 # Event Data Model, Normalisation, Dedup, Quality
 
 PostgreSQL 18 with PostGIS 3.6 (Neon in prod; the same versions locally). Implemented in
-`db/migrations/0001`–`0003` (M1). All timestamps are `timestamptz`, stored in UTC and presented in
-`America/Toronto`. Geometry is `geography(Point, 4326)`.
+`db/migrations/0001`–`0003` (M1) and `0004_ingestion_and_read_model.sql` (M2: pipeline state
+columns, `dedup_overrides`, source seeds, read-model views). All timestamps are `timestamptz`,
+stored in UTC and presented in `America/Toronto`. Geometry is `geography(Point, 4326)`.
 
 ## 1. Entities
 
@@ -11,7 +12,7 @@ sources ─┬─< source_runs
          └─< source_records >── events ──< event_occurrences
                                   │  └──< event_merge_log
                                   └──> venues ──> neighbourhoods
-parking_facilities   transit_stations   geocode_cache
+parking_facilities   transit_stations   geocode_cache   dedup_overrides
 ```
 
 There are **no user tables in the MVP.** Saves and the interest profile live on the device (see
@@ -27,9 +28,14 @@ There are **no user tables in the MVP.** Saves and the interest profile live on 
 | `licence_note` | text | What we're allowed to show, quoted from the terms |
 | `attribution` | text | Required credit line, displayed on detail |
 | `images_allowed` | bool | Whether we may display source images |
-| `reliability` | real 0–1 | Prior used in quality scoring, tuned by hand |
+| `reliability` | numeric(4,3) 0–1 | Prior used in quality scoring, tuned by hand |
 | `enabled` | bool | Kill switch, with no deploy needed |
 | `sync_interval` | interval | |
+| `http_state` | jsonb, default `{}` | Conditional-GET validators by URL: `{"<url>": {"etag": …, "last_modified": …}}` |
+
+Seeded by `0004` (insert-if-missing, never overwritten): `toronto-open-data-events` (0.900, 6 h),
+`tpl-events` (0.850, 12 h) and `ticketmaster` (0.800, 24 h, images allowed). All three are enabled;
+the pipeline registers Ticketmaster only when an API key is configured.
 
 ### `source_runs` — monitoring
 `id, source_id, started_at, finished_at, status (ok|partial|failed), fetched, created, updated,
@@ -45,6 +51,7 @@ rule "no `ok` run in 2× `sync_interval`".
 | `payload_hash` | Skip reprocessing when unchanged |
 | `source_url`, `ticket_url` | |
 | `first_seen_at`, `last_seen_at` | `last_seen_at` drives the "disappeared from source" detection |
+| `missed_runs` | smallint ≥ 0, default 0. Consecutive successful runs that didn't see the record; the pipeline unlists at 2 (§6) |
 
 Retention: payloads are kept 30 days after the event ends, then trimmed to the id columns only.
 
@@ -76,20 +83,31 @@ Retention: payloads are kept 30 days after the event ends, then trimmed to the i
 | `first_seen_at`, `updated_at` | | |
 | `venue_name`, `neighbourhood_name` | text | Denormalised copies, set by ingestion, because a generated column can't read other tables (M1) |
 | `search` | tsvector | Generated from title, `venue_name`, subcategories, `neighbourhood_name` |
+| `archived_at` | timestamptz | NULL = live. Set by the nightly cleanup (§6); archived events are in no read-model view |
+| `quality_detail` | jsonb | The score components behind `quality` (§5) |
 
 ### `event_occurrences`
 `id, event_id, starts_at, ends_at, all_day bool, effective_ends_at`. `UNIQUE (event_id,
-starts_at)`, so re-ingestion upserts. `effective_ends_at` = `ends_at`, or `starts_at + 3 h` when the
-end is unknown, maintained by a trigger. Range queries and cleanup use it, never the nullable end. Single events have one row. A *run* has one
+starts_at)`, so re-ingestion upserts. `effective_ends_at` = `ends_at`, or, when the end is unknown,
+`starts_at + 24 h` for an all-day slot and `starts_at + 3 h` otherwise (0004), maintained by a
+trigger. Connectors give all-day slots an exact end (the next Toronto midnight, DST-safe). Range queries and cleanup use it, never the nullable end. Single events have one row. A *run* has one
 row spanning its dates, plus optional `hours` text. A *series* has one row per date within the
 next 60 days. Feed queries hit occurrences, not events, so "on today" works for an exhibition
 that opened in October.
 
 ### `venues`
 `id, name, address, geom, neighbourhood_id, kind (gallery, park, bar, theatre…), indoor
-(true|false|mixed|null), accessibility jsonb (sourced only), website, aliases text[]`. Venues
+(true|false|mixed|null), accessibility jsonb (sourced only), website, aliases text[], match_name`.
+`match_name` is the normalised name (normalised by the pipeline), with a GIN trigram index. Venues
 dedupe by normalised name + ≤ 75 m. The `aliases` column absorbs "Massey Hall" / "Allied Music
 Centre – Massey Hall".
+
+### `dedup_overrides`
+`id, source_key_a, source_event_id_a, source_key_b, source_event_id_b, decision ('never_merge'),
+note, created_at`. A pair of source records that must never be merged (§4 step 7). The pair is
+stored ordered, `(key_a, id_a) < (key_b, id_b)`, and is unique. The four pair columns use
+`COLLATE "C"`, so the order is byte-wise (code-point) order whatever the database collation is:
+the pipeline must order the pair the same way (ordinal on the UTF-8 bytes).
 
 ### Reference data
 - `neighbourhoods`: City of Toronto's 158 social-planning neighbourhoods (polygons), plus a
@@ -174,7 +192,7 @@ card. Two different shows at the same venue on the same night stay two cards.
    that has it (venue's own calendar > civic > ticketing aggregator). Exception: `ticket_url`
    prefers the ticketing source.
 7. **Explainability:** every merge or link writes an `event_merge_log` row with the feature values
-   and the score. Unmerging is supported by re-running with a `do_not_merge` pair.
+   and the score. Unmerging is supported by re-running with a `never_merge` row in `dedup_overrides`.
 
 **Tests:** a fixtures file of real anonymised pairs (merge, link and distinct), with precision
 tracked as a test assertion. False merges are worse than misses.
@@ -220,7 +238,12 @@ signal (e.g. on-sale status, "selling fast" flags), it becomes an attribute with
   horizon queries.
 - GiST on `events.geom` for bbox and radius.
 - GIN on `events.search` and on `pg_trgm` (`title gin_trgm_ops`).
-- A partial index `WHERE status = 'scheduled' AND quality >= 0.35` on the feed path.
+- A partial index `WHERE status = 'scheduled' AND quality >= 0.35 AND archived_at IS NULL` on the
+  feed path.
+- `event_merge_log (candidate_event_id)` for `duplicate_group` lookups from either side (with
+  5k links and 29k feed rows locally, the feed view went from 4.0 s to 59 ms).
+- `source_records (source_id, last_seen_at)` for disappearance detection.
+- GIN trigram on `venues.match_name` for venue matching.
 
 Measured volume (2026-11-29, `DATA_SOURCE_RESEARCH.md`): City feed ≈ 160 distinct events in the
 next 7 days and ≈ 310 in 30 days. TPL ≈ 500 titles in 7 days before filtering out child
@@ -229,8 +252,47 @@ capped at 400 per horizon and ranked on the device.
 
 ## 8. Read model (the contract with the web tier)
 
-The web tier never touches tables. It reads versioned views through a login role granted SELECT
-on those views only (created in M2; see `TECHNICAL_ARCHITECTURE.md` §6):
-`v_feed_candidates` (one row per upcoming occurrence with the compact fields and base scores),
-`v_event_detail`, `v_event_status` (for saved-event refresh), and `v_search`. Changing a view's
-columns is a migration plus a contract test in both test suites.
+The web tier never touches tables. It reads four views (created in `0004`) through a login role
+that is a member of `afield_read`, which has SELECT on these views and on no table. The views run
+with their owner's rights (`security_invoker = false`). **The column lists below are frozen:**
+changing one is a new migration plus the contract tests in both suites
+(`ingest/Afield.Tests/ReadModelTests.cs` and M3's web test, which mirrors it).
+
+Rules shared by all four: archived events (`archived_at IS NOT NULL`) never appear; enum columns
+are `text`; times are `timestamptz` (UTC) and are converted to Toronto time only in the web tier;
+times inside JSON are UTC ISO-8601 strings (`2026-12-01T23:00:00Z`); `image` is `events.image`
+only when `image->>'status' = 'ok'`, otherwise NULL; `lat`/`lng` are double precision from `geom`.
+
+**`v_feed_candidates`**: one row per occurrence of a `scheduled` event with `quality >= 0.35`, where
+`effective_ends_at > now()` and `starts_at < now() + 35 days` (so a run that opened last month is
+"on today").
+`occurrence_id bigint, event_id uuid, slug, title, summary, summary_provenance, category,
+subcategories text[], kind, starts_at, ends_at, effective_ends_at, all_day boolean, hours, lat,
+lng, venue_name, neighbourhood_name, price_status, price_min numeric, price_max numeric, currency
+char(3), image jsonb, quality numeric, uniqueness numeric, attributes jsonb (all of them, for
+on-device ranking), duplicate_group uuid`.
+`duplicate_group` is set when the event is in a `possible_duplicate` link (either side): the least
+event id among it and its direct partners. It is pairwise, not transitive, so the web should keep
+two rows with the same group out of one block. NULL when unlinked.
+
+**`v_event_detail`**: one row per live event, any status (a cancelled saved event still resolves).
+`event_id, slug, title, summary, summary_provenance, description, category, subcategories, kind,
+status, venue_name, venue_address, venue_website, lat, lng, neighbourhood_name, price_status,
+price_min, price_max, currency, image, primary_url, ticket_url, fact_attributes jsonb, occurrences
+jsonb, sources jsonb, last_verified_at, quality`.
+- `fact_attributes`: only attributes whose `p` is `source` or `venue` (hard rule 5).
+- `occurrences`: `[{starts_at, ends_at, all_day, hours}]`, occurrences that haven't ended, by
+  start, at most 60. `[]` when nothing is upcoming.
+- `sources`: `[{name, attribution, url}]`, one per linked source record (`url` is the record's
+  `source_url`), most reliable source first.
+
+**`v_event_status`**: every live event, including cancelled and unlisted, for refreshing saves.
+`event_id, title, status, next_starts_at, next_ends_at, last_verified_at`. `next_*` is the earliest
+occurrence that hasn't ended (its start can be in the past for a run in progress); `next_ends_at`
+is the source's end (NULL = unknown). Both NULL means nothing upcoming: move the save to Past.
+
+**`v_search`**: `scheduled` live events with an occurrence that hasn't ended, with no quality
+threshold (low-quality rows are findable only here).
+`event_id, slug, title, category, venue_name, neighbourhood_name, search tsvector, next_starts_at,
+quality`. Filter with `search @@ websearch_to_tsquery('english', $1)` so the GIN index on
+`events.search` is used.

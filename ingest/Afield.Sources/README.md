@@ -1,7 +1,9 @@
 # Afield.Sources
 
-Connectors live here, **one folder per connector** (`Ticketmaster/`, `TorontoOpenData/`, ...).
-No connectors exist yet; the first ones arrive in M2.
+Connectors live here, **one folder per connector**: `CityEvents/` (`toronto-open-data-events`),
+`TplEvents/` (`tpl-events`) and `Ticketmaster/` (`ticketmaster`, registered only when a key exists).
+`Common/` holds the shared helpers: CKAN resource lookup, Toronto-to-UTC conversion and a streaming
+JSON array reader.
 
 ## What a connector is
 
@@ -14,10 +16,11 @@ folder here, a `sources` row and an entry in `SourceRegistry.All` (in
 - `Key` matches `sources.key` (kebab-case, e.g. `toronto-open-data-events`).
 - Convert times to UTC at the boundary: `Occurrence` rejects any non-zero offset.
 - Fill only what the source says. Unknown stays null. Never invent popularity, prices or times.
-- Get HTTP clients from `SourceContext.CreateHttpClient`, never `new HttpClient()`, so every
-  request gets the shared rate limiting, retries, conditional GETs and User-Agent.
+- Make every request through `SourceContext.Http` (`ISourceHttp`), never `new HttpClient()`, so it
+  gets the shared rate limiting, retries, conditional GETs and User-Agent. If the main feed answers
+  304, throw `SourceUnchangedException` before yielding anything.
 - Use `SourceContext.Clock` for "now" and `SourceContext.Log` for logging.
-- Tests use recorded payloads in `Afield.Tests`, never the network.
+- Tests use recorded payloads in `Afield.Tests/Sources/Fixtures`, never the network.
 
 ## Allowlist and robots rules (CLAUDE.md hard rule 2)
 

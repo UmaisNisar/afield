@@ -4,8 +4,9 @@
 aggregates legally usable Toronto event data, ranks it on the device, and helps people leave the
 house.
 
-**Status:** M1 (Foundation) is built: the web shell, the .NET ingestion skeleton, the schema and CI.
-M2 (ingestion) hasn't started. Live shell: https://afield-pink.vercel.app
+**Status:** M1 (Foundation) is merged to `main`. M2 (ingestion: City + TPL + Ticketmaster connectors,
+pipeline, read-model views, `ingest.yml` cron) is built on branch `m2/ingestion`; Ticketmaster waits
+for its API key. Live shell: https://afield-pink.vercel.app
 
 ## Commands
 
@@ -14,7 +15,9 @@ M2 (ingestion) hasn't started. Live shell: https://afield-pink.vercel.app
 | Local DB (no Docker) | `pwsh scripts/local-db.ps1 install` once, then `start` / `stop` / `status`, on `localhost:54320` (user `afield`, pw `afield_dev`, db `afield`) |
 | Local DB (Docker) | `docker compose up -d db` (same port and credentials; Docker can't run on the owner's laptop) |
 | Ingest build / test | `dotnet build ingest` · `dotnet test ingest` (needs the local DB, `AFIELD_TEST_DB_ADMIN_URL=Host=localhost;Port=54320;Username=afield;Password=afield_dev;Database=postgres`) |
-| Migrate local | `$env:AFIELD_DB_URL='postgres://afield:afield_dev@localhost:54320/afield'; dotnet run --project ingest/Afield.Ingest -- migrate` (also `status`, `migrate --dry-run`, `ingest --all`) |
+| Migrate local | `$env:AFIELD_DB_URL='postgres://afield:afield_dev@localhost:54320/afield'; dotnet run --project ingest/Afield.Ingest -- migrate` (also `status`, `migrate --dry-run`) |
+| Ingest local | same `AFIELD_DB_URL`, then `-- ingest --all [--force]`, `-- ingest --source <key>`, `-- reference neighbourhoods`, `-- health` (real keyless feeds; Ticketmaster only if `TICKETMASTER_API_KEY` is set) |
+| Neon setup | **Owner only**, see `docs/runbooks/NEON_SETUP.md` (migrate, login roles, secrets, first run) |
 | Migrate Neon | **Owner only:** GitHub Actions → `db-migrate` → Run workflow (dry-run first, then apply with confirm `migrate-neon`) |
 | Web | in `R:\repos\toronto-discovery\web` (**not** via the C:\ junction, which breaks `next build`): `npm run dev` · `lint` · `typecheck` · `test` · `build` · `e2e` (Playwright, default headless Chromium only) |
 | Deploy web | in `web/`: `vercel deploy --prod --yes --scope umais-nisars-projects` (until Git is connected) |
@@ -39,7 +42,10 @@ M2 (ingestion) hasn't started. Live shell: https://afield-pink.vercel.app
 
 `web/` Next.js 16 PWA · `ingest/` .NET 10 (Domain, Sources, Ingest, Tests) · `db/migrations/` plain
 SQL (never edit an applied migration: the runner refuses changed checksums) · `scripts/` ·
-`docs/` · `.github/workflows/` (ci-ingest, ci-web, db-migrate; the ingest cron arrives in M2).
+`docs/` · `.github/workflows/` (ci-ingest, ci-web, db-migrate, ingest = 6-hourly cron).
+Ingest: `Afield.Domain` (contracts) · `Afield.Sources/<Connector>/` (fetch + parse + map only) ·
+`Afield.Ingest/Rules/` (pure validate/normalise/dedup/quality/merge) · `Afield.Ingest/Pipeline/`
+(DB writes) · `Afield.Ingest/Http/` (the only HTTP client connectors may use).
 
 ## Services
 

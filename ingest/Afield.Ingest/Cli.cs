@@ -1,10 +1,16 @@
 using System.Globalization;
 using Afield.Domain;
+using Afield.Ingest.Http;
+using Afield.Ingest.Pipeline;
+using Afield.Ingest.Reference;
 using Microsoft.Extensions.Logging;
 
 namespace Afield.Ingest;
 
-internal sealed record CliCommand(string Name, bool DryRun = false, string? MigrationsDir = null);
+/// <param name="SourceKey">For <c>ingest --source</c>; null with <c>ingest --all</c>.</param>
+/// <param name="Reference">For <c>reference</c>: which data set (only <c>neighbourhoods</c>).</param>
+internal sealed record CliCommand(
+    string Name, bool DryRun = false, string? MigrationsDir = null, string? SourceKey = null, bool Force = false, string? Reference = null);
 
 internal sealed class UsageException(string message) : Exception(message);
 
@@ -19,10 +25,14 @@ internal static class Cli
         Usage: Afield.Ingest <command> [options]
 
           migrate [--dry-run] [--migrations <dir>]   Apply (or list) pending db/migrations
-          status                                     List applied migrations and registered sources
-          ingest --all                               Run the pipeline over every registered source
+          status                                     Applied migrations, registered sources, last run per source
+          ingest --all [--force]                     Run every registered, enabled source that is due
+          ingest --source <key> [--force]            Run one source (--force ignores sync_interval)
+          reference neighbourhoods                   Load the City's 158 neighbourhoods (ingest does this when empty)
+          health                                     Exit 1 if an enabled source has no ok run within 2x its interval
 
         Connection: AFIELD_DB_URL (Postgres URI or keyword form), or user-secrets for local use.
+        Ticketmaster runs only when TICKETMASTER_API_KEY is set.
         Timeouts (seconds): AFIELD_MIGRATE_TIMEOUT_SECONDS (300), AFIELD_MIGRATE_LOCK_TIMEOUT_SECONDS (60).
         Exit codes: 0 ok, 1 failure, 2 bad arguments.
         """;
@@ -32,10 +42,11 @@ internal static class Cli
         if (args.Length == 0) throw new UsageException("No command given.");
         var command = args[0];
         if (command is "-h" or "--help" or "help") return new CliCommand("help");
-        if (command is not ("migrate" or "status" or "ingest")) throw new UsageException($"Unknown command '{command}'.");
+        if (command is not ("migrate" or "status" or "ingest" or "reference" or "health"))
+            throw new UsageException($"Unknown command '{command}'.");
 
-        bool dryRun = false, all = false;
-        string? migrationsDir = null;
+        bool dryRun = false, all = false, force = false;
+        string? migrationsDir = null, sourceKey = null, reference = null;
         for (var i = 1; i < args.Length; i++)
         {
             switch (args[i])
@@ -45,16 +56,25 @@ internal static class Cli
                     migrationsDir = i + 1 < args.Length ? args[++i] : throw new UsageException("--migrations needs a directory.");
                     break;
                 case "--all" when command == "ingest": all = true; break;
+                case "--force" when command == "ingest": force = true; break;
+                case "--source" when command == "ingest":
+                    sourceKey = i + 1 < args.Length ? args[++i] : throw new UsageException("--source needs a source key.");
+                    break;
+                case "neighbourhoods" when command == "reference" && reference is null: reference = args[i]; break;
                 default: throw new UsageException($"Unknown option '{args[i]}' for '{command}'.");
             }
         }
-        if (command == "ingest" && !all) throw new UsageException("ingest needs --all (single-source runs come later).");
-        return new CliCommand(command, dryRun, migrationsDir);
+        if (command == "ingest" && all == (sourceKey is not null)) throw new UsageException("ingest needs exactly one of --all or --source <key>.");
+        if (command == "reference" && reference is null) throw new UsageException("reference needs a data set: neighbourhoods.");
+        return new CliCommand(command, dryRun, migrationsDir, sourceKey, force, reference);
     }
 
+    /// <param name="http">The shared HTTP layer; null builds the real one (tests pass a fake).</param>
+    /// <param name="clock">Null = the system clock.</param>
     public static async Task<int> RunAsync(
         string[] args, Func<string, string?> config, IReadOnlyList<IEventSource> sources,
-        ILoggerFactory loggers, TextWriter stdout, TextWriter stderr, CancellationToken ct)
+        ILoggerFactory loggers, TextWriter stdout, TextWriter stderr, CancellationToken ct,
+        ISourceHttpFactory? http = null, IClock? clock = null)
     {
         CliCommand cmd;
         try { cmd = Parse(args); }
@@ -96,11 +116,51 @@ internal static class Cli
                     await stdout.WriteLineAsync(sources.Count == 0
                         ? "Sources: none registered."
                         : $"Sources: {string.Join(", ", sources.Select(s => s.Key))}");
+                    if (applied.Any(m => m.Version >= 4)) await WriteLastRunsAsync(config, stdout, ct);
                     return Ok;
                 }
 
-                default: // ingest --all
-                    return await new IngestPipeline(sources, log, new SystemClock()).RunAllAsync(ct) ? Ok : Failure;
+                case "health":
+                    return await Health.CheckAsync(ConnectionStrings.ToNpgsql(config(DbUrlVariable)), sources,
+                        clock ?? new SystemClock(), stdout, ct) ? Ok : Failure;
+
+                case "reference":
+                {
+                    using var owned = http is null ? new SharedHttp(log) : null;
+                    await new NeighbourhoodsLoader(ConnectionStrings.ToNpgsql(config(DbUrlVariable)), http ?? owned!, log).LoadAsync(ct);
+                    return Ok;
+                }
+
+                default: // ingest
+                {
+                    if (cmd.SourceKey is { } key && sources.All(s => s.Key != key))
+                    {
+                        await stderr.WriteLineAsync($"Unknown or unregistered source '{key}'. Registered: {string.Join(", ", sources.Select(s => s.Key))}");
+                        return BadArgs;
+                    }
+                    if (sources.Count == 0)
+                    {
+                        log.LogInformation("No sources registered; nothing to ingest");
+                        return Ok;
+                    }
+
+                    var connection = ConnectionStrings.ToNpgsql(config(DbUrlVariable));
+                    using var owned = http is null ? new SharedHttp(log) : null;
+                    var layer = http ?? owned!;
+                    var ok = true;
+                    if (await NeighbourhoodsLoader.IsEmptyAsync(connection, ct))
+                    {
+                        try { await new NeighbourhoodsLoader(connection, layer, log).LoadAsync(ct); }
+                        catch (Exception e) when (e is not OperationCanceledException)
+                        {
+                            ok = false; // events still ingest, just without a neighbourhood
+                            log.LogError(e, "Neighbourhoods load failed: {Reason}", e.Message);
+                        }
+                    }
+                    ok &= await new IngestPipeline(connection, sources, layer, log, clock ?? new SystemClock())
+                        .RunAsync(cmd.SourceKey, cmd.Force, ct);
+                    return ok ? Ok : Failure;
+                }
             }
         }
         catch (MigrationApplyException e)
@@ -120,6 +180,17 @@ internal static class Cli
             log.LogError(e, "Command {Command} failed: {Reason}", cmd.Name, e.Message);
             return Failure;
         }
+    }
+
+    private static async Task WriteLastRunsAsync(Func<string, string?> config, TextWriter stdout, CancellationToken ct)
+    {
+        await using var conn = await Db.OpenAsync(ConnectionStrings.ToNpgsql(config(DbUrlVariable)), ct);
+        var runs = await new IngestStore(conn, ct).LastRunsAsync();
+        await stdout.WriteLineAsync(runs.Count == 0 ? "Last runs: none." : "Last runs:");
+        foreach (var r in runs)
+            await stdout.WriteLineAsync(
+                $"  {r.Key,-26} {Times.Utc(r.StartedAt):yyyy-MM-dd HH:mm:ss}Z  {r.Status ?? "running",-8} " +
+                $"fetched {r.Fetched}, created {r.Created}, updated {r.Updated}, unchanged {r.Unchanged}, rejected {r.Rejected}");
     }
 
     private static int Seconds(Func<string, string?> config, string name, int fallback) =>

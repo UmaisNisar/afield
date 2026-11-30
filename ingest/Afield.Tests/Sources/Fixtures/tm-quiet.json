@@ -1,0 +1,14 @@
+{
+  "_embedded": {
+    "events": [
+      {
+        "name": "Quiet Window Event",
+        "id": "QuietB2",
+        "url": "https://www.ticketmaster.ca/quiet/event/2",
+        "dates": { "start": { "localDate": "2026-12-20", "localTime": "15:00:00", "dateTime": "2026-12-20T20:00:00Z" }, "status": { "code": "rescheduled" } },
+        "classifications": [ { "primary": true, "segment": { "name": "Arts & Theatre" }, "genre": { "name": "Fine Art" } } ]
+      }
+    ]
+  },
+  "page": { "size": 200, "totalElements": 1, "totalPages": 1, "number": 0 }
+}

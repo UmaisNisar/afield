@@ -14,17 +14,16 @@ public interface IEventSource
 
 /// <summary>What the pipeline hands a connector for one run.</summary>
 /// <param name="SourceKey">The connector's key.</param>
-/// <param name="CreateHttpClient">
-/// Placeholder. M2 replaces it with the shared HTTP layer (per-source rate limit, retries with
-/// jitter, conditional GETs, identifying User-Agent, robots.txt checks). Connectors must not
-/// create their own HttpClient.
+/// <param name="Http">
+/// The shared HTTP layer (see <see cref="ISourceHttp"/>). Connectors must not create their own
+/// HttpClient.
 /// </param>
 /// <param name="Log">Structured log, already scoped with the source key.</param>
 /// <param name="Clock">Current time; use this, never DateTimeOffset.UtcNow, so tests can pin it.</param>
-/// <param name="CancellationToken">Cancelled when the whole run's time budget is spent.</param>
+/// <param name="CancellationToken">Cancelled when the source's time budget is spent.</param>
 public sealed record SourceContext(
     string SourceKey,
-    Func<HttpClient> CreateHttpClient,
+    ISourceHttp Http,
     ISourceLog Log,
     IClock Clock,
     CancellationToken CancellationToken);
