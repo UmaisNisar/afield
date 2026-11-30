@@ -1,0 +1,126 @@
+/*
+ * Floating chrome (UX_DESIGN §0/§2). Fixed geometry: capsule height, bottom offset and the ✦
+ * position never change. Compact mode only collapses the label width (the one scroll animation
+ * DESIGN_SYSTEM §10 allows); the capsule's left edge, height and bottom stay put.
+ */
+.bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--capsule-bottom);
+  z-index: var(--z-chrome);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: calc(var(--column-max) + var(--pad-left) + var(--pad-right));
+  margin-inline: auto;
+  padding-left: var(--pad-left);
+  padding-right: var(--pad-right);
+  pointer-events: none;
+}
+
+.bar > * {
+  pointer-events: auto;
+}
+
+.capsule {
+  flex: none;
+  height: var(--capsule-height);
+  padding: var(--capsule-pad);
+  border-radius: var(--r-pill);
+  box-shadow: var(--elev-2);
+}
+
+.items {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: var(--capsule-item-width);
+  height: 100%;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  text-decoration: none;
+  transition:
+    width var(--d-base) var(--ease-out),
+    transform var(--d-fast) var(--ease-out);
+}
+
+.item:active {
+  transform: scale(var(--press-scale));
+}
+
+.item[aria-current="page"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.label {
+  font-size: var(--t-micro-size); /* 12 px: the floor */
+  line-height: var(--t-micro-line);
+  font-weight: 600;
+  white-space: nowrap;
+  max-height: var(--t-micro-line);
+  transition:
+    opacity var(--d-base) var(--ease-out),
+    max-height var(--d-base) var(--ease-out);
+}
+
+.capsule[data-compact] .item {
+  width: var(--capsule-item-compact-width);
+}
+
+.capsule[data-compact] .label {
+  opacity: 0;
+  max-height: 0;
+}
+
+/* The ✦: a glass halo around an accent disc. It is an action, not a destination. */
+.surprise {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--surprise-size);
+  height: var(--surprise-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  box-shadow: var(--elev-2);
+}
+
+.surpriseDisc {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+
+.surprise:active .surpriseDisc {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item,
+  .label,
+  .surpriseDisc {
+    transition-property: opacity;
+  }
+  .surprise:active .surpriseDisc {
+    transform: none;
+  }
+}

@@ -1,0 +1,173 @@
+.screen {
+  padding-top: calc(var(--safe-top) + var(--s-6));
+  padding-bottom: var(--chrome-clearance);
+}
+
+.lede {
+  margin-top: var(--s-3);
+  color: var(--ink-2);
+}
+
+.section {
+  margin-top: var(--block-gap);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.sectionTitle,
+.tTitle {
+  font-family: var(--font-display);
+  font-size: var(--t-title-size);
+  line-height: var(--t-title-line);
+  font-weight: 600;
+  font-variation-settings: var(--t-title-axes);
+}
+
+.sampleTag {
+  flex: none;
+  padding: 2px var(--s-2);
+  border-radius: var(--r-xs);
+  background: var(--marquee);
+  color: var(--ink);
+  font-size: var(--t-micro-size);
+  line-height: var(--t-micro-line);
+  font-weight: 600;
+  letter-spacing: var(--t-micro-tracking);
+  text-transform: uppercase;
+}
+
+.tFeature {
+  font-family: var(--font-display);
+  font-size: var(--t-feature-size);
+  line-height: var(--t-feature-line);
+  font-weight: 600;
+  font-variation-settings: var(--t-feature-axes);
+}
+
+.tCard {
+  font-size: var(--t-card-size);
+  line-height: var(--t-card-line);
+  font-weight: 600;
+}
+
+.tMeta,
+.small {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatch {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.swatch code {
+  font-size: var(--t-meta-size);
+  font-weight: 600;
+}
+
+.chipColour {
+  height: 48px;
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.posterGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.posterCell {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  container-type: inline-size;
+}
+
+.glassDemo {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  container-type: inline-size;
+}
+
+.glassRow {
+  position: absolute;
+  inset: var(--s-3) var(--s-3) auto;
+  display: flex;
+  justify-content: space-between;
+}
+
+.glassRight {
+  display: flex;
+  gap: var(--s-2);
+}
+
+/* 2-up carousel; card width 72 % of the viewport per §6 */
+.carousel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(72vw, 400px);
+  gap: var(--s-4);
+  margin-inline: calc(-1 * var(--pad-left)) calc(-1 * var(--pad-right));
+  padding-inline: var(--pad-left) var(--pad-right);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--pad-left);
+  scrollbar-width: none;
+}
+
+.carousel > * {
+  scroll-snap-align: start;
+}

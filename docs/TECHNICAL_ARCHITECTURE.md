@@ -1,0 +1,199 @@
+# Technical Architecture
+
+**Status:** proposed and awaiting owner approval. The decision in §1 deviates from the brief's
+default ("ASP.NET Core REST API + Hangfire"), and the reasons are given there. Evidence for every
+service choice is in `docs/research/PLATFORM_SERVICES.md` (verified 2026-11-29).
+
+## 1. The key decision: no always-on API in the MVP
+
+### What the research found
+- **Render Free** stops a .NET service after 15 idle minutes, and waking it takes about a minute.
+  That's an unacceptable first load for a "decide in 40 seconds" app.
+- **Hangfire can't schedule while the host sleeps** (Hangfire's own docs). Keeping the host awake
+  means Hangfire.PostgreSql polls every 15 s, which stops **Neon Free** from ever scaling to zero.
+  That's roughly 182 CU-hours a month against a 100 CU-hour allowance, so the database would be
+  suspended around day 16.
+- The only $0 always-on .NET hosts are Azure F1 (60 CPU-minutes a day, "production not supported")
+  or none. Fly.io's smallest machine costs about $2.19 a month.
+
+### Recommended shape (Option A)
+
+```
+          GitHub Actions cron (every 6 h)
+                     │  runs
+                     ▼
+     ┌───────────────────────────────┐     writes      ┌───────────────────────┐
+     │ .NET 10 ingestion worker      │ ──────────────▶ │ Neon Postgres +       │
+     │ connectors → normalise →      │                 │ PostGIS (Free)        │
+     │ geocode → dedup → quality →   │                 │ read model: SQL views │
+     │ enrich → expire               │                 └──────────┬────────────┘
+     └───────────────────────────────┘                            │ read-only role
+                                                                  ▼
+                           ┌───────────────────────────────────────────────────┐
+                           │ Next.js 16 on Vercel Hobby                        │
+                           │ • route handlers read Neon (serverless driver)    │
+                           │ • responses cached (revalidate 10 min) at the CDN │
+                           │ • candidate sets: ~150–400 events per horizon     │
+                           └──────────────────────┬────────────────────────────┘
+                                                  │ JSON (cacheable, anonymous)
+                                                  ▼
+                           ┌───────────────────────────────────────────────────┐
+                           │ PWA on the phone                                  │
+                           │ • personal ranking + slate composition (TS)       │
+                           │ • profile, signals, saves in IndexedDB            │
+                           │ • MapLibre + OpenFreeMap tiles                    │
+                           └───────────────────────────────────────────────────┘
+```
+
+- **.NET keeps the heavy, testable domain work:** connectors, normalisation, geocoding, dedup,
+  quality, enrichment and expiry. This is the part where C#'s typing and xUnit pay off most.
+- **No .NET API process at runtime.** The web tier reads a small, explicit read model (SQL views)
+  through a read-only Postgres role. **The contract between the two halves is the schema of those
+  views**, versioned in migrations and checked by a contract test.
+- **Personal ranking runs on the device.** The server sends an anonymous candidate set, already
+  scored on *non-personal* features (quality, uniqueness, timing). The phone adds relevance,
+  proximity, the bandit allocation and diversity. Effects:
+  - First load never waits on a cold API, and the candidate JSON is CDN-cached and shared by all
+    users.
+  - The profile **never leaves the device**, which is stronger privacy than the earlier
+    "send the profile per request" design.
+  - One ranking implementation (TypeScript) serves feed, map and Surprise, unit-tested with Vitest.
+- **Neon stays mostly asleep:** it wakes for ingestion runs (~4 × 10 min a day) and for CDN cache
+  misses. Estimate: < 25 CU-hours a month.
+
+### Alternatives (owner's call)
+
+| Option | Shape | Cost | Downsides |
+|---|---|---|---|
+| **A (recommended)** | Above | $0 | Ranking in TS, not C#. The "backend API" is Next route handlers. |
+| B (ORBIT pattern) | ASP.NET Core API on Render Free behind Next's fetch cache, with ingestion still on Actions | $0 | Cold starts on cache misses (~1 min), two hops, and personal ranking still has to be client-side or slow |
+| C | ASP.NET Core API always on (Fly.io smallest, or Render Starter) | ~$2–7 a month | Costs money, and always-on DB polling pushes Neon past its free tier, so it needs Supabase or a paid DB |
+
+Option A grows naturally into B or C later: the domain library is already .NET, so adding
+`Afield.Api` (for accounts, sync or natural-language search) is an extra project, not a rewrite.
+
+## 2. Repository layout (monorepo)
+
+```
+afield/
+├── web/                         Next.js 16 + React 19 + TypeScript (PWA)
+│   ├── src/app/                 routes: / (Discover), /map, /saved, /e/[id]/[slug]
+│   ├── src/app/api/             route handlers: candidates, event, events-by-ids, search, weather
+│   ├── src/lib/ranking/         pure TS: score, slate, bandit, explanations (Vitest)
+│   ├── src/lib/profile/         IndexedDB signal log + profile folding
+│   ├── src/lib/db/              read-only queries against the read-model views
+│   ├── src/components/          design-system components (no UI kit)
+│   ├── src/styles/tokens.css    DESIGN_SYSTEM.md tokens
+│   └── e2e/                     Playwright (default headless Chromium only)
+├── ingest/                      .NET 10 solution
+│   ├── Afield.Domain/           event model, normalisation, dedup, quality (no I/O)
+│   ├── Afield.Sources/          one folder per connector (IEventSource)
+│   ├── Afield.Ingest/           console host: pipeline, geocoding, DB writes, migrations runner
+│   └── Afield.Tests/            xUnit: domain + connector fixtures (recorded payloads, no network)
+├── db/migrations/               numbered plain SQL (schema, views, roles)
+├── docker-compose.yml           local PostGIS (postgis/postgis:18-3.6, host port 54320)
+├── docs/
+└── .github/workflows/           ci-ingest.yml + ci-web.yml (path-filtered), db-migrate.yml
+                                 (manual, owner-run), ingest.yml (cron, added in M2)
+```
+
+## 3. Stack choices
+
+| Concern | Choice | Why |
+|---|---|---|
+| Web framework | Next.js 16 (App Router), React 19, TypeScript strict | Brief's default, and the owner's other projects use it |
+| Styling | CSS custom properties (tokens) + CSS Modules, no UI kit | The brief requires a custom design. Tailwind is optional later, but tokens come first. |
+| Sheets and gestures | **Changed in M1:** our own `Sheet` built on the native `<dialog>` element (inert background, Escape, focus return, swipe down on the handle). No `vaul` dependency. The map's 3-detent sheet will be a separate component in M4. | Fewer dependencies and native accessibility. iOS Safari's close animation is instant (no `allow-discrete` support); the open animation runs. |
+| Map | MapLibre GL JS v5 + OpenFreeMap vector tiles, with a warm style JSON in the repo and the tile URL in config | Keyless, unlimited, commercial OK. Fallback: Protomaps Toronto PMTiles on GitHub Pages. |
+| DB driver (web) | `@neondatabase/serverless` (HTTP) | Works in Vercel functions without pooling problems |
+| Ingestion data access | Npgsql + Dapper, raw SQL upserts | Bulk upserts and PostGIS SQL are clearer than an ORM here |
+| Migrations | Plain SQL files applied by a ~50-line runner in `Afield.Ingest` (tracks a `schema_migrations` table) | One source of truth that both halves can read |
+| Geometry | PostGIS `geography(Point,4326)`, `ST_DWithin`, `ST_Covers` (geography has no `ST_Contains`) | |
+| Local DB | Postgres 18 + PostGIS 3.6 on `localhost:54320`, either Docker `postgis/postgis:18-3.6` (`docker compose up -d db`) or, where Docker can't run, the portable build from `scripts/local-db.ps1` (no admin rights; the owner's laptop has virtualization disabled) | Matches prod (changed in M1 from 17-3.5 because Neon created the project on PG18) |
+| Prod DB | Neon Free, project `afield` (`super-wind-04910223`), aws-us-east-1, **PG18 + PostGIS 3.6**, compute fixed at 0.25 CU | 100 CU-h, 1 GB. Don't load the 525k address points into it. |
+| Scheduler | GitHub Actions cron (private repo, $12 of included minutes, about 1,200 min/month needed) | No always-on host needed |
+| Weather | ECCC MSC GeoMet City Page Weather (commercial use OK), cached 30 min | Open-Meteo's free tier is non-commercial |
+| AI (Phase 7) | Batch classification at ingestion only: Claude Haiku 5.5 Batch (~$0.08 per full reclassify) or Gemini Flash-Lite free tier | Never per request. Results stored with `ai:` provenance. |
+| Logging | .NET: `Microsoft.Extensions.Logging` JSON console (Actions logs) plus a `source_runs` table. Web: Vercel logs with a coordinate-scrubbing middleware | |
+
+## 4. Read-model API (Next route handlers)
+
+| Route | Returns | Cache |
+|---|---|---|
+| `GET /api/candidates?h=today\|week\|month&f=…` | ≤ 400 compact events `{id, t, cat, sub[], start, end, lat, lng, nbhd, price, img, q, u, setting, …}` with non-personal base scores | CDN 10 min (`s-maxage=600, stale-while-revalidate=3600`) |
+| `GET /api/e/{id}` | Full detail: description, venue, occurrences, parking nearby, transit station, source attribution | CDN 30 min |
+| `POST /api/events/by-ids` | Status refresh for saved ids (≤ 200 ids) | No cache. The body holds only ids. |
+| `GET /api/search?q=` | Title, venue and neighbourhood matches (tsvector + trigram) | CDN 5 min per query |
+| `GET /api/weather` | ECCC Toronto now + 24 h | CDN 30 min |
+| `GET /api/neighbourhoods` | Simplified polygons (static) | Build-time static |
+
+Map queries reuse `/api/candidates` (the whole of Toronto is small), filtering the viewport
+client-side. If Month candidates grow past ~1,500, add `bbox=` and server-side clustering.
+
+Validation: every query parameter is parsed with a schema (zod), and unknown values are rejected
+with a 400 and a generic message.
+
+## 5. Ingestion runtime
+
+- `ingest.yml`: cron `0 */6 * * *` (plus manual dispatch). Steps: checkout, set up .NET, run
+  `dotnet run --project ingest/Afield.Ingest -c Release -- ingest --all`. The connection string comes from an Actions secret (`NEON_INGEST_URL`,
+  a write role).
+- City feed (247 MB JSON, no gzip, no datastore): a conditional GET (`If-None-Match` with the ETag)
+  skips unchanged runs. Otherwise stream-parse with `Utf8JsonReader` over the response stream,
+  keep only occurrences from today onward, and group by `submission_id`. The 247 MB file is never
+  held in memory.
+- Per-source timeouts and a run budget of ≤ 15 min. Each source run is isolated, so one failure
+  doesn't stop the others. A failed run never unlists events (see `EVENT_DATA_MODEL.md` §6).
+- Address geocoding: the City Address Points CSV is downloaded to the runner, cached between runs
+  with `actions/cache`, and matched in memory. Misses go to Photon (1 req/s, cached forever in a
+  `geocode_cache` table).
+- Alerting: if a source has no `ok` run in 2× its interval, the workflow fails and GitHub emails
+  the owner.
+
+## 6. Security
+
+- **DB roles** (implemented in M1 as NOLOGIN groups in `0003_roles.sql`): `afield_write`
+  (read/write on tables, for the ingestion login), and `afield_read` (SELECT on tables). The
+  **web login role is not a member of `afield_read`**: in M2 it is granted SELECT on the
+  read-model views only. Login roles and passwords are never in migrations. The owner creates
+  them with SQL handed over at that point (Neon roles created from its console or CLI join
+  `neon_superuser`, so they can't be least-privilege). In M1, the only Neon login is the owner role
+  `afield_owner`, used by the manual `db-migrate` workflow. Secrets live in Actions secrets and
+  Vercel env vars, never in the repo.
+- **Input validation:** zod on every route. Ingested HTML is sanitised to plain text, and source
+  URLs are validated as `https:` before rendering as links.
+- **Content Security Policy:** self, plus OpenFreeMap tiles, allowlisted image hosts
+  (Ticketmaster CDN, Wikimedia), and the ECCC API (server-side only).
+- **No user data on the server** (`PRIVACY.md`), so there's no auth surface in the MVP.
+  Rate-limit `POST /api/events/by-ids` per IP at the platform edge.
+
+## 7. Images (constrained by rights, see `DESIGN_SYSTEM.md` §7)
+
+| Source | Display? | How |
+|---|---|---|
+| Ticketmaster | Yes, as their API supplies them for display (confirm the branding guide on key signup) | Use their provided sizes directly. No re-hosting. |
+| City Festivals & Events | **Not yet.** The image URL pattern is unknown, and OGL excludes third-party rights in organiser uploads | Poster fallback. Ask Open Data for the URL pattern and rights position. |
+| TPL | No. Only 78 generic category icons | Poster fallback |
+| Venue sites (JSON-LD) | No by default (facts only) | Poster fallback |
+| Wikimedia Commons venue photos | Yes, with attribution (CC licences) | Curated per venue, as a "venue photo" fallback for the 100 most common venues |
+
+**Consequence:** at MVP most cards will show either a venue photo or a typographic poster, not
+an event photo. The design treats the poster as a first-class card face, not an error state.
+
+## 8. Performance budget
+
+| Metric | Budget (iPhone 12-class, 4G) |
+|---|---|
+| LCP (Discover, cold) | ≤ 2.5 s |
+| JS on Discover (gz) | ≤ 150 KB. MapLibre (~220 KB gz) is lazy-loaded on the Map tab only. |
+| Candidate payload (gz) | ≤ 60 KB per horizon |
+| Ranking on device | ≤ 15 ms for 400 candidates |
+| Interaction to next paint | ≤ 200 ms |
+
+## 9. Costs and triggers
+
+$0 at MVP. Everything that would start costing money is in `PLATFORM_SERVICES.md`, "Costs money
+when…". The most likely triggers:
+1. The app becomes commercial (ads, subscriptions), so Vercel Pro is needed ($20 a month).
+2. An always-on API is needed (accounts, sync), so Option C applies.
+3. Ingestion minutes exceed the private-repo allowance (about 2,000 minutes against ~1,200 needed).

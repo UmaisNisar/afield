@@ -1,0 +1,48 @@
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  height: 32px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  background: var(--paper-raised);
+  color: var(--ink-2);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--d-fast) var(--ease-out),
+    color var(--d-fast) var(--ease-out),
+    transform var(--d-fast) var(--ease-out);
+}
+
+.chip[aria-pressed="true"] .pill {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--paper);
+}
+
+.chip:active .pill {
+  transform: scale(var(--press-scale));
+}
+
+.chip:focus-visible {
+  outline: none;
+}
+
+.chip:focus-visible .pill {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

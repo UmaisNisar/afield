@@ -1,0 +1,36 @@
+.save {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.save[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.save[data-pop] svg {
+  animation: pop var(--d-save-pop) var(--ease-spring);
+}
+
+.glass {
+  color: var(--ink);
+}
+
+@keyframes pop {
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save[data-pop] svg {
+    animation: none;
+  }
+}

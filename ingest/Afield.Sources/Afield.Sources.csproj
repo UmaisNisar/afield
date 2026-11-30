@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Afield.Domain\Afield.Domain.csproj" />
+  </ItemGroup>
+</Project>

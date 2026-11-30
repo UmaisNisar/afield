@@ -1,0 +1,193 @@
+/* Reserved aspect boxes: the media never changes the card's size. */
+.media {
+  position: relative;
+  overflow: hidden;
+  background: var(--paper-sunk);
+  container-type: inline-size;
+}
+
+.media > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.ratio45 {
+  aspect-ratio: 4 / 5;
+}
+
+.ratio32 {
+  aspect-ratio: 3 / 2;
+  border-radius: var(--r-md);
+}
+
+.thumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-sm);
+}
+
+/* The title link covers the card; other controls (the heart) sit above it. */
+.stretched {
+  text-decoration: none;
+}
+
+.stretched::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.stretched:focus-visible {
+  outline: none;
+}
+
+.stretched:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.save {
+  position: relative;
+  z-index: 2;
+}
+
+.cardTitle {
+  font-size: var(--t-card-size);
+  line-height: var(--t-card-line);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.meta {
+  margin-top: 2px;
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.clamp1,
+.clamp2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.clamp1 {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.clamp2 {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Feature */
+.feature {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  box-shadow: var(--elev-1);
+}
+
+.featureText {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-12) var(--s-5) var(--s-5);
+  background: var(--scrim);
+  color: #fff;
+}
+
+.featureTitle {
+  font-family: var(--font-display);
+  font-size: var(--t-feature-size);
+  line-height: var(--t-feature-line);
+  font-weight: 600;
+  font-variation-settings: var(--t-feature-axes);
+}
+
+.featureMeta {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Standard */
+.standard {
+  position: relative;
+}
+
+.textRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+
+.textRow .save {
+  margin: -10px -10px 0 0;
+}
+
+/* Row */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding-block: var(--s-3);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Spontaneous ticket: two notches cut where the stub meets the body. */
+.ticket {
+  --notch: 9px;
+  position: relative;
+  display: flex;
+  border-radius: var(--r-md);
+  background: var(--paper-raised);
+  box-shadow: inset 0 0 0 1px var(--rule); /* an outer shadow would be cut off by the mask */
+  mask:
+    radial-gradient(circle var(--notch) at 57px 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at 57px 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+}
+
+.stub {
+  flex: none;
+  width: 56px;
+  border-radius: var(--r-md) 0 0 var(--r-md);
+  background: var(--marquee);
+  border-right: 2px dashed rgba(28, 25, 21, 0.25);
+}
+
+.ticketBody {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s-4);
+}
+
+.startsIn {
+  font-family: var(--font-display);
+  font-size: var(--t-title-size);
+  line-height: var(--t-title-line);
+  font-weight: 600;
+  font-variation-settings: var(--t-title-axes);
+  color: var(--ink);
+}

@@ -1,0 +1,72 @@
+.tablist {
+  display: flex;
+  gap: var(--s-5);
+  height: var(--hit);
+}
+
+.tab {
+  position: relative;
+  height: var(--hit); /* 44 pt hit area */
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--t-card-size);
+  line-height: var(--t-card-line);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/*
+ * Reserve the bold width so selecting a tab (500 → 600) never nudges its neighbours: an invisible
+ * bold copy of the label sets the minimum width. The "/ ''" alt text keeps it out of the
+ * accessible name.
+ */
+.label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.label::after {
+  content: attr(data-label) / "";
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Accent underline: one of the few places the accent is allowed (UX_DESIGN §0.1) */
+.tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition:
+    opacity var(--d-base) var(--ease-out),
+    transform var(--d-base) var(--ease-out);
+}
+
+.tab[aria-selected="true"]::after {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab::after {
+    transform: none;
+  }
+}

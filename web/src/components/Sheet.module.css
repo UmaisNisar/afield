@@ -1,0 +1,144 @@
+.sheet {
+  --drag: 0px;
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: calc(var(--column-max) + 2 * var(--gutter));
+  max-height: none;
+  height: calc(var(--sheet-small) + var(--safe-bottom));
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--elev-2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateY(var(--drag));
+  opacity: 1;
+  transition:
+    transform var(--d-slow) var(--ease-spring),
+    opacity var(--d-base) var(--ease-out),
+    overlay var(--d-slow) allow-discrete,
+    display var(--d-slow) allow-discrete;
+}
+
+.sheet:not([open]) {
+  display: none;
+  transform: translateY(100%);
+}
+
+@starting-style {
+  .sheet[open] {
+    transform: translateY(100%);
+  }
+}
+
+.sheet[data-detent="medium"] {
+  height: calc(var(--sheet-medium) + var(--safe-bottom));
+}
+
+.sheet[data-detent="large"] {
+  height: var(--sheet-large);
+}
+
+.sheet[data-dragging] {
+  transition: none;
+}
+
+.sheet::backdrop {
+  background: rgba(28, 25, 21, 0.28);
+  opacity: 1;
+  transition:
+    opacity var(--d-base) var(--ease-out),
+    overlay var(--d-base) allow-discrete,
+    display var(--d-base) allow-discrete;
+}
+
+.sheet:not([open])::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  .sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* Reduce Motion: a fade, no slide or spring */
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet:not([open]),
+  .sheet[open] {
+    transform: none;
+  }
+  .sheet:not([open]) {
+    opacity: 0;
+  }
+  @starting-style {
+    .sheet[open] {
+      transform: none;
+      opacity: 0;
+    }
+  }
+}
+
+.handleArea {
+  flex: none;
+  touch-action: none;
+  padding: var(--s-2) var(--s-5) var(--s-2);
+  cursor: grab;
+}
+
+.grabber {
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 0 auto var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--rule);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: var(--hit);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--t-title-size);
+  line-height: var(--t-title-line);
+  font-weight: 600;
+  font-variation-settings: var(--t-title-axes);
+}
+
+.close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  margin-right: calc(-1 * var(--s-2));
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.close:active {
+  background: var(--press-overlay);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain; /* §12 */
+  padding: var(--s-2) var(--s-5) calc(var(--s-6) + var(--safe-bottom));
+  color: var(--ink-2);
+}

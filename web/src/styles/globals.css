@@ -1,0 +1,131 @@
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none; /* §12: none on the root */
+  /* Classic (desktop) scrollbars: keep the gutter on pages that don't scroll, so the centred chrome
+     never shifts between Discover and Map. */
+  scrollbar-gutter: stable;
+  background: var(--paper);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--t-body-size);
+  line-height: var(--t-body-line);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A modal sheet is open: the page behind must not scroll. overflow: hidden keeps the stable
+   gutter reserved, so the chrome doesn't shift when the scrollbar goes away. */
+:root:has(dialog[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+}
+
+/* §11: 2 px accent ring, 2 px offset, never removed */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * §5 Glass, for floating controls only. The blur lives on a ::before behind the content and is
+ * ONE var-driven declaration (Lightning CSS drops a prefixed/unprefixed pair whose values differ).
+ * Fallbacks come from the tokens (reduced transparency, high contrast, no backdrop-filter).
+ * Do not put opacity/filter on a .glass element: that makes it a backdrop root and kills the blur.
+ */
+/* :where() keeps this at zero specificity so a component can make a glass element fixed. */
+:where(.glass) {
+  position: relative;
+  z-index: 0; /* a stacking context, so the ::before at -1 sits behind the content */
+  background: transparent;
+}
+
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-tint);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-rim), inset 0 0 0 1px var(--glass-edge);
+  pointer-events: none;
+}
+
+/* The screen column: gutters plus safe areas, 560 px max on desktop */
+.column {
+  width: 100%;
+  max-width: calc(var(--column-max) + var(--pad-left) + var(--pad-right));
+  margin-inline: auto;
+  padding-left: var(--pad-left);
+  padding-right: var(--pad-right);
+}
+
+.hero-title {
+  font-family: var(--font-display);
+  font-size: var(--t-hero-size);
+  line-height: var(--t-hero-line);
+  font-weight: var(--t-hero-weight);
+  font-variation-settings: var(--t-hero-axes);
+  letter-spacing: -0.01em;
+}
+
+.eyebrow {
+  font-size: var(--t-micro-size);
+  line-height: var(--t-micro-line);
+  font-weight: 600;
+  letter-spacing: var(--t-micro-tracking);
+  text-transform: uppercase;
+}

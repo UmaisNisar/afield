@@ -1,0 +1,131 @@
+/* Every header row has a fixed height, so a new title, horizon or filter never moves anything. */
+.screen {
+  padding-top: calc(var(--safe-top) + var(--s-2));
+  padding-bottom: var(--chrome-clearance);
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--hit);
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-size: 1.5rem; /* 24 px: the serif stays at 20 px or more */
+  line-height: 1;
+  font-weight: 600;
+  font-variation-settings: "opsz" 48, "SOFT" 50;
+  letter-spacing: -0.02em;
+}
+
+.actions {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.header {
+  container-type: inline-size;
+}
+
+/*
+ * One line at a fixed height. The size scales with the column so the widest titles fit:
+ * "Tonight in Toronto" is about 10.3 em, "Coming up in September" about 10.8 em.
+ */
+.header .title {
+  font-size: min(var(--t-hero-size), 100cqi / 10.4);
+  height: var(--t-hero-line);
+  margin-top: var(--s-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabs {
+  position: relative;
+  margin-top: var(--s-2);
+}
+
+/* Marks the tabs' bottom edge for the compact-header observer. Out of flow: no layout effect. */
+.sentinel {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.chips {
+  display: flex;
+  gap: var(--s-2);
+  height: var(--hit);
+  margin-top: var(--s-1);
+  margin-inline: calc(-1 * var(--pad-left)) calc(-1 * var(--pad-right));
+  padding-inline: var(--pad-left) var(--pad-right);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+/* The feed body reserves a full screen, so the header can scroll away and nothing reflows. */
+.feed {
+  min-height: calc(100svh - var(--safe-top) - var(--compact-header-height));
+  margin-top: var(--block-gap);
+}
+
+.header .title[data-long] {
+  font-size: min(var(--t-hero-size), 100cqi / 10.9);
+}
+
+.feed:focus-visible {
+  outline-offset: var(--s-2);
+}
+
+/* The empty state stays in view under the compact header instead of scrolling off. */
+.fade {
+  position: sticky;
+  top: calc(var(--safe-top) + var(--compact-header-height) + var(--s-8));
+  animation: fade-in var(--d-base) var(--ease-out);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.compactHeader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-header);
+  height: calc(var(--safe-top) + var(--compact-header-height));
+  padding-top: calc(var(--safe-top) + (var(--compact-header-height) - var(--hit)) / 2);
+  border-radius: 0;
+  /* Slides, never fades: opacity on a .glass element turns its blur off mid-animation. */
+  visibility: hidden;
+  transform: translateY(-100%);
+  transition:
+    transform var(--d-base) var(--ease-out),
+    visibility 0s linear var(--d-base);
+}
+
+.compactHeader[data-visible] {
+  visibility: visible;
+  transform: none;
+  transition: transform var(--d-base) var(--ease-out);
+}
+
+/* Reduce Motion: no slide; it simply appears (an opacity fade would switch the blur off). */
+@media (prefers-reduced-motion: reduce) {
+  .compactHeader,
+  .compactHeader[data-visible] {
+    transition: none;
+  }
+}

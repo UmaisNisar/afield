@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Afield.Domain/Afield.Domain.csproj" />
+  <Project Path="Afield.Sources/Afield.Sources.csproj" />
+  <Project Path="Afield.Ingest/Afield.Ingest.csproj" />
+  <Project Path="Afield.Tests/Afield.Tests.csproj" />
+</Solution>

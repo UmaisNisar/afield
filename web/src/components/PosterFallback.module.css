@@ -1,0 +1,54 @@
+.poster {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--s-4);
+  overflow: hidden;
+  /* The bottom scrim keeps the small venue/date text readable on every hue (§7: ≥ 45 % ink). */
+  background:
+    linear-gradient(to top, rgba(28, 25, 21, 0.5), rgba(28, 25, 21, 0) 45%),
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.14), transparent 60%),
+    var(--poster-hue);
+  color: #fff;
+}
+
+.word {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 11cqi, 4rem); /* 24 px floor: serif stays at 20 px or more */
+  line-height: 0.95;
+  font-weight: 600;
+  font-variation-settings: "opsz" 144, "SOFT" 50;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word; /* only a word that cannot fit at all breaks */
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+}
+
+/* Glass circles (44 px + 16 px inset) sit over the top band: keep the word below it. */
+.clearTop {
+  justify-content: flex-end;
+  gap: var(--s-3);
+  padding-top: calc(44px + var(--s-4) * 2);
+}
+
+.thumb {
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.initial {
+  font-family: var(--font-display);
+  font-size: 1.75rem; /* 28 px: the serif never goes below 20 */
+  line-height: 1;
+  font-weight: 600;
+  font-variation-settings: "opsz" 48, "SOFT" 50;
+}

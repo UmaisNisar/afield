@@ -1,0 +1,47 @@
+name: ci-ingest
+
+# .NET ingestion worker + SQL migrations. Runs only when that half changes,
+# to keep within the private-repo Actions allowance (see docs/TECHNICAL_ARCHITECTURE.md §9).
+on:
+  push:
+    branches: [main]
+    paths: ["ingest/**", "db/**", ".github/workflows/ci-ingest.yml"]
+  pull_request:
+    paths: ["ingest/**", "db/**", ".github/workflows/ci-ingest.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-ingest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_USER: afield
+          POSTGRES_PASSWORD: afield_ci
+          POSTGRES_DB: afield
+        ports: ["54320:5432"]
+        options: >-
+          --health-cmd "pg_isready -U afield"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      AFIELD_TEST_DB_ADMIN_URL: "Host=localhost;Port=54320;Username=afield;Password=afield_ci;Database=postgres"
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build
+        run: dotnet build ingest -c Release
+      - name: Test
+        run: dotnet test ingest -c Release --no-build

@@ -1,0 +1,22 @@
+# Local development database only. Defaults are dev-only values, documented in .env.example.
+services:
+  db:
+    # Matches production (Neon PG18 + PostGIS 3.6).
+    image: postgis/postgis:18-3.6
+    environment:
+      POSTGRES_DB: ${AFIELD_DB_NAME:-afield}
+      POSTGRES_USER: ${AFIELD_DB_USER:-afield}
+      POSTGRES_PASSWORD: ${AFIELD_DB_PASSWORD:-afield_dev}
+    ports:
+      - "127.0.0.1:${AFIELD_DB_PORT:-54320}:5432" # loopback only: never expose the dev DB
+    volumes:
+      # PG18 images keep data under /var/lib/postgresql/<major>/docker, so mount the parent.
+      - afield-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  afield-db:

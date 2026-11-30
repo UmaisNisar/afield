@@ -1,0 +1,180 @@
+/*
+ * Afield design tokens: the single source for docs/DESIGN_SYSTEM.md values.
+ * Components read these; they never hard-code a colour, size or duration.
+ */
+:root {
+  color-scheme: light;
+
+  /* §1 Colour (light, primary) */
+  --paper: #f5efe6;
+  --paper-raised: #fbf8f3;
+  --paper-sunk: #ece4d8;
+  --ink: #1c1915;
+  --ink-2: #4a443c;
+  --ink-3: #6f675c;
+  --rule: rgba(28, 25, 21, 0.1);
+  --accent: #bf3f22;
+  --accent-ink: #ffffff;
+  --lake: #1e5a6a;
+  --ravine: #4b7447;
+  --marquee: #e3a03a; /* fill only; ink text on it */
+
+  /* §1 Category hues: markers and small tags only, never large fills */
+  --cat-music: #7a3eb1;
+  --cat-arts: #1e5a6a;
+  --cat-stage: #b23a55;
+  --cat-food: #c4642a;
+  --cat-outdoors: #4b7447;
+  --cat-learn: #8a6d1e;
+  --cat-community: #2f6fb0;
+  --cat-family: #c0507a;
+
+  /* §2 Typography (rem-based so Dynamic Type scales it) */
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-ui: var(--font-instrument), -apple-system, "SF Pro Text", "Segoe UI Variable Text", system-ui,
+    sans-serif;
+  --t-hero-size: 2.125rem; /* 34 / 38, opsz 72, SOFT 50, wt 560 */
+  --t-hero-line: 2.375rem;
+  --t-hero-weight: 560;
+  --t-hero-axes: "opsz" 72, "SOFT" 50;
+  --t-feature-size: 1.75rem; /* 28 / 32, opsz 48, wt 600 */
+  --t-feature-line: 2rem;
+  --t-feature-axes: "opsz" 48, "SOFT" 50;
+  --t-title-size: 1.375rem; /* 22 / 27, opsz 30, wt 600 */
+  --t-title-line: 1.6875rem;
+  --t-title-axes: "opsz" 30, "SOFT" 50;
+  --t-card-size: 1.0625rem; /* 17 / 22, wt 600 */
+  --t-card-line: 1.375rem;
+  --t-body-size: 1rem; /* 16 / 24 */
+  --t-body-line: 1.5rem;
+  --t-meta-size: 0.875rem; /* 14 / 19, wt 500, tabular */
+  --t-meta-line: 1.1875rem;
+  --t-micro-size: 0.75rem; /* 12 / 16, wt 600, +0.04em, uppercase. The floor: nothing smaller. */
+  --t-micro-line: 1rem;
+  --t-micro-tracking: 0.04em;
+
+  /* §3 Spacing (4 pt base) and layout */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --gutter: 20px;
+  --column-max: 560px;
+  --block-gap: var(--s-8);
+  --row-gap: var(--s-3);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --pad-left: calc(var(--gutter) + var(--safe-left));
+  --pad-right: calc(var(--gutter) + var(--safe-right));
+  --hit: 44px; /* minimum touch target */
+
+  /* Chrome geometry (fixed; nothing here depends on content) */
+  --capsule-height: 62px;
+  --capsule-item-width: 76px;
+  --capsule-item-compact-width: 52px;
+  --capsule-pad: 4px;
+  --capsule-bottom: max(12px, var(--safe-bottom));
+  --surprise-size: 62px;
+  --chrome-clearance: calc(var(--capsule-height) + var(--capsule-bottom) + var(--s-6));
+  --compact-header-height: 52px;
+
+  /* Sheet detents: fixed heights, never content-sized */
+  --sheet-small: min(288px, 70svh);
+  --sheet-medium: min(480px, 80svh);
+  --sheet-large: 88svh;
+
+  /* §4 Shape */
+  --r-xs: 6px;
+  --r-sm: 12px;
+  --r-md: 18px;
+  --r-lg: 26px;
+  --r-pill: 999px;
+
+  /* §5 Elevation and material */
+  --elev-1: 0 1px 2px rgba(28, 25, 21, 0.06), 0 6px 16px -8px rgba(28, 25, 21, 0.18);
+  --elev-2: 0 12px 40px -12px rgba(28, 25, 21, 0.28);
+  --glass-tint: rgba(251, 248, 243, 0.72);
+  --glass-filter: blur(20px) saturate(1.4);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --glass-edge: var(--rule);
+  --scrim: linear-gradient(to top, rgba(28, 25, 21, 0.78) 0%, rgba(28, 25, 21, 0.5) 40%, rgba(28, 25, 21, 0) 75%);
+
+  /* §10 Motion */
+  --d-fast: 120ms;
+  --d-base: 200ms;
+  --d-slow: 320ms;
+  --d-save-pop: 160ms; /* the save heart: 1 → 1.15 → 1 (UX_DESIGN §4) */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: linear(0, 0.22 7%, 0.6 16%, 0.92 26%, 1.06 36%, 1.08 44%, 1.05 54%, 1.01 66%, 0.995 80%, 1);
+
+  /* §11 Interaction */
+  --press-scale: 0.98;
+  --press-overlay: rgba(28, 25, 21, 0.04);
+  --focus-ring: 2px solid var(--accent);
+  --focus-offset: 2px;
+  --disabled-opacity: 0.4;
+
+  /* Layers */
+  --z-header: 20;
+  --z-chrome: 30;
+}
+
+@media (max-width: 359.98px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
+/*
+ * §1 Dark: token-ready, not shipped in the MVP. Nothing sets data-theme yet.
+ * Only the values the design doc gives; ink-2/ink-3/sunk/glass need design work (and a contrast
+ * re-check) before this is switched on.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #14120f;
+  --paper-raised: #1d1a16;
+  --ink: #f2ece3;
+  --accent: #e8603f;
+  --image-dim: rgba(0, 0, 0, 0.06);
+}
+
+/* §5 Glass fallbacks, driven by the tokens so every glass surface follows */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-tint: var(--paper-raised);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-tint: var(--paper-raised);
+    --glass-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --glass-tint: var(--paper-raised);
+    --glass-filter: none;
+    --glass-edge: var(--ink);
+    --rule: rgba(28, 25, 21, 0.4);
+  }
+}
+
+/* §10 Reduce Motion: everything becomes a short opacity fade */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --d-base: 120ms;
+    --d-slow: 120ms;
+    --ease-spring: linear;
+    --press-scale: 1;
+  }
+}

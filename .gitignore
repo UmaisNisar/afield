@@ -1,0 +1,33 @@
+# secrets
+.env
+.env.*
+!.env.example
+**/appsettings.*.local.json
+.claude/settings.local.json
+
+# node / next
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# data downloads (City feeds, address points) - never commit
+data/
+*.pmtiles
+
+# Vercel CLI link (project/org ids, per machine)
+.vercel/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vs/
+.idea/

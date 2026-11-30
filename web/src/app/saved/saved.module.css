@@ -1,0 +1,13 @@
+.screen {
+  padding-top: calc(var(--safe-top) + var(--s-2) + var(--hit));
+  padding-bottom: var(--chrome-clearance);
+}
+
+.title {
+  height: var(--t-hero-line);
+  margin-top: var(--s-2);
+}
+
+.body {
+  margin-top: var(--block-gap);
+}

@@ -1,0 +1,37 @@
+.circle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+
+.circle:active {
+  transform: scale(var(--press-scale));
+}
+
+.flat {
+  background: var(--paper-sunk);
+}
+
+.glass {
+  box-shadow: var(--elev-1);
+}
+
+/* Dim the glyph, not the button: opacity on a glass element would switch its blur off. */
+.circle[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.circle[aria-disabled="true"] > svg {
+  opacity: var(--disabled-opacity);
+}
+
+.circle[aria-disabled="true"]:active {
+  transform: none;
+}

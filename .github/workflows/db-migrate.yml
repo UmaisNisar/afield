@@ -1,0 +1,51 @@
+name: db-migrate
+
+# Applies db/migrations to the production Neon database. Manual only: the owner runs it
+# (Actions -> db-migrate -> Run workflow), so that no automation writes to a non-local database
+# on its own. Uses the direct (non-pooled) connection because the runner takes an advisory lock.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run lists pending migrations; apply runs them"
+        type: choice
+        options: [dry-run, apply]
+        default: dry-run
+      confirm:
+        description: "Type 'migrate-neon' to allow apply"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AFIELD_DB_URL: ${{ secrets.NEON_DIRECT_URL }}
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - name: Guard
+        if: inputs.mode == 'apply' && inputs.confirm != 'migrate-neon'
+        run: |
+          echo "Refusing to apply: confirm input must be 'migrate-neon'." >&2
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Pending migrations
+        run: dotnet run --project ingest/Afield.Ingest -c Release -- migrate --dry-run
+      - name: Apply
+        if: inputs.mode == 'apply'
+        run: dotnet run --project ingest/Afield.Ingest -c Release -- migrate
+      - name: Status
+        if: inputs.mode == 'apply'
+        run: dotnet run --project ingest/Afield.Ingest -c Release -- status
