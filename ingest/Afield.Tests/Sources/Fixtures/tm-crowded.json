@@ -1,0 +1,14 @@
+{
+  "_embedded": {
+    "events": [
+      {
+        "name": "Crowded Window Event",
+        "id": "CrowdedA1",
+        "url": "https://www.ticketmaster.ca/crowded/event/1",
+        "dates": { "start": { "localDate": "2026-12-01", "localTime": "19:00:00", "dateTime": "2026-12-02T00:00:00Z" }, "status": { "code": "offsale" } },
+        "classifications": [ { "primary": true, "segment": { "name": "Film" }, "genre": { "name": "Documentary" } } ]
+      }
+    ]
+  },
+  "page": { "size": 200, "totalElements": 1500, "totalPages": 8, "number": 0 }
+}

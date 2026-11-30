@@ -1,54 +1,154 @@
 using Afield.Domain;
+using Afield.Ingest.Http;
+using Afield.Ingest.Pipeline;
 using Microsoft.Extensions.Logging;
 
 namespace Afield.Ingest;
 
-/// <summary>The connectors <c>ingest --all</c> runs. M2 adds one entry per connector.</summary>
+/// <summary>The connectors <c>ingest</c> runs. A source also needs an enabled <c>sources</c> row.</summary>
 internal static class SourceRegistry
 {
-    public static IReadOnlyList<IEventSource> All { get; } = [];
+    public const string TicketmasterKeyVariable = "TICKETMASTER_API_KEY";
+
+    public static IReadOnlyList<IEventSource> Create(Func<string, string?> config)
+    {
+        List<IEventSource> sources = [new Afield.Sources.CityEvents.CityEventsSource(), new Afield.Sources.TplEvents.TplEventsSource()];
+        if (config(TicketmasterKeyVariable) is { Length: > 0 } key)
+            sources.Add(new Afield.Sources.Ticketmaster.TicketmasterSource(key));
+        return sources;
+    }
 }
 
 /// <summary>
-/// Thin orchestrator: runs each source in isolation (one failure doesn't stop the others) under a
-/// <c>source_key</c> log scope. Today it only drains FetchAsync. M2 adds the steps after it:
-/// validate → geocode → normalise → dedupe → upsert → score → mark run (EVENT_DATA_MODEL.md §3).
+/// Thin orchestrator (EVENT_DATA_MODEL.md §3): runs each registered, enabled and due source in
+/// isolation (one failure doesn't stop the others), then the cleanup step (§6).
 /// </summary>
-internal sealed class IngestPipeline(IReadOnlyList<IEventSource> sources, ILogger log, IClock clock)
+internal sealed class IngestPipeline(
+    string connectionString, IReadOnlyList<IEventSource> sources, ISourceHttpFactory http,
+    ILogger log, IClock clock, PipelineOptions? options = null)
 {
-    /// <returns>True when every source succeeded.</returns>
-    public async Task<bool> RunAllAsync(CancellationToken ct)
-    {
-        if (sources.Count == 0)
-        {
-            log.LogInformation("No sources registered; nothing to ingest");
-            return true;
-        }
+    /// <summary>Cron jitter: a run that started slightly less than one interval ago still counts as due.</summary>
+    public static readonly TimeSpan DueSlack = TimeSpan.FromMinutes(30);
 
+    private readonly PipelineOptions _options = options ?? new();
+
+    /// <param name="only">Run just this source key (null = all).</param>
+    /// <param name="force">Ignore <c>sync_interval</c>.</param>
+    /// <returns>True when no source run failed.</returns>
+    public async Task<bool> RunAsync(string? only, bool force, CancellationToken ct)
+    {
+        await using var conn = await Db.OpenAsync(connectionString, ct);
+        var store = new IngestStore(conn, ct);
+        var rows = (await store.LoadSourcesAsync()).ToDictionary(s => s.Key);
         var failed = 0;
-        foreach (var source in sources)
+
+        var abandoned = await store.CloseAbandonedRunsAsync(clock.UtcNow);
+        if (abandoned > 0) log.LogWarning("Closed {Count} abandoned source runs as failed", abandoned);
+        await ApplyOverridesAsync(conn, store, rows, ct);
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(_options.Budget);
+        foreach (var connector in sources.Where(s => only is null || s.Key == only))
         {
-            using var scope = log.BeginScope("{source_key}", source.Key);
+            if (!rows.TryGetValue(connector.Key, out var row))
+            {
+                log.LogError("Source {SourceKey} is registered but has no sources row", connector.Key);
+                failed++;
+                continue;
+            }
+            if (!row.Enabled)
+            {
+                log.LogInformation("Source {SourceKey} is disabled; skipped", row.Key);
+                continue;
+            }
+            if (!force && !IsDue(row, clock.UtcNow))
+            {
+                log.LogInformation("Source {SourceKey} is not due (last ok run {LastOk:O})", row.Key, row.LastOkAt);
+                continue;
+            }
+
+            if (deadline.IsCancellationRequested)
+            {
+                log.LogWarning("Run time budget spent; {SourceKey} skipped until the next run", row.Key);
+                continue;
+            }
+
             try
             {
-                var ctx = new SourceContext(source.Key, NoHttpYet, new LoggerSourceLog(log), clock, ct);
-                var fetched = 0;
-                await foreach (var _ in source.FetchAsync(ctx, ct)) fetched++;
-                log.LogInformation("Fetched {Fetched} events", fetched);
+                var status = await new SourceRun(conn, connector, row, http, log, clock, _options).RunAsync(ct, deadline.Token);
+                if (status == "failed") failed++;
             }
             catch (Exception e) when (!ct.IsCancellationRequested)
             {
-                failed++;
-                log.LogError(e, "Source {SourceKey} failed", source.Key);
+                failed++; // e.g. the run row couldn't be written; the other sources and cleanup still run
+                log.LogError(e, "Source {SourceKey} could not run", row.Key);
             }
         }
+
+        var (archived, deleted, trimmed) = await new IngestStore(conn, ct).CleanupAsync(clock.UtcNow);
+        log.LogInformation("Cleanup: archived {Archived} events, deleted {Deleted} occurrences, trimmed {Trimmed} payloads",
+            archived, deleted, trimmed);
         return failed == 0;
     }
 
-    // Refuse rather than hand out a bare HttpClient: connectors must go through the shared HTTP
-    // layer (rate limits, robots.txt, User-Agent), which arrives with the first connector in M2.
-    private static HttpClient NoHttpYet() =>
-        throw new NotSupportedException("The shared HTTP layer is not built yet (M2).");
+    /// <summary>§4.7 unmerge: a <c>never_merge</c> pair whose records share an event gets split, side b re-placed.</summary>
+    private async Task ApplyOverridesAsync(Npgsql.NpgsqlConnection conn, IngestStore store, Dictionary<string, SourceRow> rows, CancellationToken ct)
+    {
+        foreach (var link in await store.OverriddenLinksAsync())
+        {
+            if (!rows.TryGetValue(link.SourceKey, out var row)) continue;
+            await using var tx = await conn.BeginTransactionAsync(ct);
+            store.Tx = tx;
+            try
+            {
+                await new EventWriter(store, row, log).RelinkOverriddenAsync(link, clock.UtcNow);
+                await tx.CommitAsync(ct);
+            }
+            finally { store.Tx = null; }
+        }
+    }
+
+    public static bool IsDue(SourceRow row, DateTimeOffset now) =>
+        row.LastOkAt is not { } last || Times.Utc(last) <= now - row.SyncInterval + DueSlack;
+}
+
+/// <summary>
+/// <c>health</c>: a registered, enabled source is unhealthy when it has no ok run within 2×
+/// <c>sync_interval</c>. One that has never had an ok run gets one interval's grace from its first run.
+/// </summary>
+internal static class Health
+{
+    public static async Task<bool> CheckAsync(string connectionString, IReadOnlyList<IEventSource> registered,
+        IClock clock, TextWriter stdout, CancellationToken ct)
+    {
+        await using var conn = await Db.OpenAsync(connectionString, ct);
+        var rows = (await new IngestStore(conn, ct).LoadSourcesAsync()).ToDictionary(s => s.Key);
+        var now = clock.UtcNow;
+        var healthy = true;
+        foreach (var source in registered)
+        {
+            string line;
+            var ok = true;
+            if (!rows.TryGetValue(source.Key, out var row)) (ok, line) = (false, "no sources row");
+            else if (!row.Enabled) line = "disabled";
+            else if (row.LastOkAt is { } last)
+            {
+                var age = now - Times.Utc(last);
+                ok = age <= 2 * row.SyncInterval;
+                line = $"last ok {Times.Utc(last):yyyy-MM-dd HH:mm}Z ({age.TotalHours:0.#} h ago, interval {row.SyncInterval.TotalHours:0.#} h)";
+            }
+            else if (row.FirstRunAt is { } first)
+            {
+                ok = now - Times.Utc(first) <= row.SyncInterval;
+                line = $"no ok run yet; first run {Times.Utc(first):yyyy-MM-dd HH:mm}Z";
+            }
+            else line = "never run";
+
+            healthy &= ok;
+            await stdout.WriteLineAsync($"{(ok ? "ok  " : "FAIL")}  {source.Key,-26} {line}");
+        }
+        return healthy;
+    }
 }
 
 internal sealed class SystemClock : IClock

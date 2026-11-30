@@ -2,6 +2,27 @@
 
 Quirks and gotchas, newest first. Each line: the fact, then where it came from.
 
+## Ingestion (learned in M2, 2026-11-30)
+- **Parallel agents building the same .NET solution clash on `obj/` locks.** Give each its own
+  output: `dotnet test -p:UseArtifactsOutput=true -p:ArtifactsPath=R:/repos/toronto-discovery/ingest/.artifacts/<name>`.
+  The path must be **inside the repo**: the tests find `db/migrations` by walking up from the
+  test binary. `.artifacts/` is git-ignored.
+- Concurrent test suites on one local server can hit `XX000: tuple concurrently updated` while
+  0003 grants roles (roles are cluster-wide). It's a race between suites, not a bug. Re-run.
+- **City feed quirks:** a single-date event that runs past midnight also appears as a second row
+  on the end date (about 108 "phantom" rows; dropped). Weekly schedule entries start on Sunday.
+  117 rows have two venues; they're split into `{submission_id}#n`, one event per venue.
+- **TPL:** audiences are Adults (18+), Older Adults, Younger Adults (18-24), Teens (13-17), School
+  Age Children (6-12), Preschool Children (0-5); there is no all-ages value. Some programs are
+  listed twice, once under "<branch> - Closed". Branch names are bare ("Weston"), so the
+  connector appends "Library". All 108 branch names join to `library-branch-general-information`.
+- **Real volume (2026-11-30):** City 162 events in 7 days, TPL 445 after the audience filter.
+  TPL is about 55 % `learn-make`, so Discover will be library-heavy unless ranking diversifies (M3).
+- Neighbourhoods GeoJSON fields are `AREA_SHORT_CODE` and `AREA_NAME` (158 MultiPolygons).
+- A source counts as due 30 min before its interval ends, or cron jitter would halve its rate.
+- Local psql: `R:\tools\afield-pg\pgsql\bin\psql.exe -w` with `PGPASSWORD` set. Without `-w`
+  and the variable, it waits for a password prompt forever.
+
 ## Web (learned in M1, 2026-11-29)
 - **Build and test `web/` from `R:\repos\toronto-discovery\web`, never through the
   `C:\Users\umais\source\repos\…` junction.** A build made through the junction mixes the two

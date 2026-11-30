@@ -13,7 +13,8 @@ public class MigrationRunnerTests : PostgresTest
         var files = MigrationRunner.LoadFiles(MigrationsDir);
         var applied = await Runner.ApplyAsync(MigrationsDir, default);
 
-        Assert.Equal([1, 2, 3], applied.Select(m => m.Version));
+        Assert.Equal(files.Select(f => f.Version), applied.Select(m => m.Version));
+        Assert.True(files.Count >= 4);
         var recorded = await Runner.GetAppliedAsync(default);
         Assert.Equal(files.Select(f => (f.Version, f.Name, f.Checksum)), recorded.Select(r => (r.Version, r.Name, r.Checksum)));
     }
@@ -159,7 +160,7 @@ public class MigrationRunnerTests : PostgresTest
             await ExecAsync("CREATE EXTENSION postgis; CREATE EXTENSION pg_trgm;");
             var asOwner = new NpgsqlConnectionStringBuilder(ConnectionString) { Username = owner, Password = password }.ConnectionString;
 
-            Assert.Equal(3, (await CreateRunner(connectionString: asOwner).ApplyAsync(MigrationsDir, default)).Count);
+            Assert.Equal(MigrationRunner.LoadFiles(MigrationsDir).Count, (await CreateRunner(connectionString: asOwner).ApplyAsync(MigrationsDir, default)).Count);
             Assert.True(await ScalarAsync<bool>("SELECT has_table_privilege('afield_write', 'events', 'INSERT')"));
         }
         finally

@@ -34,7 +34,8 @@ public class SchemaTests : PostgresTest
     {
         var tables = await NamesAsync("SELECT tablename::text FROM pg_tables WHERE schemaname = 'public'");
         string[] expected = ["sources", "source_runs", "source_records", "venues", "neighbourhoods", "events",
-            "event_occurrences", "event_merge_log", "parking_facilities", "transit_stations", "geocode_cache", "schema_migrations"];
+            "event_occurrences", "event_merge_log", "parking_facilities", "transit_stations", "geocode_cache", "schema_migrations",
+            "dedup_overrides"];
         Assert.All(expected, t => Assert.Contains(t, tables));
         Assert.DoesNotContain("weather_snapshots", tables);
     }
@@ -57,7 +58,8 @@ public class SchemaTests : PostgresTest
         var indexes = await NamesAsync("SELECT indexname::text FROM pg_indexes WHERE schemaname = 'public'");
         string[] expected = ["event_occurrences_time_idx", "event_occurrences_range_idx", "events_geom_idx",
             "events_search_idx", "events_title_trgm_idx", "events_feed_idx", "source_records_source_id_source_event_id_key",
-            "event_occurrences_event_id_starts_at_key"];
+            "event_occurrences_event_id_starts_at_key", "venues_match_name_trgm_idx", "source_records_source_last_seen_idx",
+            "event_merge_log_candidate_idx", "dedup_overrides_pair_key"];
         Assert.All(expected, i => Assert.Contains(i, indexes));
     }
 
@@ -76,6 +78,7 @@ public class SchemaTests : PostgresTest
     [Theory]
     [InlineData("events")]
     [InlineData("source_records")]
+    [InlineData("dedup_overrides")]
     public async Task Read_group_member_cannot_select_tables(string table)
     {
         var member = DbName + "_reader";
@@ -97,6 +100,22 @@ public class SchemaTests : PostgresTest
         var id = await InsertEventAsync();
         await ExecAsync($"UPDATE events SET quality = 0.350 WHERE id = '{id}'");
         Assert.Equal(1L, await ScalarAsync<long>($"SELECT count(*) FROM events WHERE id = '{id}' AND status = 'scheduled' AND quality >= 0.35"));
+    }
+
+    [Fact]
+    public async Task All_day_occurrence_without_end_lasts_the_day()
+    {
+        var id = await InsertEventAsync();
+        await ExecAsync($"INSERT INTO event_occurrences (event_id, starts_at, all_day) VALUES ('{id}', '2026-12-05T05:00:00Z', true)");
+        Assert.Equal(DateTime.Parse("2026-12-06T05:00:00Z").ToUniversalTime(),
+            (await ScalarAsync<DateTime>($"SELECT effective_ends_at FROM event_occurrences WHERE event_id = '{id}'")).ToUniversalTime());
+    }
+
+    [Fact]
+    public async Task Writers_have_no_dml_on_postgis_metadata_views()
+    {
+        Assert.False(await ScalarAsync<bool>("SELECT has_table_privilege('afield_write', 'geometry_columns', 'INSERT')"));
+        Assert.False(await ScalarAsync<bool>("SELECT has_table_privilege('afield_write', 'geography_columns', 'DELETE')"));
     }
 
     [Fact]
@@ -126,6 +145,64 @@ public class SchemaTests : PostgresTest
     {
         var id = await InsertEventAsync();
         Assert.True(await ScalarAsync<bool>($"SELECT search @@ websearch_to_tsquery('english', 'market rex') FROM events WHERE id = '{id}'"));
+    }
+
+    [Fact]
+    public async Task Feed_index_excludes_archived_events()
+    {
+        var def = await ScalarAsync<string>("SELECT pg_get_indexdef('events_feed_idx'::regclass)");
+        Assert.Contains("archived_at IS NULL", def, StringComparison.Ordinal);
+        Assert.Contains("quality >= 0.35", def, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sources_are_seeded_with_empty_http_state()
+    {
+        Assert.Equal(["ticketmaster", "toronto-open-data-events", "tpl-events"],
+            await NamesAsync("SELECT key FROM sources WHERE enabled AND http_state = '{}' AND licence_note <> '' AND attribution <> ''"));
+        Assert.Equal(["ticketmaster"], await NamesAsync("SELECT key FROM sources WHERE images_allowed"));
+        Assert.Equal("24:00:00", await ScalarAsync<string>("SELECT sync_interval::text FROM sources WHERE key = 'ticketmaster'"));
+    }
+
+    [Fact]
+    public async Task New_event_columns_default_to_live_and_unscored()
+    {
+        var id = await InsertEventAsync();
+        Assert.Equal(0L, await ScalarAsync<long>($"SELECT count(archived_at) + count(quality_detail) FROM events WHERE id = '{id}'"));
+    }
+
+    [Fact]
+    public async Task Missed_runs_starts_at_zero_and_cannot_go_negative()
+    {
+        await ExecAsync("INSERT INTO source_records (source_id, source_event_id) SELECT id, 'x1' FROM sources WHERE key = 'tpl-events'");
+        Assert.Equal((short)0, await ScalarAsync<short>("SELECT missed_runs FROM source_records WHERE source_event_id = 'x1'"));
+        var e = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync("UPDATE source_records SET missed_runs = -1"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, e.SqlState);
+    }
+
+    private const string Override = "INSERT INTO dedup_overrides (source_key_a, source_event_id_a, source_key_b, source_event_id_b, decision) VALUES ";
+
+    [Theory]
+    [InlineData("('tpl-events', '1', 'ticketmaster', '9', 'never_merge')", PostgresErrorCodes.CheckViolation)]  // a > b
+    [InlineData("('tpl-events', '2', 'tpl-events', '1', 'never_merge')", PostgresErrorCodes.CheckViolation)]    // same key, ids reversed
+    [InlineData("('tpl-events', '1', 'tpl-events', '1', 'never_merge')", PostgresErrorCodes.CheckViolation)]    // a pair with itself
+    [InlineData("('ticketmaster', '9', 'tpl-events', '1', 'merge')", PostgresErrorCodes.CheckViolation)]
+    [InlineData("('ticketmaster', '9', 'tpl-events', '1', 'never_merge')", PostgresErrorCodes.UniqueViolation)] // already stored
+    public async Task Dedup_overrides_accept_only_ordered_unique_never_merge_pairs(string values, string sqlState)
+    {
+        await ExecAsync(Override + "('ticketmaster', '9', 'tpl-events', '1', 'never_merge')");
+        var e = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync(Override + values));
+        Assert.Equal(sqlState, e.SqlState);
+    }
+
+    [Fact]
+    public async Task Dedup_override_pair_order_is_bytewise_whatever_the_database_collation()
+    {
+        // In C order 'Z' < 'a'; a linguistic collation would order them the other way.
+        await ExecAsync(Override + "('tpl-events', 'Z1', 'tpl-events', 'a1', 'never_merge')");
+        Assert.Equal(["C", "C", "C", "C"], await ScalarAsync<string[]>(
+            "SELECT array_agg(collation_name::text ORDER BY column_name) FROM information_schema.columns " +
+            "WHERE table_name = 'dedup_overrides' AND column_name ~ '^source_'"));
     }
 
     private Task<Guid> InsertEventAsync() => ScalarAsync<Guid>(

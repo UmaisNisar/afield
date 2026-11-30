@@ -1,0 +1,28 @@
+{
+  "_embedded": {
+    "events": [
+      {
+        "name": "Toronto vs Montreal",
+        "type": "event",
+        "id": "G5diZ4mPqLsYt",
+        "url": "https://www.ticketmaster.ca/toronto-vs-montreal/event/10006123IJKL",
+        "images": [],
+        "dates": {
+          "start": { "localDate": "2027-01-15", "dateTBD": false, "dateTBA": false, "timeTBA": true, "noSpecificTime": true },
+          "status": { "code": "postponed" }
+        },
+        "classifications": [ { "primary": true, "segment": { "name": "Sports" }, "genre": { "name": "Hockey" }, "subGenre": { "name": "NHL" } } ],
+        "priceRanges": [ { "type": "standard", "currency": "CAD", "min": 99.0, "max": 450.0 } ],
+        "_embedded": { "venues": [ { "name": "Scotiabank Arena", "location": { "longitude": "-79.37908", "latitude": "43.64346" } } ] }
+      },
+      {
+        "name": "Example Band: Winter Tour",
+        "type": "event",
+        "id": "vvG1fZ9kJ0aBcD",
+        "url": "https://www.ticketmaster.ca/example-band-winter-tour-toronto-ontario-12-04-2026/event/10006123ABCD",
+        "dates": { "start": { "localDate": "2026-12-04", "localTime": "20:00:00", "dateTime": "2026-12-05T01:00:00Z" }, "status": { "code": "onsale" } }
+      }
+    ]
+  },
+  "page": { "size": 200, "totalElements": 4, "totalPages": 2, "number": 1 }
+}

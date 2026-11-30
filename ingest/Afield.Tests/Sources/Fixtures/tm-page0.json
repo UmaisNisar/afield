@@ -1,0 +1,63 @@
+{
+  "_embedded": {
+    "events": [
+      {
+        "name": "Example Band: Winter Tour",
+        "type": "event",
+        "id": "vvG1fZ9kJ0aBcD",
+        "url": "https://www.ticketmaster.ca/example-band-winter-tour-toronto-ontario-12-04-2026/event/10006123ABCD",
+        "info": "All ages. Doors 7pm.",
+        "images": [
+          { "ratio": "16_9", "url": "https://s1.ticketm.net/dam/a/123/example_RETINA_LANDSCAPE_16_9.jpg", "width": 1136, "height": 639, "fallback": false },
+          { "ratio": "16_9", "url": "https://s1.ticketm.net/dam/a/123/example_TABLET_LANDSCAPE_LARGE_16_9.jpg", "width": 2048, "height": 1152, "fallback": false },
+          { "ratio": "3_2", "url": "https://s1.ticketm.net/dam/a/123/example_ARTIST_PAGE_3_2.jpg", "width": 3000, "height": 2000, "fallback": false },
+          { "ratio": "16_9", "url": "https://s1.ticketm.net/dam/a/123/example_RECOMENDATION_16_9.jpg", "width": 100, "height": 56, "fallback": false }
+        ],
+        "dates": {
+          "start": { "localDate": "2026-12-04", "localTime": "20:00:00", "dateTime": "2026-12-05T01:00:00Z", "dateTBD": false, "dateTBA": false, "timeTBA": false, "noSpecificTime": false },
+          "timezone": "America/Toronto",
+          "status": { "code": "onsale" },
+          "spanMultipleDays": false
+        },
+        "classifications": [
+          { "primary": true, "segment": { "id": "KZFzniwnSyZfZ7v7nJ", "name": "Music" }, "genre": { "id": "KnvZfZ7vAeA", "name": "Rock" }, "subGenre": { "id": "KZazBEonSMnZfZ7v6F1", "name": "Pop" }, "family": false }
+        ],
+        "priceRanges": [
+          { "type": "standard", "currency": "CAD", "min": 45.5, "max": 129.0 },
+          { "type": "standard including fees", "currency": "CAD", "min": 52.75, "max": 149.25 }
+        ],
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Massey Hall", "type": "venue", "id": "KovZpZAFnIEA", "postalCode": "M5B 1T7", "timezone": "America/Toronto",
+              "city": { "name": "Toronto" }, "state": { "name": "Ontario", "stateCode": "ON" }, "country": { "name": "Canada", "countryCode": "CA" },
+              "address": { "line1": "178 Victoria Street" },
+              "location": { "longitude": "-79.37888", "latitude": "43.65413" }
+            }
+          ]
+        }
+      },
+      {
+        "name": "A Play in Two Acts",
+        "type": "event",
+        "id": "Z7r9jZ1A7bQkP",
+        "url": "https://www.ticketmaster.ca/a-play-in-two-acts/event/10006123EFGH",
+        "images": [
+          { "ratio": "16_9", "url": "https://s1.ticketm.net/dam/a/456/play_RETINA_PORTRAIT_16_9.jpg", "width": 640, "height": 360, "fallback": false },
+          { "ratio": "4_3", "url": "https://s1.ticketm.net/dam/a/456/play_CUSTOM.jpg", "width": 1200, "height": 900, "fallback": false }
+        ],
+        "dates": {
+          "start": { "localDate": "2026-12-10", "localTime": "19:30:00", "dateTBD": false, "dateTBA": false, "timeTBA": false, "noSpecificTime": false },
+          "end": { "localDate": "2026-12-10", "localTime": "22:00:00" },
+          "status": { "code": "cancelled" }
+        },
+        "classifications": [
+          { "primary": true, "segment": { "name": "Arts & Theatre" }, "genre": { "name": "Theatre" }, "subGenre": { "name": "Drama" } }
+        ],
+        "_embedded": { "venues": [ { "name": "Royal Alexandra Theatre", "address": { "line1": "260 King St W" }, "city": { "name": "Toronto" }, "state": { "stateCode": "ON" }, "postalCode": "M5V 1H9" } ] }
+      }
+    ]
+  },
+  "_links": { "self": { "href": "/discovery/v2/events.json?page=0&size=200" }, "next": { "href": "/discovery/v2/events.json?page=1&size=200" } },
+  "page": { "size": 200, "totalElements": 4, "totalPages": 2, "number": 0 }
+}

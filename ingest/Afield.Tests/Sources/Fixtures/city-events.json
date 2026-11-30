@@ -1,0 +1,2809 @@
+{
+ "value": [
+  {
+   "__CreatedOn": "2026-10-26T10:11:45.69-04:00",
+   "__ModifiedOn": "2026-10-26T10:11:45.69-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-10-31T12:00:00-04:00",
+   "calendar_date_group": "2026-10-31",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": "\nRug Hooking Workshop $150.00\nDetails at https://www.artistsnetwork.ca/patrons-calendar",
+   "event_category": [
+    "Arts/Exhibits"
+   ],
+   "event_dates": [
+    {
+     "date": 1793203200000,
+     "locations": [
+      "Leslie Grove Gallery: 1158 Queen St E, Toronto, ON Toronto, ON"
+     ],
+     "sdate": "Oct 28, 2026 - Noon"
+    },
+    {
+     "date": 1793289600000,
+     "locations": [
+      "Leslie Grove Gallery: 1158 Queen St E, Toronto, ON Toronto, ON"
+     ],
+     "sdate": "Oct 29, 2026 - Noon"
+    }
+   ],
+   "event_description": "This new series showcases one year of work from my month in France, including a two week residency and time spent visiting Monet’s gardens at Giverny. This intensive experience allowed me to paint what I saw and felt in the rolling hills, ponds and seductive views of the countryside. \n\nTrusting my process and enjoying everyday French life allowed me to develop these luscious landscapes, as an open",
+   "event_email": "info@artistsnetwork.ca",
+   "event_enddate": "2026-11-08T12:00:00-05:00",
+   "event_expirydate": "2026-11-08T17:00:00-05:00",
+   "event_features": [
+    "Public Washrooms",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "Artist Talk Nov 1 (2-3 PM)\nRug Hooking Workshop Nov 7 (2-4 PM)",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "1158 Queen St E, Toronto, ON Toronto, ON",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-10-28\",\"starttime\":\"12:00 PM\",\"enddate\":\"2026-10-28\",\"endtime\":\"05:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Daily\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"2026-11-08\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.663003,\"gps_lng\":-79.33352}]",
+     "location_name": "Leslie Grove Gallery",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "En Français… Feelings of France by Lisa Litowitz",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-10-28T12:00:00-04:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "4164650302",
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.artistsnetwork.ca/patrons-calendar",
+   "facebook_url": "facebook.com/lesliegrovegallery",
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "27615456-fc74-4edb-86a0-41ee92aeafad",
+   "instagram_url": "artistsnetwork",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "This new series showcases one year of work from my month in France, including a two week residency and time spent visiti",
+   "short_name": "En Français… Feelings of France by Lisa Litowitz",
+   "submission_id": "d517ab66-0bc8-4a75-9241-549f7139164a",
+   "ticket_email": "info@artistsnetwork.ca",
+   "ticket_telephone": "4164650302",
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://www.artistsnetwork.ca/patrons-calendar",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-10-26T10:11:45.989-04:00",
+   "__ModifiedOn": "2026-10-26T10:11:45.989-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-11-02T12:00:00-05:00",
+   "calendar_date_group": "2026-11-02",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": "\nRug Hooking Workshop $150.00\nDetails at https://www.artistsnetwork.ca/patrons-calendar",
+   "event_category": [
+    "Arts/Exhibits"
+   ],
+   "event_dates": [
+    {
+     "date": 1793203200000,
+     "locations": [
+      "Leslie Grove Gallery: 1158 Queen St E, Toronto, ON Toronto, ON"
+     ],
+     "sdate": "Oct 28, 2026 - Noon"
+    },
+    {
+     "date": 1793289600000,
+     "locations": [
+      "Leslie Grove Gallery: 1158 Queen St E, Toronto, ON Toronto, ON"
+     ],
+     "sdate": "Oct 29, 2026 - Noon"
+    }
+   ],
+   "event_description": "This new series showcases one year of work from my month in France, including a two week residency and time spent visiting Monet’s gardens at Giverny. This intensive experience allowed me to paint what I saw and felt in the rolling hills, ponds and seductive views of the countryside. \n\nTrusting my process and enjoying everyday French life allowed me to develop these luscious landscapes, as an open",
+   "event_email": "info@artistsnetwork.ca",
+   "event_enddate": "2026-11-08T12:00:00-05:00",
+   "event_expirydate": "2026-11-08T17:00:00-05:00",
+   "event_features": [
+    "Public Washrooms",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "Artist Talk Nov 1 (2-3 PM)\nRug Hooking Workshop Nov 7 (2-4 PM)",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "1158 Queen St E, Toronto, ON Toronto, ON",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-10-28\",\"starttime\":\"12:00 PM\",\"enddate\":\"2026-10-28\",\"endtime\":\"05:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Daily\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"2026-11-08\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.663003,\"gps_lng\":-79.33352}]",
+     "location_name": "Leslie Grove Gallery",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "En Français… Feelings of France by Lisa Litowitz",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-10-28T12:00:00-04:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "4164650302",
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.artistsnetwork.ca/patrons-calendar",
+   "facebook_url": "facebook.com/lesliegrovegallery",
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "ad9892fb-0281-4777-9f31-7f8760fc171e",
+   "instagram_url": "artistsnetwork",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "This new series showcases one year of work from my month in France, including a two week residency and time spent visiti",
+   "short_name": "En Français… Feelings of France by Lisa Litowitz",
+   "submission_id": "d517ab66-0bc8-4a75-9241-549f7139164a",
+   "ticket_email": "info@artistsnetwork.ca",
+   "ticket_telephone": "4164650302",
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://www.artistsnetwork.ca/patrons-calendar",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-19T15:05:47.171-05:00",
+   "__ModifiedOn": "2026-11-19T15:05:47.171-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-31T21:00:00-05:00",
+   "calendar_date_group": "2026-12-31",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": null,
+   "event_category": [
+    "Music"
+   ],
+   "event_dates": [
+    {
+     "date": 1798768800000,
+     "locations": [
+      "Tranzac: 292 brunswick ave"
+     ],
+     "sdate": "Dec 31, 2026 - 9 p.m."
+    },
+    {
+     "date": 1798855200000,
+     "locations": [
+      "Tranzac: 292 brunswick ave"
+     ],
+     "sdate": "Jan 01, 2027 - 9 p.m."
+    }
+   ],
+   "event_description": "Ring in the New Year with an unforgettable, boundary-pushing night of underground music and dancefloor energy. \n\nExperience a rare, one-night-only comeback set. \n\nThis intimate celebration is the ultimate part of the year!",
+   "event_email": null,
+   "event_enddate": "2027-01-01T21:00:00-05:00",
+   "event_expirydate": "2027-01-01T03:00:00-05:00",
+   "event_features": [
+    "Ages 19+",
+    "Gender Neutral Washrooms",
+    "Accessible Washroom(s)",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "292 brunswick ave",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-12-31\",\"starttime\":\"09:00 PM\",\"enddate\":\"2027-01-01\",\"endtime\":\"03:00 AM\",\"allday_chk\":\"\",\"midnight_chk\":\"Yes\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.665236,\"gps_lng\":-79.407501}]",
+     "location_name": "Tranzac",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Tranzac New Years Eve 26/27",
+   "event_price": "30.00",
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-12-31T21:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [
+    "New Year"
+   ],
+   "event_website": "https://ticketscene.ca/events/66615/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "d9aa1e33-76b0-4764-a48c-471e11608014",
+   "instagram_url": "tranzac292",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "Yes",
+   "short_description": "Ring in the New Year with an unforgettable, boundary-pushing night of underground music and dancefloor energy. \n\nExperie",
+   "short_name": "Tranzac New Years Eve 26/27",
+   "submission_id": "6966caee-9e94-411c-ad7a-beef0b16fd98",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://ticketscene.ca/events/66615/",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-19T15:05:47.366-05:00",
+   "__ModifiedOn": "2026-11-19T15:05:47.366-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2027-01-01T21:00:00-05:00",
+   "calendar_date_group": "2027-01-01",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": null,
+   "event_category": [
+    "Music"
+   ],
+   "event_dates": [
+    {
+     "date": 1798768800000,
+     "locations": [
+      "Tranzac: 292 brunswick ave"
+     ],
+     "sdate": "Dec 31, 2026 - 9 p.m."
+    },
+    {
+     "date": 1798855200000,
+     "locations": [
+      "Tranzac: 292 brunswick ave"
+     ],
+     "sdate": "Jan 01, 2027 - 9 p.m."
+    }
+   ],
+   "event_description": "Ring in the New Year with an unforgettable, boundary-pushing night of underground music and dancefloor energy. \n\nExperience a rare, one-night-only comeback set. \n\nThis intimate celebration is the ultimate part of the year!",
+   "event_email": null,
+   "event_enddate": "2027-01-01T21:00:00-05:00",
+   "event_expirydate": "2027-01-01T03:00:00-05:00",
+   "event_features": [
+    "Ages 19+",
+    "Gender Neutral Washrooms",
+    "Accessible Washroom(s)",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "292 brunswick ave",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-12-31\",\"starttime\":\"09:00 PM\",\"enddate\":\"2027-01-01\",\"endtime\":\"03:00 AM\",\"allday_chk\":\"\",\"midnight_chk\":\"Yes\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.665236,\"gps_lng\":-79.407501}]",
+     "location_name": "Tranzac",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Tranzac New Years Eve 26/27",
+   "event_price": "30.00",
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-12-31T21:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [
+    "New Year"
+   ],
+   "event_website": "https://ticketscene.ca/events/66615/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "9c162e0d-b236-4e26-a06f-7e367e9b6b04",
+   "instagram_url": "tranzac292",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "Yes",
+   "short_description": "Ring in the New Year with an unforgettable, boundary-pushing night of underground music and dancefloor energy. \n\nExperie",
+   "short_name": "Tranzac New Years Eve 26/27",
+   "submission_id": "6966caee-9e94-411c-ad7a-beef0b16fd98",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://ticketscene.ca/events/66615/",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-08-19T12:59:10.257-04:00",
+   "__ModifiedOn": "2026-08-19T12:59:10.257-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-03T12:00:00-05:00",
+   "calendar_date_group": "2026-12-03",
+   "calendar_id": "ae3fcc96-e2eb-4522-95bd-5ba198ccf6de",
+   "calendar_name": "PFR Forestry Tours & Presentations",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Environmental",
+    "Virtual/Online Event"
+   ],
+   "event_dates": [
+    {
+     "date": 1796317200000,
+     "locations": [
+      "On-line Event: https://events.teams.microsoft.com/event/a6d0a87b-6c42-4f32-bd2e-557b8cae2db1@f0bc8ec6-9ed8-4d0c-9189-411ad949cc65"
+     ],
+     "sdate": "Dec 03, 2026 - Noon"
+    }
+   ],
+   "event_description": "Join us for an introduction to winter birding in Toronto. We'll explore a few of the fascinating birds that call the city home in winter, learn how birds adapt to winter conditions, listen to some common calls and highlight some of the best places to spot birds across Toronto. Whether you're brand new to birding or looking for a reason to get outside in frigid winter weather, you'll leave inspired",
+   "event_email": "greentoronto@toronto.ca",
+   "event_enddate": "2026-12-03T12:00:00-05:00",
+   "event_expirydate": "2026-12-03T13:00:00-05:00",
+   "event_features": [],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-12-03\",\"starttime\":\"12:00 PM\",\"enddate\":\"2026-12-03\",\"endtime\":\"01:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "",
+     "location_name": "On-line Event",
+     "location_notes": "",
+     "location_type": "City-Wide/Virtual",
+     "location_url": "https://events.teams.microsoft.com/event/a6d0a87b-6c42-4f32-bd2e-557b8cae2db1@f0bc8ec6-9ed8-4d0c-9189-411ad949cc65",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Winter Wings: Songbirds in Toronto Winter Webinar",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-12-03T12:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://events.teams.microsoft.com/event/a6d0a87b-6c42-4f32-bd2e-557b8cae2db1@f0bc8ec6-9ed8-4d0c-9189-411ad949cc65",
+   "facebook_url": "https://www.facebook.com/NatureInTheCityTO/",
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "92ca42d8-6cc2-489b-ab42-223d02ef1e9a",
+   "instagram_url": "torontopfr",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "Yes",
+   "short_description": "Join us for an introduction to winter birding in Toronto. We'll explore a few of the fascinating birds that call the cit",
+   "short_name": "Winter Wings: Songbirds in Toronto Winter Webinar",
+   "submission_id": "90d58b28-aca1-4548-948b-7963e555664a",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://events.teams.microsoft.com/event/a6d0a87b-6c42-4f32-bd2e-557b8cae2db1@f0bc8ec6-9ed8-4d0c-9189-411ad949cc65",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-09T15:43:27.02-05:00",
+   "__ModifiedOn": "2026-11-09T15:43:27.02-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-11-30T00:00:00-05:00",
+   "calendar_date_group": "2026-11-30",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Arts/Exhibits",
+    "Family/Children",
+    "Tour"
+   ],
+   "event_dates": [
+    {
+     "date": 1795755600000,
+     "locations": [
+      "The Junction"
+     ],
+     "sdate": "Nov 27, 2026"
+    },
+    {
+     "date": 1795842000000,
+     "locations": [
+      "The Junction"
+     ],
+     "sdate": "Nov 28, 2026"
+    }
+   ],
+   "event_description": "The Junction turns into an open-air art gallery this winter, returning for its seventh season where you will find 32 augmented-reality (AR) art experiences throughout the neighbourhood, alongside a new indoor artist showcase and free seasonal programming. \n\nThis is a self-guided exhibition.",
+   "event_email": null,
+   "event_enddate": "2027-01-31T00:00:00-05:00",
+   "event_expirydate": "2027-01-31T00:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-11-27\",\"starttime\":\"\",\"enddate\":\"2027-01-31\",\"endtime\":\"\",\"allday_chk\":\"Yes\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.665367,\"gps_lng\":-79.462277},{\"gps_lat\":43.665265,\"gps_lng\":-79.462324},{\"gps_lat\":43.665405,\"gps_lng\":-79.47216},{\"gps_lat\":43.665663,\"gps_lng\":-79.472331},{\"gps_lat\":43.665462,\"gps_lng\":-79.462275},{\"gps_lat\":43.665367,\"gps_lng\":-79.462277}]",
+     "location_name": "The Junction",
+     "location_notes": "",
+     "location_type": "Boundary",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Window Wonderland",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-11-27T00:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://torontojunction.ca/window-wonderland-2026.",
+   "facebook_url": "https://www.facebook.com/TorontoJunction/",
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "2e97750d-5481-4a77-a643-b1cbb454f365",
+   "instagram_url": "torontojunction",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [
+    {
+     "text": "Meds Junction Pharmacy",
+     "value": "event_presented_by"
+    }
+   ],
+   "reservations_required": "No",
+   "short_description": "The Junction turns into an open-air art gallery this winter, returning for its seventh season where you will find 32 aug",
+   "short_name": "Window Wonderland",
+   "submission_id": "1e895104-e162-4570-a618-6bd6fdad697e",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": "TorontoJunction"
+  },
+  {
+   "__CreatedOn": "2026-11-09T15:43:27.165-05:00",
+   "__ModifiedOn": "2026-11-09T15:43:27.165-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-01T00:00:00-05:00",
+   "calendar_date_group": "2026-12-01",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Arts/Exhibits",
+    "Family/Children",
+    "Tour"
+   ],
+   "event_dates": [
+    {
+     "date": 1795755600000,
+     "locations": [
+      "The Junction"
+     ],
+     "sdate": "Nov 27, 2026"
+    },
+    {
+     "date": 1795842000000,
+     "locations": [
+      "The Junction"
+     ],
+     "sdate": "Nov 28, 2026"
+    }
+   ],
+   "event_description": "The Junction turns into an open-air art gallery this winter, returning for its seventh season where you will find 32 augmented-reality (AR) art experiences throughout the neighbourhood, alongside a new indoor artist showcase and free seasonal programming. \n\nThis is a self-guided exhibition.",
+   "event_email": null,
+   "event_enddate": "2027-01-31T00:00:00-05:00",
+   "event_expirydate": "2027-01-31T00:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-11-27\",\"starttime\":\"\",\"enddate\":\"2027-01-31\",\"endtime\":\"\",\"allday_chk\":\"Yes\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.665367,\"gps_lng\":-79.462277},{\"gps_lat\":43.665265,\"gps_lng\":-79.462324},{\"gps_lat\":43.665405,\"gps_lng\":-79.47216},{\"gps_lat\":43.665663,\"gps_lng\":-79.472331},{\"gps_lat\":43.665462,\"gps_lng\":-79.462275},{\"gps_lat\":43.665367,\"gps_lng\":-79.462277}]",
+     "location_name": "The Junction",
+     "location_notes": "",
+     "location_type": "Boundary",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Window Wonderland",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-11-27T00:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://torontojunction.ca/window-wonderland-2026.",
+   "facebook_url": "https://www.facebook.com/TorontoJunction/",
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "95da89a9-b64b-4a8b-bfdf-ad1888b45c9f",
+   "instagram_url": "torontojunction",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [
+    {
+     "text": "Meds Junction Pharmacy",
+     "value": "event_presented_by"
+    }
+   ],
+   "reservations_required": "No",
+   "short_description": "The Junction turns into an open-air art gallery this winter, returning for its seventh season where you will find 32 aug",
+   "short_name": "Window Wonderland",
+   "submission_id": "1e895104-e162-4570-a618-6bd6fdad697e",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": "TorontoJunction"
+  },
+  {
+   "__CreatedOn": "2026-11-11T14:34:50.11-05:00",
+   "__ModifiedOn": "2026-11-11T14:34:50.11-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-06T11:00:00-05:00",
+   "calendar_date_group": "2026-12-06",
+   "calendar_id": "e16f90f2-c4b3-4bad-b188-235189089322",
+   "calendar_name": "Public Markets",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Artisan",
+    "Celebrations",
+    "Family/Children"
+   ],
+   "event_dates": [
+    {
+     "date": 1795968000000,
+     "locations": [
+      "550 Bayview Avenue: 550 Bayview Ave, East York, ON, M4W 3X8"
+     ],
+     "sdate": "Nov 29, 2026 - 11 a.m."
+    },
+    {
+     "date": 1796572800000,
+     "locations": [
+      "550 Bayview Avenue: 550 Bayview Ave, East York, ON, M4W 3X8"
+     ],
+     "sdate": "Dec 06, 2026 - 11 a.m."
+    }
+   ],
+   "event_description": "Toronto's most exciting holiday market is back for 2026!\n\nThe holidays are better when they’re shared. The Winter Market brings an extra-special festive energy to the Brick Works that we look forward to all year.  This season, make memories and support local! Entry is pay-what-you-can. We suggest $5 per person or $20 per family.\n\nHighlights:\nOntario Vintage & Artisan Market - Every Sunday | 11am –",
+   "event_email": "sreynolds@evergreen.ca",
+   "event_enddate": "2026-12-20T11:00:00-05:00",
+   "event_expirydate": "2026-12-20T17:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Gender Neutral Washrooms",
+    "Accessible Washroom(s)",
+    "Public Washrooms",
+    "Accessible Parking",
+    "Paid Parking",
+    "On-site Food and Beverages"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "Sundays November 29, December 6, 13 and 20\n11am-5pm",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "550 Bayview Ave, East York, ON, M4W 3X8",
+     "location_dates": "[{\"date_title\":\"Evergreen Brick Works Winter Market\",\"startdate\":\"2026-11-29\",\"starttime\":\"11:00 AM\",\"enddate\":\"2026-11-29\",\"endtime\":\"05:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"Evergreen Brick Works Winter Market\",\"sdate\":\"2026-12-06\",\"edate\":\"\",\"stime\":\"11:00 AM\",\"etime\":\"05:00 PM\"},{\"midnight\":\"\",\"title\":\"Evergreen Brick Works Winter Market\",\"sdate\":\"2026-12-13\",\"edate\":\"\",\"stime\":\"11:00 AM\",\"etime\":\"05:00 PM\"},{\"midnight\":\"\",\"title\":\"Evergreen Brick Works Winter Market\",\"sdate\":\"2026-12-20\",\"edate\":\"\",\"stime\":\"11:00 AM\",\"etime\":\"05:00 PM\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.683783,\"gps_lng\":-79.365628}]",
+     "location_name": "550 Bayview Avenue",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Evergreen Brick Works Winter Market",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": "5.00",
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-11-29T11:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [
+    "Winter Holidays"
+   ],
+   "event_website": "https://www.evergreen.ca/evergreen-brick-work/events/winter-market/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "294e5cad-4671-4f51-8297-155df051a3fb",
+   "instagram_url": "evergreen_brick_works",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Toronto's most exciting holiday market is back for 2026!\n\nThe holidays are better when they’re shared. The Winter Market",
+   "short_name": "Evergreen Brick Works Winter Market",
+   "submission_id": "29e3a7d1-ba8d-453b-a5a4-e58c00c299b8",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-11T14:34:50.267-05:00",
+   "__ModifiedOn": "2026-11-11T14:34:50.267-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-13T11:00:00-05:00",
+   "calendar_date_group": "2026-12-13",
+   "calendar_id": "e16f90f2-c4b3-4bad-b188-235189089322",
+   "calendar_name": "Public Markets",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Artisan",
+    "Celebrations",
+    "Family/Children"
+   ],
+   "event_dates": [
+    {
+     "date": 1795968000000,
+     "locations": [
+      "550 Bayview Avenue: 550 Bayview Ave, East York, ON, M4W 3X8"
+     ],
+     "sdate": "Nov 29, 2026 - 11 a.m."
+    },
+    {
+     "date": 1796572800000,
+     "locations": [
+      "550 Bayview Avenue: 550 Bayview Ave, East York, ON, M4W 3X8"
+     ],
+     "sdate": "Dec 06, 2026 - 11 a.m."
+    }
+   ],
+   "event_description": "Toronto's most exciting holiday market is back for 2026!\n\nThe holidays are better when they’re shared. The Winter Market brings an extra-special festive energy to the Brick Works that we look forward to all year.  This season, make memories and support local! Entry is pay-what-you-can. We suggest $5 per person or $20 per family.\n\nHighlights:\nOntario Vintage & Artisan Market - Every Sunday | 11am –",
+   "event_email": "sreynolds@evergreen.ca",
+   "event_enddate": "2026-12-20T11:00:00-05:00",
+   "event_expirydate": "2026-12-20T17:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Gender Neutral Washrooms",
+    "Accessible Washroom(s)",
+    "Public Washrooms",
+    "Accessible Parking",
+    "Paid Parking",
+    "On-site Food and Beverages"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "Sundays November 29, December 6, 13 and 20\n11am-5pm",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "550 Bayview Ave, East York, ON, M4W 3X8",
+     "location_dates": "[{\"date_title\":\"Evergreen Brick Works Winter Market\",\"startdate\":\"2026-11-29\",\"starttime\":\"11:00 AM\",\"enddate\":\"2026-11-29\",\"endtime\":\"05:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"Evergreen Brick Works Winter Market\",\"sdate\":\"2026-12-06\",\"edate\":\"\",\"stime\":\"11:00 AM\",\"etime\":\"05:00 PM\"},{\"midnight\":\"\",\"title\":\"Evergreen Brick Works Winter Market\",\"sdate\":\"2026-12-13\",\"edate\":\"\",\"stime\":\"11:00 AM\",\"etime\":\"05:00 PM\"},{\"midnight\":\"\",\"title\":\"Evergreen Brick Works Winter Market\",\"sdate\":\"2026-12-20\",\"edate\":\"\",\"stime\":\"11:00 AM\",\"etime\":\"05:00 PM\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.683783,\"gps_lng\":-79.365628}]",
+     "location_name": "550 Bayview Avenue",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Evergreen Brick Works Winter Market",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": "5.00",
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-11-29T11:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [
+    "Winter Holidays"
+   ],
+   "event_website": "https://www.evergreen.ca/evergreen-brick-work/events/winter-market/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "9313594b-5a33-4461-ae34-cbea609f07ce",
+   "instagram_url": "evergreen_brick_works",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Toronto's most exciting holiday market is back for 2026!\n\nThe holidays are better when they’re shared. The Winter Market",
+   "short_name": "Evergreen Brick Works Winter Market",
+   "submission_id": "29e3a7d1-ba8d-453b-a5a4-e58c00c299b8",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-09-03T10:22:00.403-04:00",
+   "__ModifiedOn": "2026-09-03T10:22:00.403-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-09-11T17:00:00-04:00",
+   "calendar_date_group": "2026-09-11",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Arts/Exhibits",
+    "History",
+    "Museum"
+   ],
+   "event_dates": [
+    {
+     "date": 1789160400000,
+     "locations": [
+      "Bata Shoe Museum: 327 Bloor St W, Toronto, ON, M5S 1W7"
+     ],
+     "sdate": "Sep 11, 2026 - 5 p.m."
+    },
+    {
+     "date": 1791579600000,
+     "locations": [
+      "Bata Shoe Museum: 327 Bloor St W, Toronto, ON, M5S 1W7"
+     ],
+     "sdate": "Oct 09, 2026 - 5 p.m."
+    }
+   ],
+   "event_description": "Enjoy our new late night hours with special craft programming new each week plus access to all current exhibitions!\n",
+   "event_email": null,
+   "event_enddate": "2026-12-11T17:00:00-05:00",
+   "event_expirydate": "2026-12-11T21:00:00-05:00",
+   "event_features": [],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "First friday of each month.",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "327 Bloor St W, Toronto, ON, M5S 1W7",
+     "location_dates": "[{\"date_title\":\"Button Making\",\"startdate\":\"2026-09-11\",\"starttime\":\"05:00 PM\",\"enddate\":\"2026-09-11\",\"endtime\":\"09:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"Sketching\",\"sdate\":\"2026-10-09\",\"edate\":\"\",\"stime\":\"05:00 PM\",\"etime\":\"09:00 PM\"},{\"midnight\":\"\",\"title\":\"Friendship Braceletes\",\"sdate\":\"2026-11-13\",\"edate\":\"\",\"stime\":\"05:00 PM\",\"etime\":\"09:00 PM\"},{\"midnight\":\"\",\"title\":\"Collage Holiday Cards\",\"sdate\":\"2026-12-11\",\"edate\":\"\",\"stime\":\"05:00 PM\",\"etime\":\"09:00 PM\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.667232212,\"gps_lng\":-79.400148381}]",
+     "location_name": "Bata Shoe Museum",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Late Night at the Bata Shoe Museum",
+   "event_price": null,
+   "event_price_adult": "16.00",
+   "event_price_child": "5.00",
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": "12.00",
+   "event_price_student": "8.00",
+   "event_price_youth": null,
+   "event_startdate": "2026-09-11T17:00:00-04:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://batashoemuseum.ca/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "030d9fa6-47f1-4721-9976-806a4f3f4988",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Enjoy our new late night hours with special craft programming new each week plus access to all current exhibitions!\n",
+   "short_name": "Late Night at the Bata Shoe Museum",
+   "submission_id": "d52b37a9-d313-4891-8ae0-96f258eea4dd",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://batashoemuseum.ca/",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-09-03T10:22:00.894-04:00",
+   "__ModifiedOn": "2026-09-03T10:22:00.894-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-11T17:00:00-05:00",
+   "calendar_date_group": "2026-12-11",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Arts/Exhibits",
+    "History",
+    "Museum"
+   ],
+   "event_dates": [
+    {
+     "date": 1789160400000,
+     "locations": [
+      "Bata Shoe Museum: 327 Bloor St W, Toronto, ON, M5S 1W7"
+     ],
+     "sdate": "Sep 11, 2026 - 5 p.m."
+    },
+    {
+     "date": 1791579600000,
+     "locations": [
+      "Bata Shoe Museum: 327 Bloor St W, Toronto, ON, M5S 1W7"
+     ],
+     "sdate": "Oct 09, 2026 - 5 p.m."
+    }
+   ],
+   "event_description": "Enjoy our new late night hours with special craft programming new each week plus access to all current exhibitions!\n",
+   "event_email": null,
+   "event_enddate": "2026-12-11T17:00:00-05:00",
+   "event_expirydate": "2026-12-11T21:00:00-05:00",
+   "event_features": [],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "First friday of each month.",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "327 Bloor St W, Toronto, ON, M5S 1W7",
+     "location_dates": "[{\"date_title\":\"Button Making\",\"startdate\":\"2026-09-11\",\"starttime\":\"05:00 PM\",\"enddate\":\"2026-09-11\",\"endtime\":\"09:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"Sketching\",\"sdate\":\"2026-10-09\",\"edate\":\"\",\"stime\":\"05:00 PM\",\"etime\":\"09:00 PM\"},{\"midnight\":\"\",\"title\":\"Friendship Braceletes\",\"sdate\":\"2026-11-13\",\"edate\":\"\",\"stime\":\"05:00 PM\",\"etime\":\"09:00 PM\"},{\"midnight\":\"\",\"title\":\"Collage Holiday Cards\",\"sdate\":\"2026-12-11\",\"edate\":\"\",\"stime\":\"05:00 PM\",\"etime\":\"09:00 PM\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.667232212,\"gps_lng\":-79.400148381}]",
+     "location_name": "Bata Shoe Museum",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Late Night at the Bata Shoe Museum",
+   "event_price": null,
+   "event_price_adult": "16.00",
+   "event_price_child": "5.00",
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": "12.00",
+   "event_price_student": "8.00",
+   "event_price_youth": null,
+   "event_startdate": "2026-09-11T17:00:00-04:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://batashoemuseum.ca/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "105239d5-fe06-457a-bba9-e237d0a2078b",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Enjoy our new late night hours with special craft programming new each week plus access to all current exhibitions!\n",
+   "short_name": "Late Night at the Bata Shoe Museum",
+   "submission_id": "d52b37a9-d313-4891-8ae0-96f258eea4dd",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://batashoemuseum.ca/",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-04-28T14:35:41.828-04:00",
+   "__ModifiedOn": "2026-04-28T14:35:41.828-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-08T19:00:00-05:00",
+   "calendar_date_group": "2026-12-08",
+   "calendar_id": "4a75ca32-c2b0-4baa-a0ee-703cd9e53b03",
+   "calendar_name": "By the Lake Book Club",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": null,
+   "event_category": [
+    "Literary"
+   ],
+   "event_dates": [
+    {
+     "date": 1796774400000,
+     "locations": [
+      "Assembly Hall: 1 Colonel Samuel Smith Park Dr, Etobicoke, ON, M8V 4B6"
+     ],
+     "sdate": "Dec 08, 2026 - 7 p.m."
+    }
+   ],
+   "event_description": "Held, by 2024 Scotiabank Giller Prize winner Anne Michaels, is a luminous, fragmented novel about love, memory, and the reverberations of war across generations. Beginning on a First World War battlefield, the narrative moves through time and place to explore how desire and grief endure beyond a single lifetime. Michaels – renowned poet and author of Fugitive Pieces—weaves history and intimacy int",
+   "event_email": "assembly@toronto.ca",
+   "event_enddate": "2026-12-08T19:00:00-05:00",
+   "event_expirydate": "2026-12-08T20:45:00-05:00",
+   "event_features": [
+    "Free Parking",
+    "Paid Parking",
+    "Bike Racks",
+    "Public Washrooms"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "1 Colonel Samuel Smith Park Dr, Etobicoke, ON, M8V 4B6",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-12-08\",\"starttime\":\"07:00 PM\",\"enddate\":\"2026-12-08\",\"endtime\":\"08:45 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.59766044,\"gps_lng\":-79.515824559}]",
+     "location_name": "Assembly Hall",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Held by Anne Michaels - By the Lake Book Club",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": "21.00",
+   "event_price_low": "10.00",
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-12-08T19:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "416-338-7255",
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.toronto.ca/explore-enjoy/history-art-culture/cultural-centres-galleries/assembly-hall/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "5757e741-816e-4790-b342-1d410b43a152",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [
+    {
+     "text": "City of Toronto",
+     "value": "event_presented_by"
+    },
+    {
+     "text": "Humber Polytechnic, Faculty of Media",
+     "value": "event_presented_by"
+    },
+    {
+     "text": "Creative Arts, and Design",
+     "value": "event_presented_by"
+    }
+   ],
+   "reservations_required": "Yes",
+   "short_description": "Held, by 2024 Scotiabank Giller Prize winner Anne Michaels, is a luminous, fragmented novel about love, memory, and the ",
+   "short_name": "Held by Anne Michaels - By the Lake Book Club",
+   "submission_id": "be3a894c-a801-4a36-a350-c707e4db780e",
+   "ticket_email": null,
+   "ticket_telephone": "4163387355",
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://secure.toronto.ca/webapps/feps_edc-ticketing/#events/216644f0-d05b-410f-a0d0-be3b766b93a8",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-04-28T14:35:41.987-04:00",
+   "__ModifiedOn": "2026-04-28T14:35:41.987-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-08T19:00:00-05:00",
+   "calendar_date_group": "2026-12-08",
+   "calendar_id": "430440c7-abe7-4a85-bc5f-d8e04aa9ce62",
+   "calendar_name": "HAC Exhibits & Events",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": null,
+   "event_category": [
+    "Literary"
+   ],
+   "event_dates": [
+    {
+     "date": 1796774400000,
+     "locations": [
+      "Assembly Hall: 1 Colonel Samuel Smith Park Dr, Etobicoke, ON, M8V 4B6"
+     ],
+     "sdate": "Dec 08, 2026 - 7 p.m."
+    }
+   ],
+   "event_description": "Held, by 2024 Scotiabank Giller Prize winner Anne Michaels, is a luminous, fragmented novel about love, memory, and the reverberations of war across generations. Beginning on a First World War battlefield, the narrative moves through time and place to explore how desire and grief endure beyond a single lifetime. Michaels – renowned poet and author of Fugitive Pieces—weaves history and intimacy int",
+   "event_email": "assembly@toronto.ca",
+   "event_enddate": "2026-12-08T19:00:00-05:00",
+   "event_expirydate": "2026-12-08T20:45:00-05:00",
+   "event_features": [
+    "Free Parking",
+    "Paid Parking",
+    "Bike Racks",
+    "Public Washrooms"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "1 Colonel Samuel Smith Park Dr, Etobicoke, ON, M8V 4B6",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-12-08\",\"starttime\":\"07:00 PM\",\"enddate\":\"2026-12-08\",\"endtime\":\"08:45 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.59766044,\"gps_lng\":-79.515824559}]",
+     "location_name": "Assembly Hall",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Held by Anne Michaels - By the Lake Book Club",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": "21.00",
+   "event_price_low": "10.00",
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-12-08T19:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "416-338-7255",
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.toronto.ca/explore-enjoy/history-art-culture/cultural-centres-galleries/assembly-hall/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "fb6f2b0e-f094-404e-b16b-13762b5a9cf7",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [
+    {
+     "text": "City of Toronto",
+     "value": "event_presented_by"
+    },
+    {
+     "text": "Humber Polytechnic, Faculty of Media",
+     "value": "event_presented_by"
+    },
+    {
+     "text": "Creative Arts, and Design",
+     "value": "event_presented_by"
+    }
+   ],
+   "reservations_required": "Yes",
+   "short_description": "Held, by 2024 Scotiabank Giller Prize winner Anne Michaels, is a luminous, fragmented novel about love, memory, and the ",
+   "short_name": "Held by Anne Michaels - By the Lake Book Club",
+   "submission_id": "be3a894c-a801-4a36-a350-c707e4db780e",
+   "ticket_email": null,
+   "ticket_telephone": "4163387355",
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://secure.toronto.ca/webapps/feps_edc-ticketing/#events/216644f0-d05b-410f-a0d0-be3b766b93a8",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-04-28T14:35:40.269-04:00",
+   "__ModifiedOn": "2026-04-28T14:35:40.269-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-08T19:00:00-05:00",
+   "calendar_date_group": "2026-12-08",
+   "calendar_id": "ad38461b-1274-4afe-ae3a-320fba6b28b0",
+   "calendar_name": "By the Lake Book Club",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": null,
+   "event_category": [
+    "Literary"
+   ],
+   "event_dates": [
+    {
+     "date": 1796774400000,
+     "locations": [
+      "Assembly Hall: 1 Colonel Samuel Smith Park Dr, Etobicoke, ON, M8V 4B6"
+     ],
+     "sdate": "Dec 08, 2026 - 7 p.m."
+    }
+   ],
+   "event_description": "Held, by 2024 Scotiabank Giller Prize winner Anne Michaels, is a luminous, fragmented novel about love, memory, and the reverberations of war across generations. Beginning on a First World War battlefield, the narrative moves through time and place to explore how desire and grief endure beyond a single lifetime. Michaels – renowned poet and author of Fugitive Pieces—weaves history and intimacy int",
+   "event_email": "assembly@toronto.ca",
+   "event_enddate": "2026-12-08T19:00:00-05:00",
+   "event_expirydate": "2026-12-08T20:45:00-05:00",
+   "event_features": [
+    "Free Parking",
+    "Paid Parking",
+    "Bike Racks",
+    "Public Washrooms"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "1 Colonel Samuel Smith Park Dr, Etobicoke, ON, M8V 4B6",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-12-08\",\"starttime\":\"07:00 PM\",\"enddate\":\"2026-12-08\",\"endtime\":\"08:45 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.59766044,\"gps_lng\":-79.515824559}]",
+     "location_name": "Assembly Hall",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Held by Anne Michaels - By the Lake Book Club",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": "21.00",
+   "event_price_low": "10.00",
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-12-08T19:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "416-338-7255",
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.toronto.ca/explore-enjoy/history-art-culture/cultural-centres-galleries/assembly-hall/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "3254c9cd-98fc-425f-ae04-a9b99ba437bd",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [
+    {
+     "text": "City of Toronto",
+     "value": "event_presented_by"
+    },
+    {
+     "text": "Humber Polytechnic, Faculty of Media",
+     "value": "event_presented_by"
+    },
+    {
+     "text": "Creative Arts, and Design",
+     "value": "event_presented_by"
+    }
+   ],
+   "reservations_required": "Yes",
+   "short_description": "Held, by 2024 Scotiabank Giller Prize winner Anne Michaels, is a luminous, fragmented novel about love, memory, and the ",
+   "short_name": "Held by Anne Michaels - By the Lake Book Club",
+   "submission_id": "be3a894c-a801-4a36-a350-c707e4db780e",
+   "ticket_email": null,
+   "ticket_telephone": "4163387355",
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://secure.toronto.ca/webapps/feps_edc-ticketing/#events/216644f0-d05b-410f-a0d0-be3b766b93a8",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-12T16:40:38.473-05:00",
+   "__ModifiedOn": "2026-11-12T16:40:38.473-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-05T11:00:00-05:00",
+   "calendar_date_group": "2026-12-05",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Family/Children"
+   ],
+   "event_dates": [
+    {
+     "date": 1796486400000,
+     "locations": [
+      "Bridlewood Mall: 2900 Warden Ave, Scarborough, ON, M1W 2S8"
+     ],
+     "sdate": "Dec 05, 2026 - 11 a.m."
+    },
+    {
+     "date": 1797091200000,
+     "locations": [
+      "Bridlewood Mall: 2900 Warden Ave, Scarborough, ON, M1W 2S8"
+     ],
+     "sdate": "Dec 12, 2026 - 11 a.m."
+    }
+   ],
+   "event_description": "Take a photo with Santa, the Grinch or both! Bring your Christmas cheer or your best Grinch-worthy grin.\n\nWhether you are spreading Christmas cheer or stirring up a little holiday mischief, it is the perfect opportunity for a memorable holiday photo. Choose from our Santa photo package pricelist and make this Christmas one to remember!\n\nGet ready for some merry mischief!",
+   "event_email": "anna@bridlewoodmall.ca",
+   "event_enddate": "2026-12-12T11:00:00-05:00",
+   "event_expirydate": "2026-12-12T17:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Gender Neutral Washrooms",
+    "Accessible Washroom(s)",
+    "Public Washrooms",
+    "Accessible Parking",
+    "Free Parking",
+    "On-site Food and Beverages"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "2900 Warden Ave, Scarborough, ON, M1W 2S8",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-12-05\",\"starttime\":\"11:00 AM\",\"enddate\":\"2026-12-05\",\"endtime\":\"05:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-12-12\",\"edate\":\"\",\"stime\":\"11:00 AM\",\"etime\":\"05:00 PM\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.7985548109,\"gps_lng\":-79.3183674483}]",
+     "location_name": "Bridlewood Mall",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Photos with Santa and The Grinch",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-12-05T11:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "4164971550",
+   "event_telephone_ext": null,
+   "event_theme": [
+    "Winter Holidays"
+   ],
+   "event_website": "www.bridlewoodmall.com/enjoy",
+   "facebook_url": "https://www.facebook.com/BridlewoodMall",
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "a72ee1b4-f433-47f3-9a07-f8709d684f3f",
+   "instagram_url": "bridlewoodmall",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Take a photo with Santa, the Grinch or both! Bring your Christmas cheer or your best Grinch-worthy grin.\n\nWhether you ar",
+   "short_name": "Photos with Santa and The Grinch",
+   "submission_id": "60f48903-1120-4327-8871-0e7a0947d775",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-12T16:40:38.661-05:00",
+   "__ModifiedOn": "2026-11-12T16:40:38.661-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-12T11:00:00-05:00",
+   "calendar_date_group": "2026-12-12",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Family/Children"
+   ],
+   "event_dates": [
+    {
+     "date": 1796486400000,
+     "locations": [
+      "Bridlewood Mall: 2900 Warden Ave, Scarborough, ON, M1W 2S8"
+     ],
+     "sdate": "Dec 05, 2026 - 11 a.m."
+    },
+    {
+     "date": 1797091200000,
+     "locations": [
+      "Bridlewood Mall: 2900 Warden Ave, Scarborough, ON, M1W 2S8"
+     ],
+     "sdate": "Dec 12, 2026 - 11 a.m."
+    }
+   ],
+   "event_description": "Take a photo with Santa, the Grinch or both! Bring your Christmas cheer or your best Grinch-worthy grin.\n\nWhether you are spreading Christmas cheer or stirring up a little holiday mischief, it is the perfect opportunity for a memorable holiday photo. Choose from our Santa photo package pricelist and make this Christmas one to remember!\n\nGet ready for some merry mischief!",
+   "event_email": "anna@bridlewoodmall.ca",
+   "event_enddate": "2026-12-12T11:00:00-05:00",
+   "event_expirydate": "2026-12-12T17:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Gender Neutral Washrooms",
+    "Accessible Washroom(s)",
+    "Public Washrooms",
+    "Accessible Parking",
+    "Free Parking",
+    "On-site Food and Beverages"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "2900 Warden Ave, Scarborough, ON, M1W 2S8",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-12-05\",\"starttime\":\"11:00 AM\",\"enddate\":\"2026-12-05\",\"endtime\":\"05:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-12-12\",\"edate\":\"\",\"stime\":\"11:00 AM\",\"etime\":\"05:00 PM\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.7985548109,\"gps_lng\":-79.3183674483}]",
+     "location_name": "Bridlewood Mall",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Photos with Santa and The Grinch",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-12-05T11:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "4164971550",
+   "event_telephone_ext": null,
+   "event_theme": [
+    "Winter Holidays"
+   ],
+   "event_website": "www.bridlewoodmall.com/enjoy",
+   "facebook_url": "https://www.facebook.com/BridlewoodMall",
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "136d9c61-eba8-4f2c-acf3-b2341e22492d",
+   "instagram_url": "bridlewoodmall",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Take a photo with Santa, the Grinch or both! Bring your Christmas cheer or your best Grinch-worthy grin.\n\nWhether you ar",
+   "short_name": "Photos with Santa and The Grinch",
+   "submission_id": "60f48903-1120-4327-8871-0e7a0947d775",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-03T11:37:47.857-05:00",
+   "__ModifiedOn": "2026-11-03T11:37:47.857-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-11-30T09:00:00-05:00",
+   "calendar_date_group": "2026-11-30",
+   "calendar_id": "4a75ca32-c2b0-4baa-a0ee-703cd9e53b03",
+   "calendar_name": "HAC Exhibits & Events",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Arts/Exhibits",
+    "Cultural"
+   ],
+   "event_dates": [
+    {
+     "date": 1795269600000,
+     "locations": [
+      "Cedar Ridge Creative Centre: 225 Confederation Dr, Scarborough, ON, M1G 1B2"
+     ],
+     "sdate": "Nov 21, 2026 - 9 a.m."
+    },
+    {
+     "date": 1795356000000,
+     "locations": [
+      "Cedar Ridge Creative Centre: 225 Confederation Dr, Scarborough, ON, M1G 1B2"
+     ],
+     "sdate": "Nov 22, 2026 - 9 a.m."
+    }
+   ],
+   "event_description": "Scarborough Arts holds their Annual Juried Exhibition as a showcase of work by local and emerging artists in Scarborough. This year, get your hands dirty with Mud Pies. Inspired by the childlike sense of wonder, whimsy and play we often find in our earliest encounters with the natural world, Mud Pies asks us to consider our relationship with soil and the earth beneath our feet. How does the earth ",
+   "event_email": "crcc@toronto.ca",
+   "event_enddate": "2026-12-10T09:00:00-05:00",
+   "event_expirydate": "2026-12-10T09:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Gender Neutral Washrooms",
+    "Accessible Washroom(s)",
+    "Public Washrooms",
+    "Accessible Parking",
+    "Free Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "Join the artists at the opening reception on Saturday, November 21. from 1 to 3 p.m.",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "225 Confederation Dr, Scarborough, ON, M1G 1B2",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-11-21\",\"starttime\":\"09:00 AM\",\"enddate\":\"2026-11-21\",\"endtime\":\"\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Weekly\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"2026-12-10\",\"repeat_weekdays\":[{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"08:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"08:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"08:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"}],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.75743,\"gps_lng\":-79.207132}]",
+     "location_name": "Cedar Ridge Creative Centre",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Mud Pies: Scarborough Arts Annual Juried Exhibition",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-11-21T09:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "4163964026",
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.toronto.ca/explore-enjoy/history-art-culture/cultural-centres-galleries/cedar-ridge-creative-centre/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "f13af7d2-667f-4dc6-b6b1-c76cb98237e4",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Scarborough Arts holds their Annual Juried Exhibition as a showcase of work by local and emerging artists in Scarborough",
+   "short_name": "Mud Pies: Scarborough Arts Annual Juried Exhibition",
+   "submission_id": "50c6bf71-ef78-42de-8bda-b4c5bf4f1da6",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-03T11:37:48.013-05:00",
+   "__ModifiedOn": "2026-11-03T11:37:48.013-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-01T09:00:00-05:00",
+   "calendar_date_group": "2026-12-01",
+   "calendar_id": "4a75ca32-c2b0-4baa-a0ee-703cd9e53b03",
+   "calendar_name": "HAC Exhibits & Events",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Arts/Exhibits",
+    "Cultural"
+   ],
+   "event_dates": [
+    {
+     "date": 1795269600000,
+     "locations": [
+      "Cedar Ridge Creative Centre: 225 Confederation Dr, Scarborough, ON, M1G 1B2"
+     ],
+     "sdate": "Nov 21, 2026 - 9 a.m."
+    },
+    {
+     "date": 1795356000000,
+     "locations": [
+      "Cedar Ridge Creative Centre: 225 Confederation Dr, Scarborough, ON, M1G 1B2"
+     ],
+     "sdate": "Nov 22, 2026 - 9 a.m."
+    }
+   ],
+   "event_description": "Scarborough Arts holds their Annual Juried Exhibition as a showcase of work by local and emerging artists in Scarborough. This year, get your hands dirty with Mud Pies. Inspired by the childlike sense of wonder, whimsy and play we often find in our earliest encounters with the natural world, Mud Pies asks us to consider our relationship with soil and the earth beneath our feet. How does the earth ",
+   "event_email": "crcc@toronto.ca",
+   "event_enddate": "2026-12-10T09:00:00-05:00",
+   "event_expirydate": "2026-12-10T09:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Gender Neutral Washrooms",
+    "Accessible Washroom(s)",
+    "Public Washrooms",
+    "Accessible Parking",
+    "Free Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "Join the artists at the opening reception on Saturday, November 21. from 1 to 3 p.m.",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "225 Confederation Dr, Scarborough, ON, M1G 1B2",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-11-21\",\"starttime\":\"09:00 AM\",\"enddate\":\"2026-11-21\",\"endtime\":\"\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Weekly\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"2026-12-10\",\"repeat_weekdays\":[{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"08:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"08:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"08:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"}],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.75743,\"gps_lng\":-79.207132}]",
+     "location_name": "Cedar Ridge Creative Centre",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Mud Pies: Scarborough Arts Annual Juried Exhibition",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-11-21T09:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "4163964026",
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.toronto.ca/explore-enjoy/history-art-culture/cultural-centres-galleries/cedar-ridge-creative-centre/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "c51ae18a-debd-4360-9f8f-367ca61189b9",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Scarborough Arts holds their Annual Juried Exhibition as a showcase of work by local and emerging artists in Scarborough",
+   "short_name": "Mud Pies: Scarborough Arts Annual Juried Exhibition",
+   "submission_id": "50c6bf71-ef78-42de-8bda-b4c5bf4f1da6",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-03T11:37:48.201-05:00",
+   "__ModifiedOn": "2026-11-03T11:37:48.201-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-02T09:00:00-05:00",
+   "calendar_date_group": "2026-12-02",
+   "calendar_id": "4a75ca32-c2b0-4baa-a0ee-703cd9e53b03",
+   "calendar_name": "HAC Exhibits & Events",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Arts/Exhibits",
+    "Cultural"
+   ],
+   "event_dates": [
+    {
+     "date": 1795269600000,
+     "locations": [
+      "Cedar Ridge Creative Centre: 225 Confederation Dr, Scarborough, ON, M1G 1B2"
+     ],
+     "sdate": "Nov 21, 2026 - 9 a.m."
+    },
+    {
+     "date": 1795356000000,
+     "locations": [
+      "Cedar Ridge Creative Centre: 225 Confederation Dr, Scarborough, ON, M1G 1B2"
+     ],
+     "sdate": "Nov 22, 2026 - 9 a.m."
+    }
+   ],
+   "event_description": "Scarborough Arts holds their Annual Juried Exhibition as a showcase of work by local and emerging artists in Scarborough. This year, get your hands dirty with Mud Pies. Inspired by the childlike sense of wonder, whimsy and play we often find in our earliest encounters with the natural world, Mud Pies asks us to consider our relationship with soil and the earth beneath our feet. How does the earth ",
+   "event_email": "crcc@toronto.ca",
+   "event_enddate": "2026-12-10T09:00:00-05:00",
+   "event_expirydate": "2026-12-10T09:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Gender Neutral Washrooms",
+    "Accessible Washroom(s)",
+    "Public Washrooms",
+    "Accessible Parking",
+    "Free Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "Join the artists at the opening reception on Saturday, November 21. from 1 to 3 p.m.",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "225 Confederation Dr, Scarborough, ON, M1G 1B2",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-11-21\",\"starttime\":\"09:00 AM\",\"enddate\":\"2026-11-21\",\"endtime\":\"\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Weekly\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"2026-12-10\",\"repeat_weekdays\":[{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"08:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"08:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"08:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"},{\"checked\":true,\"stime\":\"09:00 AM\",\"etime\":\"04:00 PM\",\"notes\":\"\"}],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.75743,\"gps_lng\":-79.207132}]",
+     "location_name": "Cedar Ridge Creative Centre",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Mud Pies: Scarborough Arts Annual Juried Exhibition",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-11-21T09:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "4163964026",
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.toronto.ca/explore-enjoy/history-art-culture/cultural-centres-galleries/cedar-ridge-creative-centre/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "81f11347-69ac-4e10-99c9-f5b84f1a60f4",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Scarborough Arts holds their Annual Juried Exhibition as a showcase of work by local and emerging artists in Scarborough",
+   "short_name": "Mud Pies: Scarborough Arts Annual Juried Exhibition",
+   "submission_id": "50c6bf71-ef78-42de-8bda-b4c5bf4f1da6",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-09T12:44:38.197-05:00",
+   "__ModifiedOn": "2026-11-09T12:44:38.197-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-11-30T12:00:00-05:00",
+   "calendar_date_group": "2026-11-30",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Arts/Exhibits",
+    "Seminars/Workshops"
+   ],
+   "event_dates": [
+    {
+     "date": 1795712400000,
+     "locations": [
+      "Open Studio, Suite 104: 401 Richmond St W, Toronto, ON, M5V 3A8",
+      "Online: https://openstudioshop.ca/pages/fp-winter-ed-26"
+     ],
+     "sdate": "Nov 26, 2026 - Noon"
+    },
+    {
+     "date": 1795798800000,
+     "locations": [
+      "Open Studio, Suite 104: 401 Richmond St W, Toronto, ON, M5V 3A8",
+      "Online: https://openstudioshop.ca/pages/fp-winter-ed-26"
+     ],
+     "sdate": "Nov 27, 2026 - Noon"
+    }
+   ],
+   "event_description": "Discover and collect exceptional contemporary prints while supporting local artists\n\nOffering two ways to collect contemporary prints: in-person Members' Exhibition and an online auction, each featuring different works.",
+   "event_email": "office@openstudio.ca",
+   "event_enddate": "2026-12-22T12:00:00-05:00",
+   "event_expirydate": "2026-12-22T17:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Accessible Washroom(s)",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "Opening Reception - November 26th (05:00PM to 09:00PM)",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "401 Richmond St W, Toronto, ON, M5V 3A8",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-11-26\",\"starttime\":\"12:00 PM\",\"enddate\":\"2026-11-26\",\"endtime\":\"05:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Daily\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"2026-12-22\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.647755,\"gps_lng\":-79.394748}]",
+     "location_name": "Open Studio, Suite 104",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    },
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-11-26\",\"starttime\":\"12:00 PM\",\"enddate\":\"2026-11-26\",\"endtime\":\"05:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Daily\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"2026-12-10\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "",
+     "location_name": "Online",
+     "location_notes": "",
+     "location_type": "City-Wide/Virtual",
+     "location_url": "https://openstudioshop.ca/pages/fp-winter-ed-26",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Future Proof: Winter / Edition 2026",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-11-26T12:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "1 (416) 504-8238",
+   "event_telephone_ext": null,
+   "event_theme": [
+    "Winter Holidays"
+   ],
+   "event_website": "https://openstudioshop.ca/pages/fp-winter-ed-26",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "21b08c40-71b4-4ce0-90d4-df954942fd80",
+   "instagram_url": "openstudio_toronto",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Discover and collect exceptional contemporary prints while supporting local artists\n\nOffering two ways to collect contem",
+   "short_name": "Future Proof: Winter / Edition 2026",
+   "submission_id": "ad2c5f05-952e-474c-aaa4-061c558987e2",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-09T12:44:38.333-05:00",
+   "__ModifiedOn": "2026-11-09T12:44:38.333-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-01T12:00:00-05:00",
+   "calendar_date_group": "2026-12-01",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Arts/Exhibits",
+    "Seminars/Workshops"
+   ],
+   "event_dates": [
+    {
+     "date": 1795712400000,
+     "locations": [
+      "Open Studio, Suite 104: 401 Richmond St W, Toronto, ON, M5V 3A8",
+      "Online: https://openstudioshop.ca/pages/fp-winter-ed-26"
+     ],
+     "sdate": "Nov 26, 2026 - Noon"
+    },
+    {
+     "date": 1795798800000,
+     "locations": [
+      "Open Studio, Suite 104: 401 Richmond St W, Toronto, ON, M5V 3A8",
+      "Online: https://openstudioshop.ca/pages/fp-winter-ed-26"
+     ],
+     "sdate": "Nov 27, 2026 - Noon"
+    }
+   ],
+   "event_description": "Discover and collect exceptional contemporary prints while supporting local artists\n\nOffering two ways to collect contemporary prints: in-person Members' Exhibition and an online auction, each featuring different works.",
+   "event_email": "office@openstudio.ca",
+   "event_enddate": "2026-12-22T12:00:00-05:00",
+   "event_expirydate": "2026-12-22T17:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Accessible Washroom(s)",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "Opening Reception - November 26th (05:00PM to 09:00PM)",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "401 Richmond St W, Toronto, ON, M5V 3A8",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-11-26\",\"starttime\":\"12:00 PM\",\"enddate\":\"2026-11-26\",\"endtime\":\"05:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Daily\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"2026-12-22\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.647755,\"gps_lng\":-79.394748}]",
+     "location_name": "Open Studio, Suite 104",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    },
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-11-26\",\"starttime\":\"12:00 PM\",\"enddate\":\"2026-11-26\",\"endtime\":\"05:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Daily\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"2026-12-10\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "",
+     "location_name": "Online",
+     "location_notes": "",
+     "location_type": "City-Wide/Virtual",
+     "location_url": "https://openstudioshop.ca/pages/fp-winter-ed-26",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Future Proof: Winter / Edition 2026",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-11-26T12:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "1 (416) 504-8238",
+   "event_telephone_ext": null,
+   "event_theme": [
+    "Winter Holidays"
+   ],
+   "event_website": "https://openstudioshop.ca/pages/fp-winter-ed-26",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "a2ae6625-fa81-4ce2-a0cd-b50d40513a6a",
+   "instagram_url": "openstudio_toronto",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Discover and collect exceptional contemporary prints while supporting local artists\n\nOffering two ways to collect contem",
+   "short_name": "Future Proof: Winter / Edition 2026",
+   "submission_id": "ad2c5f05-952e-474c-aaa4-061c558987e2",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-08-04T17:13:04.24-04:00",
+   "__ModifiedOn": "2026-08-04T17:13:04.24-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-04T22:30:00-05:00",
+   "calendar_date_group": "2026-12-04",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": null,
+   "event_category": [
+    "Comedy",
+    "Live Performances",
+    "Theatre"
+   ],
+   "event_dates": [
+    {
+     "date": 1785632400000,
+     "locations": [
+      "The Second City Toronto: 110 Harbour St, Toronto, ON, M5J 0B7"
+     ],
+     "sdate": "Aug 01, 2026 - 9 p.m."
+    },
+    {
+     "date": 1786847400000,
+     "locations": [
+      "Yuk Yuk's Comedy Club: 224 Richmond St W, Toronto, ON, M5V 1V6"
+     ],
+     "sdate": "Aug 15, 2026 - 10:30 p.m."
+    }
+   ],
+   "event_description": "Catch the hottest standups from Toronto’s world class comedy scene!\n\nFeaturing comedians seen on Prime, Netflix Is A Joke Fest, Just For Laughs, CBC, Crave, Hulu and more. \n\nDiscover the next wave of comedy stars at the iconic Second City stage, famous for launching legends like Catherine O'Hara, Eugene Levy, Mike Myers & many more!\n\nOver the past decade this show has sold out at prestigious venue",
+   "event_email": null,
+   "event_enddate": "2027-01-02T20:00:00-05:00",
+   "event_expirydate": "2027-01-02T20:00:00-05:00",
+   "event_features": [
+    "Ages 19+",
+    "Public Washrooms",
+    "Paid Parking",
+    "On-site Food and Beverages"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "110 Harbour St, Toronto, ON, M5J 0B7",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-08-01\",\"starttime\":\"09:00 PM\",\"enddate\":\"2026-08-01\",\"endtime\":\"\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-09-12\",\"edate\":\"\",\"stime\":\"09:00 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-10-24\",\"edate\":\"\",\"stime\":\"09:00 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-11-07\",\"edate\":\"\",\"stime\":\"09:00 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2027-01-02\",\"edate\":\"\",\"stime\":\"08:00 PM\",\"etime\":\"\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.641557,\"gps_lng\":-79.379778}]",
+     "location_name": "The Second City Toronto",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    },
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "224 Richmond St W, Toronto, ON, M5V 1V6",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-08-15\",\"starttime\":\"10:30 PM\",\"enddate\":\"2026-08-15\",\"endtime\":\"\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-08-29\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-09-04\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-09-26\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-10-02\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-11-06\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-12-04\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.649870995,\"gps_lng\":-79.388362367}]",
+     "location_name": "Yuk Yuk's Comedy Club",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Toronto Comedy All Stars",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": "25.00",
+   "event_price_low": "22.00",
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-08-01T21:00:00-04:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.secondcity.com/shows/toronto/toronto-comedy-all-stars-tor",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "4c4c0bc9-b683-48ff-9910-c72305410d0d",
+   "instagram_url": "torontocomedyallstars",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [
+    {
+     "text": "Second City",
+     "value": "event_presented_by"
+    },
+    {
+     "text": "Yuk Yuk's",
+     "value": "event_presented_by"
+    }
+   ],
+   "reservations_required": "No",
+   "short_description": "Catch the hottest standups from Toronto’s world class comedy scene!\n\nFeaturing comedians seen on Prime, Netflix Is A Jok",
+   "short_name": "Toronto Comedy All Stars",
+   "submission_id": "10d782fa-8484-4252-9f19-657e88fdb04f",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://linktr.ee/torontocomedyallstars",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-08-04T17:13:04.426-04:00",
+   "__ModifiedOn": "2026-08-04T17:13:04.426-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2027-01-02T20:00:00-05:00",
+   "calendar_date_group": "2027-01-02",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": null,
+   "event_category": [
+    "Comedy",
+    "Live Performances",
+    "Theatre"
+   ],
+   "event_dates": [
+    {
+     "date": 1785632400000,
+     "locations": [
+      "The Second City Toronto: 110 Harbour St, Toronto, ON, M5J 0B7"
+     ],
+     "sdate": "Aug 01, 2026 - 9 p.m."
+    },
+    {
+     "date": 1786847400000,
+     "locations": [
+      "Yuk Yuk's Comedy Club: 224 Richmond St W, Toronto, ON, M5V 1V6"
+     ],
+     "sdate": "Aug 15, 2026 - 10:30 p.m."
+    }
+   ],
+   "event_description": "Catch the hottest standups from Toronto’s world class comedy scene!\n\nFeaturing comedians seen on Prime, Netflix Is A Joke Fest, Just For Laughs, CBC, Crave, Hulu and more. \n\nDiscover the next wave of comedy stars at the iconic Second City stage, famous for launching legends like Catherine O'Hara, Eugene Levy, Mike Myers & many more!\n\nOver the past decade this show has sold out at prestigious venue",
+   "event_email": null,
+   "event_enddate": "2027-01-02T20:00:00-05:00",
+   "event_expirydate": "2027-01-02T20:00:00-05:00",
+   "event_features": [
+    "Ages 19+",
+    "Public Washrooms",
+    "Paid Parking",
+    "On-site Food and Beverages"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "110 Harbour St, Toronto, ON, M5J 0B7",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-08-01\",\"starttime\":\"09:00 PM\",\"enddate\":\"2026-08-01\",\"endtime\":\"\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-09-12\",\"edate\":\"\",\"stime\":\"09:00 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-10-24\",\"edate\":\"\",\"stime\":\"09:00 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-11-07\",\"edate\":\"\",\"stime\":\"09:00 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2027-01-02\",\"edate\":\"\",\"stime\":\"08:00 PM\",\"etime\":\"\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.641557,\"gps_lng\":-79.379778}]",
+     "location_name": "The Second City Toronto",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    },
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "224 Richmond St W, Toronto, ON, M5V 1V6",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-08-15\",\"starttime\":\"10:30 PM\",\"enddate\":\"2026-08-15\",\"endtime\":\"\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-08-29\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-09-04\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-09-26\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-10-02\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-11-06\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"},{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-12-04\",\"edate\":\"\",\"stime\":\"10:30 PM\",\"etime\":\"\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.649870995,\"gps_lng\":-79.388362367}]",
+     "location_name": "Yuk Yuk's Comedy Club",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Toronto Comedy All Stars",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": "25.00",
+   "event_price_low": "22.00",
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-08-01T21:00:00-04:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.secondcity.com/shows/toronto/toronto-comedy-all-stars-tor",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "4d156e9f-14be-4ebf-943b-aa1ee450a4b1",
+   "instagram_url": "torontocomedyallstars",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [
+    {
+     "text": "Second City",
+     "value": "event_presented_by"
+    },
+    {
+     "text": "Yuk Yuk's",
+     "value": "event_presented_by"
+    }
+   ],
+   "reservations_required": "No",
+   "short_description": "Catch the hottest standups from Toronto’s world class comedy scene!\n\nFeaturing comedians seen on Prime, Netflix Is A Jok",
+   "short_name": "Toronto Comedy All Stars",
+   "submission_id": "10d782fa-8484-4252-9f19-657e88fdb04f",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://linktr.ee/torontocomedyallstars",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-09-02T16:33:19.876-04:00",
+   "__ModifiedOn": "2026-09-02T16:33:19.876-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2027-02-27T19:00:00-05:00",
+   "calendar_date_group": "2027-02-27",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": "\nIncluding HST and fees.",
+   "event_category": [
+    "Family/Children",
+    "Film",
+    "Music"
+   ],
+   "event_dates": [
+    {
+     "date": 1803772800000,
+     "locations": [
+      "Roy Thomson Hall: 60 Simcoe St, Toronto, ON, M5J 2H5"
+     ],
+     "sdate": "Feb 27, 2027 - 7 p.m."
+    }
+   ],
+   "event_description": "Savour Disney and Pixar’s Ratatouille on the big screen!\n\nOrchestra music will be performed live in sync to the picture, original dialogue and sound effects! \n\nConducted by Sarah Hicks, the FILMharmonique Orchestra will prepare Oscar- and GRAMMY-winner Michael Giacchino’s delectable score for one night only!",
+   "event_email": null,
+   "event_enddate": "2027-02-27T19:00:00-05:00",
+   "event_expirydate": "2027-02-27T19:00:00-05:00",
+   "event_features": [
+    "Public Washrooms",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "60 Simcoe St, Toronto, ON, M5J 2H5",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2027-02-27\",\"starttime\":\"07:00 PM\",\"enddate\":\"2027-02-27\",\"endtime\":\"\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.646699,\"gps_lng\":-79.386451}]",
+     "location_name": "Roy Thomson Hall",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Ratatouille in Concert",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": "188.80",
+   "event_price_low": "64.70",
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2027-02-27T19:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://roythomsonhall.mhrth.com/tickets/ratatouille-in-concert/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "d4106640-5515-4224-8460-f89f46c67558",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [
+    {
+     "text": "Disney Concerts",
+     "value": "event_presented_by"
+    }
+   ],
+   "reservations_required": "Yes",
+   "short_description": "Savour Disney and Pixar’s Ratatouille on the big screen!\n\nOrchestra music will be performed live in sync to the picture,",
+   "short_name": "Ratatouille in Concert",
+   "submission_id": "4fb60249-8258-4aa6-95c8-4e6184af277f",
+   "ticket_email": "contactus@mh-rth.com",
+   "ticket_telephone": "416-872-4255",
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://roythomsonhall.mhrth.com/tickets/ratatouille-in-concert/",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-23T11:15:28.372-05:00",
+   "__ModifiedOn": "2026-11-23T11:15:28.372-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-11T18:00:00-05:00",
+   "calendar_date_group": "2026-12-11",
+   "calendar_id": "65e1ba79-eae8-4b0b-97db-dc04e5c061e4",
+   "calendar_name": "Skate Lending Library",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": null,
+   "event_category": [
+    "Family/Children",
+    "Sports"
+   ],
+   "event_dates": [
+    {
+     "date": 1797030000000,
+     "locations": [
+      "Coca-Cola Coliseum: 19 Nunavut Rd, Toronto, ON M6K 3C3"
+     ],
+     "sdate": "Dec 11, 2026 - 6 p.m."
+    },
+    {
+     "date": 1797634800000,
+     "locations": [
+      "Coca-Cola Coliseum: 19 Nunavut Rd, Toronto, ON M6K 3C3"
+     ],
+     "sdate": "Dec 18, 2026 - 6 p.m."
+    }
+   ],
+   "event_description": "Lace up and skate on the same ice where the Toronto Marlies and Toronto Sceptres play. On and off-ice fun and activities are also provided by the Nike Play Mobile.\n\nDon't have skates but want to take a spin around the ice? Enjoy the use of free skates, helmets and skate aides from the Skate Lending Library generously supported by Desjardins Financial Group. Whether you’re taking your first glide o",
+   "event_email": null,
+   "event_enddate": "2026-12-18T18:00:00-05:00",
+   "event_expirydate": "2026-12-18T20:30:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Accessible Washroom(s)",
+    "Public Washrooms",
+    "Accessible Parking",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "19 Nunavut Rd, Toronto, ON M6K 3C3",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-12-11\",\"starttime\":\"06:00 PM\",\"enddate\":\"2026-12-11\",\"endtime\":\"08:30 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Multiple\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[{\"midnight\":\"\",\"title\":\"\",\"sdate\":\"2026-12-18\",\"edate\":\"\",\"stime\":\"06:00 PM\",\"etime\":\"08:30 PM\"}]}]",
+     "location_gps": "[{\"gps_lat\":43.657042458,\"gps_lng\":-79.433600905}]",
+     "location_name": "Coca-Cola Coliseum",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Free Holiday Leisure Skate at Coca-Cola Coliseum",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-12-11T18:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [
+    "Other"
+   ],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.explace.on.ca/community-event/december-leisure-skate-2026/",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "0ed39f9c-46fc-4718-a247-599358edeb83",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": "Ice Skating",
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Lace up and skate on the same ice where the Toronto Marlies and Toronto Sceptres play. On and off-ice fun and activities",
+   "short_name": "Free Holiday Leisure Skate at Coca-Cola Coliseum",
+   "submission_id": "a3e19f14-2e02-446e-92b4-3b18a4892cf0",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-09-08T11:16:05.872-04:00",
+   "__ModifiedOn": "2026-09-08T11:16:05.872-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2027-09-14T19:00:00-04:00",
+   "calendar_date_group": "2027-09-14",
+   "calendar_id": "430440c7-abe7-4a85-bc5f-d8e04aa9ce62",
+   "calendar_name": "By the Lake Book Club",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": null,
+   "event_category": [
+    "Literary",
+    "Talks"
+   ],
+   "event_dates": [
+    {
+     "date": 1820962800000,
+     "locations": [
+      "Assembly Hall: 1 Colonel Samuel Smith Park Dr, Etobicoke, ON, M8V 4B6"
+     ],
+     "sdate": "Sep 14, 2027 - 7 p.m."
+    }
+   ],
+   "event_description": "Presented by: City of Toronto’s Assembly Hall, Humber Polytechnic’s Faculty of Media, Creative Arts and Design\n\nSkin is a genre-blending poetry collection rooted in Treaty 8 territory, exploring memory, place, identity and belonging through a Two-Spirit Indigenous perspective. Through lyrical reflections on family, community, grief and land, Tyler Pennock examines how history and personal experien",
+   "event_email": "assembly@toronto.ca",
+   "event_enddate": "2027-09-14T19:00:00-04:00",
+   "event_expirydate": "2027-09-14T20:45:00-04:00",
+   "event_features": [
+    "Bike Racks",
+    "Public Washrooms",
+    "Paid Parking",
+    "Free Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "1 Colonel Samuel Smith Park Dr, Etobicoke, ON, M8V 4B6",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2027-09-14\",\"starttime\":\"07:00 PM\",\"enddate\":\"2027-09-14\",\"endtime\":\"08:45 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.597660441,\"gps_lng\":-79.515824559}]",
+     "location_name": "Assembly Hall",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Skin by Tyler Pennock – By the Lake Book Club",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": "21.00",
+   "event_price_low": "10.00",
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2027-09-14T19:00:00-04:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": "4163387255",
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "toronto.ca/BookClub",
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "170a6d85-4452-4bc3-8a63-ca46a0fedac4",
+   "instagram_url": null,
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "Yes",
+   "short_description": "Presented by: City of Toronto’s Assembly Hall, Humber Polytechnic’s Faculty of Media, Creative Arts and Design\n\nSkin is ",
+   "short_name": "Skin by Tyler Pennock – By the Lake Book Club",
+   "submission_id": "0f5bf259-9162-445f-8ed4-6ecaadbefc47",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://secure.toronto.ca/webapps/feps_edc-ticketing/#events/6696e062-c866-4f03-9aaf-483973d5e1c6",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-11-18T16:15:16.259-05:00",
+   "__ModifiedOn": "2026-11-18T16:15:16.259-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2026-12-02T14:00:00-05:00",
+   "calendar_date_group": "2026-12-02",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Day Event",
+   "cost_notes": null,
+   "event_category": [
+    "Arts/Exhibits",
+    "Charity/Cause",
+    "Trivia"
+   ],
+   "event_dates": [
+    {
+     "date": 1796238000000,
+     "locations": [
+      "Trivia Escape Rooms: 1615 Dupont St, Toronto, ON, M6P 3S8"
+     ],
+     "sdate": "Dec 02, 2026 - 2 p.m."
+    }
+   ],
+   "event_description": "Trivia Escape Rooms presents a pay-what-you-can creative workshops, a silent auction showcasing contributions from local businesses, and holiday gift card sales.\n\nDrop in and participate in a variety of creative activities, including: Collage-making, Colouring Corner, Friendship Bracelet Making and Kit Bashing.\n\nLet is have so much fun all together!",
+   "event_email": "triviaescaperooms@gmail.com",
+   "event_enddate": "2026-12-02T14:00:00-05:00",
+   "event_expirydate": "2026-12-02T20:00:00-05:00",
+   "event_features": [
+    "Bike Racks",
+    "Accessible Parking",
+    "Paid Parking"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "1615 Dupont St, Toronto, ON, M6P 3S8",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2026-12-02\",\"starttime\":\"02:00 PM\",\"enddate\":\"2026-12-02\",\"endtime\":\"08:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.664813902,\"gps_lng\":-79.454818377}]",
+     "location_name": "Trivia Escape Rooms",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Holiday Escape Fundraiser",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2026-12-02T14:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://triviaescaperooms.com",
+   "facebook_url": "https://www.facebook.com/events/1066066546488318",
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "6d56ce19-9892-4047-9f9d-53d9513a4782",
+   "instagram_url": "triviaesaperooms",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "Trivia Escape Rooms presents a pay-what-you-can creative workshops, a silent auction showcasing contributions from local",
+   "short_name": "Holiday Escape Fundraiser",
+   "submission_id": "6d277592-4055-4a9f-b4a6-c2b00d0e530c",
+   "ticket_email": null,
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": null,
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2026-09-02T16:56:48.664-04:00",
+   "__ModifiedOn": "2026-09-02T16:56:48.664-04:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2027-02-05T20:00:00-05:00",
+   "calendar_date_group": "2027-02-05",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": "\nPrelude Recital starts at 6:45p.m. \nPlease click on the picture to access the ticket selection page. ",
+   "event_category": [
+    "Live Performances",
+    "Music",
+    "Nightlife"
+   ],
+   "event_dates": [
+    {
+     "date": 1801875600000,
+     "locations": [
+      "Koerner Hall: 273 Bloor St W, Toronto, ON, M5S 1W2"
+     ],
+     "sdate": "Feb 05, 2027 - 8 p.m."
+    }
+   ],
+   "event_description": "We welcome you to join us for this special performance. Winner of the 2022 Sir Georg Solti Conducting Award, Korean-Canadian conductor Earl Lee has emerged as one of the most compelling and versatile artists of his generation. Alyssa Bartholomew, soprano and winner of the 2026 Robert W. and G. Ann Corcoran Concerto Competition, will also perform.\n\n Ear has led many of North America’s foremost orch",
+   "event_email": null,
+   "event_enddate": "2027-02-05T20:00:00-05:00",
+   "event_expirydate": "2027-02-05T20:00:00-05:00",
+   "event_features": [
+    "Gender Neutral Washrooms",
+    "On-site Food and Beverages"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "273 Bloor St W, Toronto, ON, M5S 1W2",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2027-02-05\",\"starttime\":\"08:00 PM\",\"enddate\":\"2027-02-05\",\"endtime\":\"\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.667856304,\"gps_lng\":-79.396058814}]",
+     "location_name": "Koerner Hall",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Royal Conservatory Orchestra with conductor Earl Lee",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": "60.00",
+   "event_price_low": "25.00",
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2027-02-05T20:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [],
+   "event_website": "https://www.rcmusic.com/concert/royal-conservatory-orchestra-with-conductor-ea-2",
+   "facebook_url": "https://www.facebook.com/koernerhall/",
+   "featured_event": "No",
+   "free_event": "No",
+   "id": "8cbd7b13-747e-4bb8-ba47-e5e53683621e",
+   "instagram_url": "koernerhallrcm",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "Yes",
+   "short_description": "We welcome you to join us for this special performance. Winner of the 2022 Sir Georg Solti Conducting Award, Korean-Cana",
+   "short_name": "Royal Conservatory Orchestra with conductor Earl Lee",
+   "submission_id": "b5b58aee-0319-4429-addc-522bbefe0657",
+   "ticket_email": "tickets@rcmusic.ca",
+   "ticket_telephone": "1-416-408-0208",
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://www.rcmusic.com/tickets/seats/431401",
+   "twitter_url": null
+  },
+  {
+   "__CreatedOn": "2025-11-19T10:09:27.833-05:00",
+   "__ModifiedOn": "2025-11-19T10:09:27.833-05:00",
+   "__Owner": "c3api_config",
+   "__Status": "",
+   "accessible_event": "Yes",
+   "calendar_date": "2025-11-29T18:00:00-05:00",
+   "calendar_date_group": "2025-11-29",
+   "calendar_id": "a4f795ff-e94f-46bd-a1c3-c94ec1549567",
+   "calendar_name": "Tourism",
+   "calendar_time_of_day": "Night Event",
+   "cost_notes": "Seats are available on a first come first serve basis. For reservations, there is a small fee, with the proceeds going directly to the musicians performing.",
+   "event_category": [
+    "Cultural",
+    "Live Performances",
+    "Music"
+   ],
+   "event_dates": [
+    {
+     "date": 1764457200000,
+     "locations": [
+      "DROM Taberna: 458 Queen St W, Toronto, ON, M5V 2A8"
+     ],
+     "sdate": "Nov 29, 2025 - 6 p.m."
+    }
+   ],
+   "event_description": "A six-piece, Toronto-based band blending folk-rock and blues. \n\nGrounded by heartfelt storytelling, their live shows are known for their energy and playfulness. On the heels of their debut album release this past August, Lady Marge can't wait to play here for the first time!",
+   "event_email": "reservations@dromtaberna.com",
+   "event_enddate": "2025-11-29T18:00:00-05:00",
+   "event_expirydate": "2025-11-29T20:00:00-05:00",
+   "event_features": [
+    "Paid Parking",
+    "On-site Food and Beverages"
+   ],
+   "event_image": [],
+   "event_locations": [
+    {
+     "date_notes": "",
+     "geo_lat": "",
+     "geo_long": "",
+     "location_address": "458 Queen St W, Toronto, ON, M5V 2A8",
+     "location_dates": "[{\"date_title\":\"\",\"startdate\":\"2025-11-29\",\"starttime\":\"06:00 PM\",\"enddate\":\"2025-11-29\",\"endtime\":\"08:00 PM\",\"allday_chk\":\"\",\"midnight_chk\":\"\",\"event_frequency\":\"Single Date\",\"repeat_month\":\"\",\"repeat_day\":\"\",\"repeat_enddate\":\"\",\"repeat_weekdays\":[],\"multiple_dates\":[]}]",
+     "location_gps": "[{\"gps_lat\":43.648278137,\"gps_lng\":-79.399590594}]",
+     "location_name": "DROM Taberna",
+     "location_notes": "",
+     "location_type": "Address",
+     "location_url": "",
+     "same_location_dates_chk": "",
+     "ticketing_location": ""
+    }
+   ],
+   "event_name": "Lady Marge",
+   "event_price": null,
+   "event_price_adult": null,
+   "event_price_child": null,
+   "event_price_high": null,
+   "event_price_low": null,
+   "event_price_pwyc": null,
+   "event_price_senior": null,
+   "event_price_student": null,
+   "event_price_youth": null,
+   "event_startdate": "2025-11-29T18:00:00-05:00",
+   "event_status": "Approved",
+   "event_sub_category": [],
+   "event_telephone": null,
+   "event_telephone_ext": null,
+   "event_theme": [
+    "Cultural Hotspot"
+   ],
+   "event_website": null,
+   "facebook_url": null,
+   "featured_event": "No",
+   "free_event": "Yes",
+   "id": "5634eb00-e183-4e82-8d92-34e75ae3a58a",
+   "instagram_url": "drom.taberna",
+   "other_event_category": null,
+   "other_event_sub_category": null,
+   "partnerships": [],
+   "reservations_required": "No",
+   "short_description": "A six-piece, Toronto-based band blending folk-rock and blues. \n\nGrounded by heartfelt storytelling, their live shows are",
+   "short_name": "Lady Marge",
+   "submission_id": "f7b9357c-9338-402e-bc8f-88fc5687aea1",
+   "ticket_email": "reservations@dromtaberna.com",
+   "ticket_telephone": null,
+   "ticket_telephone_ext": null,
+   "ticket_website": "https://www.dromtaberna.com/reservations",
+   "twitter_url": null
+  }
+ ]
+}

@@ -11,6 +11,10 @@ public sealed record SourceEvent
     public required string Title { get; init; }
     public required IReadOnlyList<Occurrence> Occurrences { get; init; }
 
+    /// <summary>The source's own short description, if it has one (stored with provenance <c>source</c>).</summary>
+    public string? Summary { get; init; }
+
+    /// <summary>Raw text or HTML as the source gives it. The pipeline sanitises it to plain text.</summary>
     public string? Description { get; init; }
     public EventCategory? Category { get; init; }
     public IReadOnlyList<string> Subcategories { get; init; } = [];
@@ -22,6 +26,18 @@ public sealed record SourceEvent
     public string? Address { get; init; }
     public double? Latitude { get; init; }
     public double? Longitude { get; init; }
+
+    /// <summary>True when the source says the event is online only (validation rejects it). Hybrid = false.</summary>
+    public bool OnlineOnly { get; init; }
+
+    /// <summary>
+    /// Facts the source states, stored with provenance <c>source</c> (EVENT_DATA_MODEL.md §2).
+    /// Keys: <c>age</c> (string, e.g. "19+"), <c>accessibility</c> (string[] of snake_case features),
+    /// <c>booking</c> ("required" | "recommended" | "none"), <c>setting</c> ("indoor" | "outdoor" |
+    /// "mixed"), <c>audience</c> (string[]), <c>language</c> (string[]), <c>on_sale</c> (string).
+    /// Values must be string, bool, number or string[]. Never put guesses here.
+    /// </summary>
+    public IReadOnlyDictionary<string, object> Attributes { get; init; } = new Dictionary<string, object>();
 
     public string? SourceUrl { get; init; }
     public string? TicketUrl { get; init; }
