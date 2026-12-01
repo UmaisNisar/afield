@@ -11,7 +11,12 @@ const buildId =
  * CSP without nonces: nonces would make every page dynamic and break precaching the static
  * /offline page, so Next's inline bootstrap scripts need 'unsafe-inline'. React's dev build also
  * needs 'unsafe-eval', which production never gets.
+ *
+ * Map (M4): MapLibre fetches tiles and glyphs from OpenFreeMap (connect-src). Its worker is served
+ * from our own origin (public/map/vendor, scripts/copy-map-worker.mjs), so worker-src stays 'self'
+ * and no blob: worker is needed. The worker gets this same policy from its response headers.
  */
+const MAP_TILES_ORIGIN = "https://tiles.openfreemap.org";
 const isDev = process.env.NODE_ENV === "development";
 const csp = [
   "default-src 'self'",
@@ -19,7 +24,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self' ${MAP_TILES_ORIGIN}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

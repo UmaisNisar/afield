@@ -32,4 +32,12 @@ describe("feedKey", () => {
     expect(feedKey(base({ seed: 2 }))).not.toBe(key);
     expect(feedKey(base({ personalisation: false }))).not.toBe(key);
   });
+
+  it("changes with the origin key, and only with it", () => {
+    const key = feedKey(base());
+    expect(feedKey(base({ origin: null }))).toBe(key);
+    expect(feedKey(base({ origin: "start:095" }))).not.toBe(key);
+    expect(feedKey(base({ origin: "start:095" }))).toBe(feedKey(base({ origin: "start:095" })));
+    expect(feedKey(base({ origin: "gps:43.655,-79.401" }))).not.toBe(feedKey(base({ origin: "start:095" })));
+  });
 });

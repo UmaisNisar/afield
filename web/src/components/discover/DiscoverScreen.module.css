@@ -320,3 +320,26 @@
   padding: 0;
   list-style: none;
 }
+
+/*
+ * "from Kensington-Chinatown" / "Browsing Toronto": shares the fixed-height top row's free space
+ * with the weather and shrinks (ellipsis) before anything else moves. A 44 px tap target that
+ * opens the starting-point sheet.
+ */
+.origin {
+  min-width: 0;
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  color: var(--ink-2);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  animation: fade-in var(--d-base) var(--ease-out);
+}

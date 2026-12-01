@@ -9,6 +9,10 @@ Ticketmaster waits for its key). M3 (core discovery: real-data Discover with ran
 cards, detail, Saved, search, filters, on-device signals) is built on branch `m3/discovery`,
 uncommitted, awaiting owner approval. It is deployed to https://afield-pink.vercel.app, and Neon has
 migration 0005 plus the `afield_web` login. Plan and decisions: `.claude/plans/m3-core-discovery.md`.
+M4 (map + location: MapLibre map with clusters and a 3-detent sheet, walk estimates, "Near me",
+"Free & nearby", start points) is built on branch `m4/map` **on top of the uncommitted M3 tree**
+(an exact M3 copy is in `.git/m3-snapshot/` so the two can be committed separately), deployed,
+awaiting owner approval. Plan: `.claude/plans/m4-map.md`.
 
 ## Commands
 

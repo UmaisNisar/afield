@@ -1,4 +1,5 @@
 import type { Candidate, Price } from "@/lib/contracts";
+import { walkMinutes, type LatLng } from "@/lib/geo/distance";
 import type { FeedFilters } from "./types";
 
 /** Only a stated "free". Unknown is never free (plan: TPL prices stay unknown). */
@@ -16,14 +17,24 @@ export function isUnder25(price: Price): boolean {
   return stated !== null && stated <= UNDER_LIMIT;
 }
 
-export function matchesFilters(candidate: Candidate, filters: FeedFilters): boolean {
+/**
+ * The walk filter: within `filters.walk` estimated minutes of the origin. Without an origin (or
+ * without the filter) everything passes: the UI asks for a starting point instead of filtering.
+ */
+export function withinWalk(place: Partial<LatLng> | null, filters: FeedFilters, origin: LatLng | null | undefined): boolean {
+  if (filters.walk === null || !origin) return true;
+  if (!place || typeof place.lat !== "number" || typeof place.lng !== "number") return false; // unknown distance
+  return walkMinutes(origin, { lat: place.lat, lng: place.lng }) <= filters.walk;
+}
+
+export function matchesFilters(candidate: Candidate, filters: FeedFilters, origin?: LatLng | null): boolean {
   if (filters.free && !isFree(candidate.price)) return false;
   if (filters.under25 && !isUnder25(candidate.price)) return false;
   if (filters.categories.length > 0 && !filters.categories.includes(candidate.category)) return false;
   if (filters.neighbourhood !== null && candidate.neighbourhood !== filters.neighbourhood) return false;
-  return true;
+  return withinWalk(candidate, filters, origin);
 }
 
-export function applyFilters(candidates: readonly Candidate[], filters: FeedFilters): Candidate[] {
-  return candidates.filter((c) => matchesFilters(c, filters));
+export function applyFilters(candidates: readonly Candidate[], filters: FeedFilters, origin?: LatLng | null): Candidate[] {
+  return candidates.filter((c) => matchesFilters(c, filters, origin));
 }

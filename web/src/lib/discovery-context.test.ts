@@ -8,6 +8,7 @@ import {
   serialiseDiscoveryContext,
   toFeedFilters,
   toggleFilter,
+  withWalkThreshold,
   withCategories,
   withContext,
   withNeighbourhood,
@@ -30,6 +31,16 @@ describe("parseDiscoveryContext", () => {
   it("still parses old URLs carrying the removed near filter, dropping it", () => {
     expect(parse("h=week&f=free,near")).toEqual(ctx({ horizon: "week", filters: ["free"] }));
     expect(parse("f=near").filters).toEqual([]);
+  });
+
+  it("reads the walk filter and its threshold (10, 20 or 30; default 20)", () => {
+    expect(parse("f=walk")).toEqual(ctx({ filters: ["walk"], walkThreshold: 20 }));
+    expect(parse("f=walk&w=10").walkThreshold).toBe(10);
+    expect(parse("f=walk&w=30").walkThreshold).toBe(30);
+    for (const bad of ["15", "0", "-10", "10.0", " 10", "abc", ""]) expect(parse(`f=walk&w=${encodeURIComponent(bad)}`).walkThreshold).toBe(20);
+    // Without the walk filter a threshold means nothing.
+    expect(parse("w=10")).toEqual(DEFAULT_CONTEXT);
+    expect(parse("f=free,walk,under25").filters).toEqual(["free", "under25", "walk"]);
   });
 
   it("rejects an unknown horizon", () => {
@@ -92,18 +103,29 @@ describe("serialiseDiscoveryContext", () => {
     expect(serialiseDiscoveryContext(value)).toBe("h=month&f=free,under25&c=learn-make,family&n=The+Annex&q=jazz");
   });
 
+  it("writes w only when the walk filter is on and the threshold is not the default", () => {
+    expect(serialiseDiscoveryContext(ctx({ filters: ["walk"] }))).toBe("f=walk");
+    expect(serialiseDiscoveryContext(ctx({ filters: ["walk"], walkThreshold: 10 }))).toBe("f=walk&w=10");
+    expect(serialiseDiscoveryContext(ctx({ filters: ["free"], walkThreshold: 30 }))).toBe("f=free");
+    expect(serialiseDiscoveryContext(ctx({ horizon: "week", filters: ["free", "walk"], walkThreshold: 30, query: "jazz" }))).toBe(
+      "h=week&f=free,walk&w=30&q=jazz",
+    );
+  });
+
   it("never writes an invalid neighbourhood", () => {
     expect(serialiseDiscoveryContext(ctx({ neighbourhood: "<b>" }))).toBe("");
   });
 
   it("round-trips horizon, filter, category, neighbourhood and query combinations", () => {
     for (const horizon of ["today", "week", "month"] as const) {
-      for (const filters of [[], ["free"], ["under25"], ["free", "under25"]] as const) {
+      for (const filters of [[], ["free"], ["under25"], ["free", "under25"], ["walk"], ["free", "walk"]] as const) {
         for (const categories of [[], ["stage-screen"], ["music-nightlife", "family"]] as const) {
           for (const neighbourhood of [null, "Church-Wellesley"]) {
             for (const query of ["", "drag brunch"]) {
-              const value = ctx({ horizon, filters: [...filters], categories: [...categories], neighbourhood, query });
-              expect(parse(serialiseDiscoveryContext(value))).toEqual(value);
+              for (const walkThreshold of (filters as readonly string[]).includes("walk") ? ([10, 20, 30] as const) : ([20] as const)) {
+                const value = ctx({ horizon, filters: [...filters], categories: [...categories], neighbourhood, query, walkThreshold });
+                expect(parse(serialiseDiscoveryContext(value))).toEqual(value);
+              }
             }
           }
         }
@@ -119,6 +141,14 @@ describe("helpers", () => {
     expect(toggleFilter(on, "free").filters).toEqual(["under25"]);
   });
 
+  it("turning the walk filter off drops its threshold; withWalkThreshold sets it", () => {
+    const on = withWalkThreshold(toggleFilter(DEFAULT_CONTEXT, "walk"), 10);
+    expect(on).toEqual(ctx({ filters: ["walk"], walkThreshold: 10 }));
+    expect(toggleFilter(on, "walk")).toEqual(DEFAULT_CONTEXT);
+    expect(toggleFilter(on, "free").walkThreshold).toBe(10);
+    expect(withWalkThreshold(on, 15 as unknown as 10).walkThreshold).toBe(20);
+  });
+
   it("withCategories, withNeighbourhood and withQuery normalise their input", () => {
     expect(withCategories(DEFAULT_CONTEXT, ["family", "arts-exhibitions"]).categories).toEqual([
       "arts-exhibitions",
@@ -130,11 +160,19 @@ describe("helpers", () => {
   });
 
   it("hasFilters and clearFilters ignore the horizon and the query", () => {
-    const value = ctx({ horizon: "week", filters: ["free"], categories: ["family"], neighbourhood: "Annex", query: "x" });
+    const value = ctx({ horizon: "week", filters: ["free", "walk"], walkThreshold: 30, categories: ["family"], neighbourhood: "Annex", query: "x" });
     expect(hasFilters(value)).toBe(true);
     expect(clearFilters(value)).toEqual(ctx({ horizon: "week", query: "x" }));
     expect(hasFilters(clearFilters(value))).toBe(false);
     expect(hasFilters(ctx({ query: "x" }))).toBe(false);
+  });
+
+  it("an inert walk filter (no origin) doesn't count as filtering", () => {
+    const walk = ctx({ filters: ["walk"] });
+    expect(hasFilters(walk)).toBe(true);
+    expect(hasFilters(walk, true)).toBe(true);
+    expect(hasFilters(walk, false)).toBe(false);
+    expect(hasFilters(ctx({ filters: ["free", "walk"] }), false)).toBe(true);
   });
 
   it("toFeedFilters maps to the ranking library's shape", () => {
@@ -143,7 +181,10 @@ describe("helpers", () => {
       under25: true,
       categories: ["family"],
       neighbourhood: "Annex",
+      walk: null,
     });
+    expect(toFeedFilters(ctx({ filters: ["walk"] })).walk).toBe(20);
+    expect(toFeedFilters(ctx({ filters: ["free", "walk"], walkThreshold: 10 }))).toMatchObject({ free: true, walk: 10 });
   });
 
   it("withContext appends the query only when there is one", () => {

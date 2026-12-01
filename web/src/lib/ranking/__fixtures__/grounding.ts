@@ -10,6 +10,8 @@ export function assertGrounded(item: FeedItem, now: Date, c: number): void {
   if (!explanation) return;
   const text = explanation.text;
   expect(text).not.toMatch(/popular|trending|near|rarely|busy|best-selling/i);
+  // A walk is an estimate: it renders only through the estimated style, never as a reason.
+  expect(text).not.toMatch(/walk|corner|≈|\bkm\b/i);
   const nowMs = now.getTime();
   switch (explanation.term) {
     case "price":

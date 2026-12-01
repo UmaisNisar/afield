@@ -14,8 +14,9 @@ import type { Bucket, Explanation, FeedItem, ScoreTerm } from "./types";
  *   relevance   "You might enjoy this"                     (c ≥ 0.5 and a liked category)
  *   wildcard    "Something different"                      (wildcard bucket)
  *   price       "Free"                                     (price.status free; fallback)
- * Never popularity, never "near you" (no location in M3), never "rarely in Toronto" (no data
- * proves it).
+ * Never popularity, never "rarely in Toronto" (no data proves it). Never the walk: it is an
+ * estimate, so it renders only through <ConfidenceText state="estimated"> ("≈ 8 min walk", the
+ * cards' WalkText), never as plain reason text. Proximity ranks; it doesn't explain.
  */
 
 const cfg = rankingConfig.explain;

@@ -2,6 +2,36 @@
 
 Quirks and gotchas, newest first. Each line: the fact, then where it came from.
 
+## Map and location (learned in M4, 2026-11-30)
+- **MapLibre GL 6 finds its worker via `import.meta.url`, which the bundler rewrites.** The build
+  copies `maplibre-gl-worker.js` to `web/public/map/vendor/` (git-ignored, `predev`/`prebuild`,
+  `scripts/copy-map-worker.mjs`) and the app points MapLibre at it, so the CSP keeps
+  `worker-src 'self'` (no `blob:`).
+- **OpenFreeMap terms (re-checked 2026-11-30):** free, keyless, commercial OK, no SLA; no automated
+  collection beyond small user-started offline downloads. So the service worker never caches its
+  tiles/glyphs, and every Playwright project blocks `tiles.openfreemap.org` (`map.spec.ts` also
+  intercepts it).
+- Headless Chromium needs SwiftShader for MapLibre's WebGL: the `map` Playwright project sets it
+  (same rendering on CI, which has no GPU).
+- Chromium reports **0 transfer bytes for lazily loaded chunks**; measure the Map tab's JS from the
+  built files (gzip -6), not from the network panel.
+- React Compiler lint rules flag memos that depend on objects parsed during render (e.g.
+  `parseDiscoveryContext(...)`); memoise the parse itself.
+- **`overflow: hidden` is still a scroll container.** On the map host it let the browser scroll the
+  whole screen ~400 px when the sheet expanded, then slide back (every control jumped). Fixed boxes
+  that must never move use `overflow: clip` (`MapHost.module.css`).
+- **`next build` type-checks the e2e specs.** A mutation check whose build fails leaves the old
+  `.next` in place, and the tests then "pass" against unmutated code. Check the build's exit code
+  before trusting a mutation result.
+- The map's viewport list is built from bounds that settle 300 ms after the camera stops; tests wait
+  on `map-canvas[data-bounds]` containing the point, never on a timer.
+- A chunk that fails while `navigator.onLine` is true means a page older than the latest deploy
+  (or a dropped download): retrying the same file can't help, so `MapHost` offers Reload. Offline,
+  it waits for "online".
+- A local Postgres stopped by a host restart makes e2e fail with a bare `AggregateError`:
+  `pwsh scripts/local-db.ps1 start`.
+- Neon's `neighbourhoods` names are City names ("Kensington-Chinatown"); start points in
+  `web/src/lib/geo/start-points.ts` use them so "from …" matches `Candidate.neighbourhood`.
 ## Discovery web tier (learned in M3, 2026-11-30)
 - **Neon's pooler (PgBouncer, transaction mode) drops the `statement_timeout` startup parameter
   and doesn't apply `ALTER ROLE … SET` either**: through `-pooler` hosts `SHOW statement_timeout`

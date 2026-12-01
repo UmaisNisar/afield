@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/Button";
 import { Sheet } from "@/components/Sheet";
 import { categoryLabel } from "@/lib/format/labels";
+import { useOrigin, type LocationStatus } from "@/lib/geo/origin";
 import { usePrivacy } from "@/lib/store/settings";
 import { useSignalSummary, useSignalsReady } from "@/lib/store/signals";
 import { joinWords, topCategories } from "./explain";
@@ -36,6 +37,55 @@ function WhyAmISeeingThis({ personalisation }: { personalisation: boolean }) {
       events, so those rank a little higher. Timing and quality still come first, and some picks are deliberately
       different.
     </p>
+  );
+}
+
+const LOCATION_STATUS: Record<LocationStatus, string> = {
+  off: "Off.",
+  locating: "Finding where you are…",
+  on: "On: walk times are measured from where you are now, rounded to about 100 m.",
+  denied: "Blocked in your browser’s settings.",
+  unavailable: "On, but your phone couldn’t say where you are.",
+  outside: "On, but you’re more than 30 km from Toronto, so walk times from where you are are hidden.",
+};
+
+/** PRIVACY §2: what location does, what is stored, and how to turn it off or revoke it. */
+function LocationControls({ id }: { id: string }) {
+  const { ready, status, startFrom, turnLocationOff, setStartFrom } = useOrigin();
+  const [busy, setBusy] = useState(false);
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    await action();
+    setBusy(false);
+  };
+  const canTurnOff = ready && status !== "off";
+  return (
+    <section className={styles.section} aria-labelledby={`${id}-location`} data-testid="privacy-location">
+      <h3 id={`${id}-location`} className={styles.heading}>
+        Location
+      </h3>
+      <p className={styles.text} role="status" data-testid="privacy-location-status">
+        <strong>{ready ? LOCATION_STATUS[status] : "Checking…"}</strong>{" "}
+        {startFrom ? `Starting point: ${startFrom.name}.` : "No starting point chosen."}
+      </p>
+      <p className={styles.text}>
+        Afield asks for your location only when you tap “Use my location”, takes one reading and doesn’t follow you.
+        It’s rounded to about 100 m, kept in memory only and never sent anywhere: walk times are worked out on this
+        phone. Stored on this phone: only whether location is on, and the starting point you picked.
+      </p>
+      <div className={styles.actions}>
+        <Button variant="secondary" disabled={!canTurnOff || busy} onClick={() => void run(turnLocationOff)}>
+          Turn off location
+        </Button>
+        <Button variant="quiet" disabled={!startFrom || busy} onClick={() => void run(() => setStartFrom(null))}>
+          Forget starting point
+        </Button>
+      </div>
+      <p className={styles.text}>
+        To take back the permission itself on iPhone: Settings → Privacy &amp; Security → Location Services → Safari
+        Websites.
+      </p>
+    </section>
   );
 }
 
@@ -93,6 +143,7 @@ export function PrivacySheet({ open, onClose }: PrivacySheetProps) {
               or filters (never what you typed). This orders the feed on your device and is never sent anywhere.
             </li>
             <li>Your personalisation setting and a random number that reshuffles the feed each day.</li>
+            <li>Whether location is on, and a starting point if you picked one. Never your position.</li>
             <li>A copy of recent listings and pages, so the app opens offline.</li>
           </ul>
           <p className={styles.text}>
@@ -100,10 +151,12 @@ export function PrivacySheet({ open, onClose }: PrivacySheetProps) {
             (page address, status, timing). Your horizon, filters and search words are part of the page address.
           </p>
           <p className={styles.text}>
-            No analytics, ads, trackers or fingerprinting. Fonts are served by Afield. This version doesn’t use your
-            location.
+            No analytics, ads, trackers or fingerprinting. Fonts are served by Afield. Your location never leaves this
+            phone.
           </p>
         </section>
+
+        <LocationControls id={switchId} />
 
         <section className={styles.section} aria-labelledby={`${switchId}-label`}>
           <div className={styles.switchRow}>
@@ -180,6 +233,10 @@ export function PrivacySheet({ open, onClose }: PrivacySheetProps) {
               Programs from Toronto Public Library’s events open data, published by the City of Toronto. {OGL_TORONTO}
             </li>
             <li>Neighbourhood boundaries and library branch locations from City of Toronto open data. {OGL_TORONTO}</li>
+            <li>
+              Map tiles from OpenFreeMap. Map design © OpenMapTiles (CC BY 4.0). Map data © OpenStreetMap contributors (ODbL).
+              Map rendering: MapLibre GL JS (BSD-3-Clause).
+            </li>
             <li>Fonts: Fraunces and Instrument Sans (SIL Open Font License). Icons: Lucide (ISC licence).</li>
           </ul>
           <p className={styles.text}>

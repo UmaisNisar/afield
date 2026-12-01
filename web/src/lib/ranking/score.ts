@@ -1,6 +1,7 @@
 import type { Candidate, Horizon, Slot } from "@/lib/contracts";
 import { DAY_BOUNDARY_HOUR, effectiveEnd } from "@/lib/time/horizon";
 import { torontoParts, type TorontoParts } from "@/lib/time/toronto";
+import { DOWNTOWN, haversineM, walkMinutes, type LatLng } from "@/lib/geo/distance";
 import { rankingConfig } from "./config";
 import type { ScoreTerm, SignalSummary } from "./types";
 
@@ -117,6 +118,16 @@ export function repetitionScore(id: string, signals: SignalSummary): number {
   return Math.min(1, (n - s.repetitionFrom + 1) / s.repetitionRamp);
 }
 
+/** exp(−walk_min / τ): 1 next door, 0.45 at 20 min, 0.09 at an hour (RECOMMENDATION_ENGINE §4). */
+export function proximityScore(walkMin: number): number {
+  return Math.exp(-walkMin / rankingConfig.proximity.tauMin);
+}
+
+/** Without an origin: exp(−km from Union Station / 8). See rankingConfig.proximity. */
+export function centralityScore(place: LatLng): number {
+  return Math.exp(-haversineM(place, DOWNTOWN) / 1000 / rankingConfig.proximity.centralityScaleKm);
+}
+
 export interface ScoreContext {
   horizon: Horizon;
   now: Date;
@@ -125,6 +136,8 @@ export interface ScoreContext {
   personalisation: boolean;
   /** Precomputed confidence(signals, personalisation). */
   c: number;
+  /** Where walks are measured from; null or absent = centrality instead of proximity. */
+  origin?: LatLng | null;
 }
 
 export interface ScoreBreakdown {
@@ -133,15 +146,18 @@ export interface ScoreBreakdown {
   total: number;
   /** The raw category affinity used for relevance (0 when personalisation is off). */
   affinity: number;
+  /** Estimated walk from the origin in minutes (proximity and its explanation use it); null without one. */
+  walkMin: number | null;
 }
 
-/** score(candidate, slot) per RECOMMENDATION_ENGINE §4 (proximity and weather are 0 in M3). */
+/** score(candidate, slot) per RECOMMENDATION_ENGINE §4 (weather is 0 until there is a weather input). */
 export function scoreCandidate(candidate: Candidate, slot: Slot, ctx: ScoreContext): ScoreBreakdown {
   const personal = ctx.personalisation;
   const affinity = personal ? ctx.signals.categoryAffinity[candidate.category] : 0;
   const novelty = personal ? noveltyScore(candidate.id, ctx.signals) : 1;
   const repetition = personal ? repetitionScore(candidate.id, ctx.signals) : 0;
   const damp = personal && candidate.venue ? (ctx.signals.venueDampening.get(candidate.venue) ?? 0) : 0;
+  const walkMin = ctx.origin ? walkMinutes(ctx.origin, candidate) : null;
 
   const terms: Record<ScoreTerm, number> = {
     relevance: W.relevance * ctx.c * affinity,
@@ -152,9 +168,11 @@ export function scoreCandidate(candidate: Candidate, slot: Slot, ctx: ScoreConte
     urgency: W.urgency * urgencyScore(candidate, ctx.now, ctx.windowEnd),
     repetition: -W.repetition * repetition,
     dampening: -W.dampening * damp,
+    proximity: walkMin !== null ? W.proximity * proximityScore(walkMin) : 0,
+    centrality: walkMin === null ? W.centrality * centralityScore(candidate) : 0,
   };
   let total = 0;
   for (const v of Object.values(terms)) total += v;
-  return { terms, total, affinity };
+  return { terms, total, affinity, walkMin };
 }
 

@@ -3,6 +3,7 @@
  * the UI renders `Feed`, the ranking library produces it. Pure data, no DOM.
  */
 import type { Candidate, Category, HorizonWindow, SignalEvent, Slot } from "@/lib/contracts";
+import type { LatLng } from "@/lib/geo/distance";
 
 /** Client-side filters over a horizon's candidates (the URL's DiscoveryContext). */
 export interface FeedFilters {
@@ -14,9 +15,14 @@ export interface FeedFilters {
   categories: Category[];
   /** null = anywhere. Matches Candidate.neighbourhood exactly. */
   neighbourhood: string | null;
+  /**
+   * Max estimated walk in minutes ("Near me", MAP_AND_LOCATION §3), or null = any distance.
+   * Applies only when there is an origin: without one there is nothing to measure from.
+   */
+  walk: number | null;
 }
 
-export const NO_FILTERS: FeedFilters = { free: false, under25: false, categories: [], neighbourhood: null };
+export const NO_FILTERS: FeedFilters = { free: false, under25: false, categories: [], neighbourhood: null, walk: null };
 
 /** What the device has learned, folded from the local signal log. Never leaves the device. */
 export interface SignalSummary {
@@ -46,6 +52,11 @@ export interface RankingInput {
   seed: number;
   /** Turned off in Privacy: rank as cold start, ignore signals except dismissals. */
   personalisation: boolean;
+  /**
+   * Where walks are measured from (a GPS fix or a chosen start point; it never leaves the device).
+   * null or absent: no proximity (a weak centrality term instead), no walk filter, no "Free & nearby".
+   */
+  origin?: LatLng | null;
 }
 
 /** The score's top terms, for explanations and debugging. */
@@ -57,7 +68,11 @@ export type ScoreTerm =
   | "urgency"
   | "relevance"
   | "repetition"
-  | "dampening";
+  | "dampening"
+  /** exp(−walk/25) from the origin; 0 without one. */
+  | "proximity"
+  /** Closeness to downtown, only without an origin (RECOMMENDATION_ENGINE §4). Never explained. */
+  | "centrality";
 
 /** A grounded, one-line reason. Its facts come from the same fields the score used. */
 export interface Explanation {
@@ -80,6 +95,7 @@ export interface FeedItem {
 export type BlockKind =
   | "feature"
   | "starting-soon"
+  | "free-nearby"
   | "theme"
   | "library"
   | "ending-soon"

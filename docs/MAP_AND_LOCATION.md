@@ -20,7 +20,28 @@ Evidence: `docs/research/PLATFORM_SERVICES.md` §1–7. UX for the map screen: `
 - **Viewport list:** on `moveend` (debounced 300 ms), filter the candidate set by bounds and rank,
   and the expanded sheet shows the result. Everything is client-side, with no request per pan.
 
+**As built in M4 (2026-11-30):** MapLibre GL JS 6.18.0, mounted from the root layout on the first
+visit to Map and then kept mounted (hidden and inert) on other tabs. Camera, selection and sheet
+detent live in sessionStorage. Same-venue events are one "stack" marker with a count; the top 3
+of the current ranking are drawn as featured. The selected marker is a symbol-layer state, not an
+animated HTML marker (deferred). Expanded-list grouping by neighbourhood is deferred. Attribution
+rides on the sheet's top edge; at the Expanded detent it would collide with the top controls, so
+it moves to the list's last row there. Offline, markers still draw on a blank background with
+"Map tiles need a connection"; the list keeps working. Map-only URL params: `e=<id>` (focus one
+event, consumed into session state) and `saved=1` (upcoming saves). An event outside the current
+view that `e=` brings in is "pinned": shown only while it is the selection in the view it was asked
+for, never counted in "N things in view", and dropped for good once the mode, horizon, filters or
+search change. If the map's code can't load: offline it says "Map needs a connection" and retries
+once back online; online (a page older than the latest deploy) it says "Map couldn't load" and offers
+Reload.
+
 ## 2. Location
+
+**As built in M4:** `web/src/lib/geo/` (`distance.ts`, `origin-core.ts`, `start-points.ts`). Start
+points are Union Station plus one interior point per City neighbourhood (158,
+`ST_PointOnSurface`). One fix per tap, never watched, coarsened to 3 decimals, memory only; at
+most one fix per page (a later silent fix only when the Permissions API already reports
+"granted" and the user had turned location on). See `PRIVACY.md` §1.
 
 | Rule | Detail |
 |---|---|
@@ -37,7 +58,8 @@ Evidence: `docs/research/PLATFORM_SERVICES.md` §1–7. UX for the map screen: `
   measure < 1.18, a Toronto rail-corridor sample measured 1.36). Above 45 min, show
   "≈ N km" instead.
 - **"Walkable" filter:** ≤ 20 min estimated by default, adjustable to 10 / 20 / 30 in the filter
-  sheet.
+  sheet. (M4 ships the filter as "Near me" with the threshold in the URL, `w=10|30`; the on-screen
+  control waits for the M8 filter sheet.)
 - **Event detail:** the same estimate plus a **Walking directions** deep link. No routing API in the
   MVP: the free routing options are non-commercial (OSRM demo, GraphHopper) or would send the
   user's location to a third party (openrouteservice). Revisit in Phase 5 with ORS plus disclosure,

@@ -1,0 +1,282 @@
+/* The map sheet's content: layers, the viewport list and the Card carousel. Flat paper (§5). */
+
+.probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Peek/Expanded content and the Card carousel share the space under the handle and cross-fade. */
+.layers {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--d-base) var(--ease-out),
+    visibility 0s linear var(--d-base);
+}
+
+.layer[data-shown] {
+  opacity: 1;
+  visibility: inherit; /* never "visible": the hidden map host must hide everything inside it */
+  transition:
+    opacity var(--d-base) var(--ease-out),
+    visibility 0s;
+}
+
+.listWrap {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ------------------------------------------------------------------ the viewport list */
+.list {
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--pad-right) var(--map-clear) var(--pad-left);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  background: var(--paper-raised);
+}
+
+.list > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.listNote {
+  padding: var(--s-4) 0;
+  color: var(--ink-2);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+}
+
+.credit {
+  padding: var(--s-4) 0 var(--s-2);
+  color: var(--ink-3);
+  font-size: var(--t-micro-size);
+  line-height: var(--t-micro-line);
+}
+
+.credit a {
+  color: inherit;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 88px;
+  padding: var(--s-3) 0;
+}
+
+.rowThumb,
+.cardMedia {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--paper-sunk);
+  container-type: inline-size;
+}
+
+.rowThumb {
+  width: 64px;
+  height: 64px;
+}
+
+.rowThumb > img,
+.cardMedia > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.rowText,
+.cardText {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowTitle,
+.cardTitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  font-size: var(--t-card-size);
+  line-height: var(--t-card-line);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cardTitle {
+  -webkit-line-clamp: 3;
+}
+
+.meta {
+  margin-top: 2px;
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.oneLine {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The title link covers the row or card; the heart sits above it. */
+.stretched {
+  text-decoration: none;
+}
+
+.stretched::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.stretched:focus-visible {
+  outline: none;
+}
+
+.stretched:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset));
+}
+
+.save {
+  position: relative;
+  z-index: 2;
+  flex: none;
+}
+
+/* ------------------------------------------------------------------ the Card carousel */
+.carousel {
+  display: flex;
+  gap: var(--s-3);
+  height: 216px;
+  margin: 0;
+  padding: 0 var(--pad-right) 0 var(--pad-left);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--pad-left) var(--pad-right);
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel > li {
+  flex: none;
+  width: min(340px, calc(100% - var(--pad-left) - var(--pad-right) - 24px));
+  scroll-snap-align: start;
+}
+
+/* A single card fills the row. */
+.carousel > li:only-child {
+  width: 100%;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 216px;
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--paper-raised);
+  box-shadow: var(--elev-1);
+}
+
+.card[data-selected] {
+  box-shadow:
+    var(--elev-1),
+    inset 0 0 0 2px var(--ink);
+}
+
+.cardTop {
+  display: flex;
+  gap: var(--s-3);
+}
+
+.cardMedia {
+  width: 96px;
+  height: 96px;
+}
+
+.cardBottom {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+
+.cardMeta {
+  flex: 1;
+  min-width: 0;
+}
+
+.skeleton {
+  background: var(--paper-sunk);
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .layer[data-shown] {
+    transition: opacity var(--d-fast) linear, visibility 0s;
+  }
+}
+
+/* ------------------------------------------------------------------ horizon picker */
+.options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 48px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}

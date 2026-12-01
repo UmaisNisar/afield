@@ -57,7 +57,8 @@ export const rankingConfig = {
       urgency: 0.3,
       repetition: 0.5, // subtracted
       dampening: 0.6, // subtracted, × venue dampening 0–1
-      proximity: 0, // M3 has no location (plan D7)
+      proximity: 0.8, // with an origin (M4 plan D8)
+      centrality: 0.2, // without one, in proximity's place (RECOMMENDATION_ENGINE §4)
       weather: 0, // no weather input in M3 (plan D7)
     },
     /** Impressions without engagement at which novelty reaches 0 and repetition starts. */
@@ -66,6 +67,18 @@ export const rankingConfig = {
     repetitionRamp: 3,
     /** Seeded jitter range: ± this much. */
     jitter: 0.05,
+  },
+
+  proximity: {
+    /** proximity = exp(−walk_min / τ), τ = the default distance tolerance (§4). */
+    tauMin: 25,
+    /**
+     * Without an origin: centrality = exp(−km from Union Station / this). Transit converges on the
+     * core, so when we don't know where someone is, downtown is what most people reach most easily.
+     * 8 km is about the old City of Toronto's reach: 2 km → 0.78, 8 km → 0.37, 20 km → 0.08.
+     * Weighted 0.2 (proximity's 0.8 is four times that), so it only nudges near-ties.
+     */
+    centralityScaleKm: 8,
   },
 
   timing: {
@@ -136,6 +149,8 @@ export const rankingConfig = {
       uniquenessBonus: 0.2,
     },
     endingSoon: { target: 6, min: 3 },
+    /** Today and Week, only with an origin: stated-free events within this estimated walk. */
+    freeNearby: { target: 6, min: 3, maxWalkMin: 20 },
     planAhead: { target: 6, min: 3, minDaysOut: 3, minUniqueness: 0.7 },
     wildcard: { target: 2, min: 1, minQuality: 0.6, excludeTopCategories: 3 },
     /** MMR is applied to the first this-many items of More; the rest follow by score. */

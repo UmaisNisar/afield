@@ -14,8 +14,12 @@
  * - Event pages (/e/*): navigations are cached like any page (above). A plain GET for an /e/*
  *   page that asks for HTML (the app warms a page when an event is saved) is stored in the
  *   pages cache too, so saved events open offline without having been visited.
- * - Never cached: anything but GET, /api/search, other API routes, RSC payloads, and any
- *   response that isn't a same-origin 200.
+ * - Map (M4): our own /map/style.json and the MapLibre worker under /map/vendor/ are cached
+ *   like static assets (per build), so a map opened online once still draws its markers offline.
+ *   Tiles, glyphs and anything else from tiles.openfreemap.org are NEVER cached (OpenFreeMap's
+ *   terms forbid bulk collection): they are cross-origin, and this worker never handles those.
+ * - Never cached: anything but GET, /api/search, other API routes, RSC payloads, any
+ *   cross-origin request, and any response that isn't a same-origin 200.
  * - Cache writes never fail a request: they run in waitUntil after the response is handed back.
  * - Cache names carry the build id from the registration URL (/sw.js?v=<build>), and activate
  *   deletes every older Afield cache.
@@ -192,6 +196,11 @@ async function handleEventPage(event, url) {
   }
 }
 
+/** Our map style and MapLibre worker (same origin). Tiles from OpenFreeMap never get here. */
+function isMapAsset(url) {
+  return url.pathname === "/map/style.json" || url.pathname.startsWith("/map/vendor/");
+}
+
 function isEventPageFetch(request, url) {
   return (
     url.pathname.startsWith("/e/") &&
@@ -209,7 +218,7 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(handleNavigation(event));
-  } else if (url.pathname.startsWith("/_next/static/")) {
+  } else if (url.pathname.startsWith("/_next/static/") || isMapAsset(url)) {
     event.respondWith(handleStatic(event));
   } else if (url.pathname === "/api/candidates" || url.pathname.startsWith("/api/e/")) {
     event.respondWith(handleRuntime(event));

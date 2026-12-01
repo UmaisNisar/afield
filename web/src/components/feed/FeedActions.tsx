@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useMemo } from "react";
 import type { Category, Horizon, Slot } from "@/lib/contracts";
+import type { WalkEstimate } from "@/lib/geo/distance";
+import { walkFrom, type Origin } from "@/lib/geo/origin";
 import type { SaveSnapshot } from "@/lib/store/saves";
 
 /** What a card needs to know about an event to save it, dismiss it, or record an impression. */
@@ -28,6 +30,14 @@ export interface FeedActions {
   dismiss(event: CardEvent): void;
   /** Ref callback factory for impression tracking (≥ 50 % visible for ≥ 1 s). */
   observe(event: CardEvent): (el: Element | null) => void;
+  /** The walk estimate from the origin the feed was ranked with; null without one (or without coordinates). */
+  walk(place: Place | null): WalkEstimate | null;
+}
+
+/** Anything with (possibly missing) coordinates: a candidate, a search result. */
+export interface Place {
+  readonly lat?: number | null;
+  readonly lng?: number | null;
 }
 
 const noop = () => {};
@@ -45,6 +55,7 @@ export const FeedActionsContext = createContext<FeedActions>({
   openMenu: noop,
   dismiss: noop,
   observe: () => noop,
+  walk: () => null,
 });
 
 export function useFeedActions(): FeedActions {
@@ -84,6 +95,8 @@ export interface FeedActionsInput {
   openMenu(event: CardEvent): void;
   dismiss(event: CardEvent): void;
   track(el: Element | null, meta: { eventId: string; category: Category; venue: string | null }): void;
+  /** Where walks are measured from (the one the feed was ranked with), or null. */
+  origin: Origin | null;
 }
 
 /** A stable context value: cards re-render only when one of these inputs changes. */
@@ -96,6 +109,7 @@ export function useFeedActionsValue({
   openMenu,
   dismiss,
   track,
+  origin,
 }: FeedActionsInput): FeedActions {
   return useMemo(
     () => ({
@@ -108,7 +122,9 @@ export function useFeedActionsValue({
       dismiss,
       observe: (event: CardEvent) => (el: Element | null) =>
         track(el, { eventId: event.id, category: event.category, venue: event.venue }),
+      walk: (place: Place | null) =>
+        place && typeof place.lat === "number" && typeof place.lng === "number" ? walkFrom(origin, { lat: place.lat, lng: place.lng }) : null,
     }),
-    [now, horizon, contextQuery, isSaved, toggleSave, openMenu, dismiss, track],
+    [now, horizon, contextQuery, isSaved, toggleSave, openMenu, dismiss, track, origin],
   );
 }

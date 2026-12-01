@@ -5,6 +5,7 @@ import { ConfidenceText } from "@/components/ConfidenceText";
 import { SaveButton } from "@/components/SaveButton";
 import { FeatureCard, RowCard, StandardCard, TicketCard } from "@/components/cards/Cards";
 import type { Candidate, Price, SearchResult, Slot } from "@/lib/contracts";
+import type { WalkEstimate } from "@/lib/geo/distance";
 import { posterWord } from "@/lib/format/labels";
 import { formatPrice } from "@/lib/format/price";
 import { formatClock, formatSlot, relativeStart, slotsSummary } from "@/lib/format/time";
@@ -22,6 +23,19 @@ const LONG_PRESS_SLOP = 10;
 export function PriceText({ price }: { price: Price }) {
   const p = formatPrice(price);
   return <ConfidenceText state={p.confidence}>{p.text}</ConfidenceText>;
+}
+
+/**
+ * "≈ 12 min walk" in the estimated style (ConfidenceText adds the "≈"). Cards put it on a line
+ * that exists with or without it (one line, ellipsed), so nothing moves when an origin arrives.
+ */
+export function WalkText({ estimate }: { estimate: WalkEstimate | null }) {
+  if (!estimate) return null;
+  return (
+    <span data-testid="walk-estimate">
+      <ConfidenceText state="estimated">{estimate.label.replace(/^≈\s*/, "")}</ConfidenceText>
+    </span>
+  );
 }
 
 function cardEvent(c: Candidate, slot: Slot): CardEvent {
@@ -120,7 +134,11 @@ function Save({ event, onImage }: { event: CardEvent; onImage?: boolean }) {
 const where = (c: { venue: string | null; neighbourhood: string | null }) => c.venue ?? c.neighbourhood;
 
 function Line({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={`${styles.line} ${className ?? ""}`}>{children}</span>;
+  return (
+    <span className={`${styles.line} ${className ?? ""}`} data-meta-row="">
+      {children}
+    </span>
+  );
 }
 
 /** Joins the parts that exist with " · ". */
@@ -147,17 +165,23 @@ function mediaFor(c: Candidate, slot: Slot, now: Date, size: "full" | "word" | "
 }
 
 export function FeatureItem({ item }: { item: FeedItem }) {
-  const { href, now } = useFeedActions();
+  const { href, now, walk } = useFeedActions();
   const c = item.candidate;
   const event = cardEvent(c, item.slot);
   const when = useWhen(c, item.slot);
+  const distance = walk(c);
   return (
     <CardShell event={event}>
       <FeatureCard
         href={href(c.id, c.slug)}
         title={c.title}
         eyebrow={explanationText(item, now) ?? undefined}
-        meta={<>{dotted(when, where(c), <PriceText key="p" price={c.price} />)}</>}
+        meta={
+          <>
+            <Line>{dotted(when, where(c))}</Line>
+            <Line>{dotted(<PriceText key="p" price={c.price} />, distance ? <WalkText key="w" estimate={distance} /> : null)}</Line>
+          </>
+        }
         media={mediaFor(c, item.slot, now, "word", true)}
         save={<Save event={event} onImage />}
       />
@@ -166,7 +190,8 @@ export function FeatureItem({ item }: { item: FeedItem }) {
 }
 
 export function TicketItem({ item }: { item: FeedItem }) {
-  const { href, now } = useFeedActions();
+  const { href, now, walk } = useFeedActions();
+  const distance = walk(item.candidate);
   const c = item.candidate;
   const event = cardEvent(c, item.slot);
   const start = new Date(item.slot.start);
@@ -178,7 +203,7 @@ export function TicketItem({ item }: { item: FeedItem }) {
         title={c.title}
         startsIn={startsIn}
         stub={item.slot.allDay ? undefined : formatClock(start)}
-        detail={<>{dotted(where(c), <PriceText key="p" price={c.price} />)}</>}
+        detail={<>{dotted(distance ? <WalkText key="w" estimate={distance} /> : null, where(c), <PriceText key="p" price={c.price} />)}</>}
         save={<Save event={event} />}
       />
     </CardShell>
@@ -186,13 +211,14 @@ export function TicketItem({ item }: { item: FeedItem }) {
 }
 
 export function StandardItem({ item }: { item: FeedItem }) {
-  const { href, now } = useFeedActions();
+  const { href, now, walk } = useFeedActions();
   const c = item.candidate;
   const event = cardEvent(c, item.slot);
   const when = useWhen(c, item.slot);
   // Rebuilt from the facts at render time so it follows the clock. A card ranked with a reason
   // keeps the line's height when the fact lapses, so its carousel never shrinks under a finger.
   const reason = item.explanation ? explanationText(item, now) : null;
+  const distance = walk(c);
   return (
     <CardShell event={event}>
       <StandardCard
@@ -210,9 +236,7 @@ export function StandardItem({ item }: { item: FeedItem }) {
               )
             ) : null}
             <Line>{dotted(when, where(c))}</Line>
-            <Line>
-              <PriceText price={c.price} />
-            </Line>
+            <Line>{dotted(<PriceText key="p" price={c.price} />, distance ? <WalkText key="w" estimate={distance} /> : null)}</Line>
           </>
         }
         media={mediaFor(c, item.slot, now, "full")}
@@ -223,17 +247,18 @@ export function StandardItem({ item }: { item: FeedItem }) {
 }
 
 export function RowItem({ item }: { item: FeedItem }) {
-  const { href, now } = useFeedActions();
+  const { href, now, walk } = useFeedActions();
   const c = item.candidate;
   const event = cardEvent(c, item.slot);
   const when = useWhen(c, item.slot);
+  const distance = walk(c);
   return (
     <CardShell event={event}>
       <RowCard
         href={href(c.id, c.slug)}
         title={c.title}
         meta={<>{dotted(when, where(c))}</>}
-        sub={<PriceText price={c.price} />}
+        sub={<>{dotted(<PriceText key="p" price={c.price} />, distance ? <WalkText key="w" estimate={distance} /> : null)}</>}
         thumb={mediaFor(c, item.slot, now, "thumb")}
         save={<Save event={event} />}
       />
@@ -243,7 +268,8 @@ export function RowItem({ item }: { item: FeedItem }) {
 
 /** A search result as a Row. Results have no image or subcategories, so they get a poster thumb. */
 export function SearchRow({ result }: { result: SearchResult }) {
-  const { href, now } = useFeedActions();
+  const { href, now, walk } = useFeedActions();
+  const distance = walk(result);
   const event: CardEvent = {
     id: result.id,
     title: result.title,
@@ -257,7 +283,7 @@ export function SearchRow({ result }: { result: SearchResult }) {
         href={href(result.id, result.slug)}
         title={result.title}
         meta={<>{dotted(formatSlot(result.next, now), where(result))}</>}
-        sub={<PriceText price={result.price} />}
+        sub={<>{dotted(<PriceText key="p" price={result.price} />, distance ? <WalkText key="w" estimate={distance} /> : null)}</>}
         thumb={
           <EventMedia
             id={result.id}

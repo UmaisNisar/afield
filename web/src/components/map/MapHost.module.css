@@ -1,0 +1,47 @@
+/* The persistent map mount (plan D4). Transparent: until the screen's code arrives, the /map
+   page's server-rendered shell shows through, with the same geometry. */
+.host {
+  position: fixed;
+  inset: 0;
+  z-index: 10; /* under the compact header (20) and the capsule (30) */
+  /* clip, not hidden: a hidden box is still a scroll container, and expanding the sheet made the
+     browser scroll it ~400 px and slide back (every control jumped). clip can't scroll. */
+  overflow: clip;
+  overscroll-behavior: none;
+}
+
+/* Kept mounted on other routes: hidden, inert, out of the accessibility tree. */
+.host:not([data-active]) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The screen's code couldn't load: a quiet line under the shell's controls (which stay visible). */
+.offline {
+  position: absolute;
+  top: calc(var(--safe-top) + var(--s-2) + 2 * var(--hit) + var(--s-1));
+  left: var(--pad-left);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--hit);
+  padding: 0 var(--s-1) 0 var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--paper-raised);
+  box-shadow: var(--elev-1);
+  color: var(--ink-2);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+}
+
+.retry {
+  min-height: var(--hit);
+  padding: 0 var(--s-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

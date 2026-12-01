@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate, Category, SignalEvent } from "@/lib/contracts";
+import { walkMinutes, type LatLng } from "@/lib/geo/distance";
 import { horizonWindow, effectiveEnd } from "@/lib/time/horizon";
 import { makeCandidate, scaledCandidates, weekInput, weekNow, weekReal } from "./__fixtures__/make";
 import { rankingConfig } from "./config";
@@ -15,6 +16,7 @@ const S = rankingConfig.slate;
 
 const TARGET: Partial<Record<BlockKind, number>> = {
   "starting-soon": S.startingSoon.target,
+  "free-nearby": S.freeNearby.target,
   theme: S.theme.target,
   library: S.library.target,
   "ending-soon": S.endingSoon.target,
@@ -34,7 +36,7 @@ function checkFeed(feed: DetailedFeed, input: RankingInput): void {
   const windowEnd = Date.parse(input.window.end);
   const eligible = input.candidates.filter(
     (c) =>
-      matchesFilters(c, input.filters) &&
+      matchesFilters(c, input.filters, input.origin) &&
       !input.signals.dismissed.has(c.id) &&
       c.slots.some((s) => effectiveEnd(s) > nowMs && Date.parse(s.start) < windowEnd),
   );
@@ -59,7 +61,7 @@ function checkFeed(feed: DetailedFeed, input: RankingInput): void {
     block.items.forEach((item, index) => {
       const c = item.candidate;
       expect(input.signals.dismissed.has(c.id)).toBe(false);
-      expect(matchesFilters(c, input.filters)).toBe(true);
+      expect(matchesFilters(c, input.filters, input.origin)).toBe(true);
       // The placement's slot is the first one in the window that hasn't ended.
       expect(item.slot).toEqual(c.slots.find((s) => effectiveEnd(s) > nowMs && Date.parse(s.start) < windowEnd));
       const explainable =
@@ -107,7 +109,18 @@ function checkFeed(feed: DetailedFeed, input: RankingInput): void {
     if (block.kind === "plan-ahead") {
       for (const i of block.items) expect(Date.parse(i.slot.start) - nowMs).toBeGreaterThanOrEqual(3 * 24 * 3600_000);
     }
+    if (block.kind === "free-nearby") {
+      // Today/Week only, needs an origin, a stated free price, within 20 min, at least 3, closest first.
+      expect(input.window.horizon).not.toBe("month");
+      expect(input.origin).toBeTruthy();
+      expect(block.items.length).toBeGreaterThanOrEqual(S.freeNearby.min);
+      const walks = block.items.map((i) => walkMinutes(input.origin!, i.candidate));
+      for (const i of block.items) expect(i.candidate.price.status).toBe("free");
+      for (const w of walks) expect(w).toBeLessThanOrEqual(S.freeNearby.maxWalkMin);
+      expect(walks).toEqual([...walks].sort((a, b) => a - b));
+    }
   }
+  if (!input.origin) expect(feed.blocks.some((b) => b.kind === "free-nearby")).toBe(false);
 }
 
 // Synthetic duplicate pairs over the real data: each pair = two City events in one group.
@@ -141,6 +154,23 @@ describe("slate constraints (property checks over the real week)", () => {
       it(`${hName}, filters ${fName}, 3 seeds`, () => {
         for (const seed of [1, 7, 20261130]) {
           const input = weekInput({ ...h, filters, seed, candidates: withDuplicates });
+          checkFeed(composeFeedDetailed(input), input);
+        }
+      });
+    }
+  }
+
+  // With an origin: proximity ranking, the walk filter and "Free & nearby" under the same rules.
+  const ORIGINS: [string, LatLng][] = [
+    ["Union Station", { lat: 43.6453, lng: -79.3806 }],
+    ["Kensington", { lat: 43.6547, lng: -79.4005 }],
+    ["Scarborough", { lat: 43.7764, lng: -79.2318 }],
+  ];
+  for (const [hName, h] of HORIZONS) {
+    for (const [oName, origin] of ORIGINS) {
+      it(`${hName}, from ${oName}, no filter / free / walk 10 / walk 30`, () => {
+        for (const filters of [NO_FILTERS, { ...NO_FILTERS, free: true }, { ...NO_FILTERS, walk: 10 }, { ...NO_FILTERS, walk: 30 }]) {
+          const input = weekInput({ ...h, filters, origin, candidates: withDuplicates });
           checkFeed(composeFeedDetailed(input), input);
         }
       });

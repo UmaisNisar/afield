@@ -1,0 +1,361 @@
+/*
+ * Map screen geometry (UX_DESIGN §3.3). Shared by the static shell and the live screen, so the
+ * swap after hydration moves nothing. Every height here is fixed: the sheet's detents are
+ * transforms of one fixed-height element, measured ABOVE the nav capsule (the capsule's height,
+ * its bottom offset and a gap are added to each detent), so tab switches move nothing.
+ */
+/* The /map page's static shell: fixed, like the live host (MapHost.module.css) that covers it. */
+.shell {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* One screen (the shell's, then the live one in MapHost): it carries the geometry. */
+.screen {
+  /* The capsule's footprint plus a gap: every detent is measured above it. */
+  --map-clear: calc(var(--capsule-height) + var(--capsule-bottom) + var(--s-2));
+  --map-peek: calc(96px + var(--map-clear));
+  --map-card: calc(248px + var(--map-clear));
+  --map-expanded: 88svh;
+  --map-header: 76px;
+  --attrib-lift: var(--map-peek);
+
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+}
+
+.screen[data-detent="card"] {
+  --attrib-lift: var(--map-card);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+}
+
+/* ------------------------------------------------------------------ MapLibre essentials
+   Only the rules the map needs (maplibre-gl.css is 70 KB and would load on every page). */
+.canvas :global(.maplibregl-canvas) {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.canvas :global(.maplibregl-canvas-container),
+.canvas :global(.maplibregl-canvas) {
+  touch-action: none; /* the map handles pan and pinch; the page must not zoom */
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+
+.canvas :global(.maplibregl-ctrl-bottom-right) {
+  position: absolute;
+  right: var(--pad-right);
+  bottom: var(--s-1);
+  z-index: 2;
+  pointer-events: none;
+  /* Rides on the sheet's top edge so the sheet never hides it. */
+  transform: translateY(calc(-1 * var(--attrib-lift)));
+  transition: transform var(--d-slow) var(--ease-spring);
+}
+
+.screen[data-dragging] .canvas :global(.maplibregl-ctrl-bottom-right) {
+  transition: none;
+}
+
+/* Expanded: the sheet covers the map; the list's footer carries the credit instead. */
+.screen[data-detent="expanded"] .canvas :global(.maplibregl-ctrl-bottom-right) {
+  visibility: hidden;
+}
+
+.canvas :global(.maplibregl-ctrl-attrib) {
+  pointer-events: auto;
+  max-width: calc(100vw - var(--pad-left) - var(--pad-right));
+  padding: 0 var(--s-2);
+  border-radius: var(--r-pill);
+  background: rgba(251, 248, 243, 0.86);
+  color: var(--ink-2);
+  font-size: var(--t-micro-size); /* 12 px: the floor */
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.canvas :global(.maplibregl-ctrl-attrib a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.canvas :global(.maplibregl-ctrl-attrib-button) {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ floating controls (glass) */
+.controls {
+  position: absolute;
+  top: calc(var(--safe-top) + var(--s-2));
+  left: 0;
+  right: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.controls > * {
+  pointer-events: auto;
+}
+
+/* Locate: bottom right, just above the map credit (20 px line) that rides on the sheet's top edge,
+   so it moves with the sheet's detent and drag and never covers the capsule or the ✦ button. */
+.locate {
+  position: absolute;
+  right: var(--pad-right);
+  bottom: calc(var(--s-1) + 20px + var(--s-2));
+  z-index: 4;
+  transform: translateY(calc(-1 * var(--attrib-lift)));
+  transition: transform var(--d-slow) var(--ease-spring);
+}
+
+.screen[data-dragging] .locate {
+  transition: none;
+}
+
+/* Expanded: the list covers the map, so there is nothing to locate on. */
+.screen[data-detent="expanded"] .locate {
+  visibility: hidden;
+}
+
+.searchRow {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  height: var(--hit);
+}
+
+.searchPill {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: var(--hit);
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  box-shadow: var(--elev-1);
+  color: var(--ink-2);
+  font-size: var(--t-body-size); /* ≥ 16 px: no iOS zoom on focus */
+  text-align: left;
+}
+
+.searchPill > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chips {
+  display: flex;
+  gap: var(--s-2);
+  height: var(--hit);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Bleed to the screen edges so chips scroll under the gutter, not clipped at it. */
+  margin-inline: calc(-1 * var(--pad-left)) calc(-1 * var(--pad-right));
+  padding-inline: var(--pad-left) var(--pad-right);
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chips > * {
+  flex: none;
+}
+
+.note {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  margin-top: var(--s-1);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--paper-raised);
+  box-shadow: var(--elev-1);
+  color: var(--ink-2);
+  font-size: var(--t-micro-size);
+  line-height: var(--t-micro-line);
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------------------ the sheet frame */
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  height: var(--map-expanded);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  box-shadow: var(--elev-2);
+  overscroll-behavior: contain;
+  transform: translateY(calc(var(--map-expanded) - var(--map-peek)));
+  transition: transform var(--d-slow) var(--ease-spring);
+  will-change: transform;
+}
+
+.sheet[data-detent="card"] {
+  transform: translateY(calc(var(--map-expanded) - var(--map-card)));
+}
+
+.sheet[data-detent="expanded"] {
+  transform: none;
+}
+
+.sheet[data-dragging] {
+  transition: none;
+}
+
+/* The peek sheet is glass (DESIGN_SYSTEM §5); its content stays flat. Expanded it is paper. */
+.sheet[data-detent="expanded"]::before {
+  background: var(--paper-raised);
+}
+
+@media (min-width: 900px) {
+  .sheet {
+    right: auto;
+    left: var(--pad-left);
+    width: 400px;
+  }
+}
+
+.handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+  cursor: grab;
+}
+
+.grabber {
+  width: 36px;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: var(--rule);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  height: var(--map-header);
+  padding: 0 var(--pad-right) var(--s-2) var(--pad-left);
+  touch-action: none;
+}
+
+.headerText {
+  flex: 1;
+  min-width: 0;
+}
+
+.count {
+  display: block;
+  overflow: hidden;
+  font-size: var(--t-card-size);
+  line-height: var(--t-card-line);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: fade-in var(--d-base) var(--ease-out);
+}
+
+.sub {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.count:focus {
+  outline: none; /* focused by script when the list opens; the list itself shows focus */
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .locate,
+  .canvas :global(.maplibregl-ctrl-bottom-right) {
+    transition: none;
+  }
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--t-body-size); /* ≥ 16 px: no iOS zoom on focus */
+  outline: none;
+}
+
+.searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+
+.searchPill:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.clearSearch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  margin-right: calc(-1 * var(--s-3));
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.locatePlaceholder {
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: var(--r-pill);
+  box-shadow: var(--elev-1);
+}
+
+/* Once the live screen is up, the shell under it leaves the accessibility tree too. */
+:global(body:has([data-map-live])) .shell {
+  visibility: hidden;
+}

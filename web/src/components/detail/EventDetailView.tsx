@@ -7,16 +7,17 @@ import { accessibilityLabel, bookingLabel, categoryLabel, posterWord } from "@/l
 import { formatDayHeading } from "@/lib/format/time";
 import { AboutSection } from "./AboutSection";
 import { DetailHero } from "./DetailHero";
-import { DetailIcon } from "./DetailIcon";
 import { DetailSignals } from "./DetailSignals";
+import { GettingThere } from "./GettingThere";
+import { PlaceMapsLink } from "./MapsLink";
 import { PrimaryAction } from "./PrimaryAction";
 import { VerifiedLine } from "./VerifiedLine";
 import { WhenSection } from "./WhenSection";
 import styles from "./Detail.module.css";
 
 /*
- * Event detail, top to bottom per UX_DESIGN §3.2 (M3: no map, walking, transit, parking or
- * nearby yet). Every block renders only the facts we hold: a missing field is simply absent.
+ * Event detail, top to bottom per UX_DESIGN §3.2 (M4 adds Getting there: the walk estimate,
+ * walking directions and "Show on map"; transit, parking and nearby come later). Every block renders only the facts we hold: a missing field is simply absent.
  * Server-rendered; the client islands (hero controls, When, About, the link) work offline once
  * the page is in the service worker's cache.
  */
@@ -28,21 +29,6 @@ const STATUS_BANNERS: Partial<Record<EventStatus, { title: string; body: string 
   moved_online: { title: "Moved online", body: "The source says this now happens online. Check the source for how to join." },
   unlisted: { title: "No longer listed", body: "The source no longer lists this event." },
 };
-
-/** Apple Maps with the destination only: no starting point, so no user location is involved. */
-export function appleMapsUrl(event: Pick<EventDetail, "lat" | "lng" | "venue" | "venueAddress" | "title">): string | null {
-  const params = new URLSearchParams();
-  if (event.lat !== null && event.lng !== null) {
-    params.set("ll", `${event.lat},${event.lng}`);
-    params.set("q", event.venue ?? event.title);
-  } else if (event.venueAddress) {
-    params.set("address", event.venueAddress);
-    params.set("q", event.venue ?? event.venueAddress);
-  } else {
-    return null;
-  }
-  return `https://maps.apple.com/?${params.toString()}`;
-}
 
 function primaryLink(event: EventDetail): { href: string; label: string } | null {
   if (event.ticketUrl) return { href: event.ticketUrl, label: "Get tickets" };
@@ -69,7 +55,6 @@ function Banner({ event, hasUpcoming }: { event: EventDetail; hasUpcoming: boole
 export function EventDetailView({ event, renderedAt }: { event: EventDetail; renderedAt: string }) {
   const next = event.slots[0] ?? null;
   const price = formatPrice(event.price);
-  const maps = appleMapsUrl(event);
   const location = [event.venue, event.venueAddress].filter(Boolean).join(", ") || null;
   const link = primaryLink(event);
   const accessibility = (event.facts.accessibility ?? []).map(accessibilityLabel).filter((l): l is string => !!l);
@@ -147,13 +132,7 @@ export function EventDetailView({ event, renderedAt }: { event: EventDetail; ren
             {event.venueAddress ? <p>{event.venueAddress}</p> : null}
             {event.neighbourhood ? <p className={styles.muted}>{event.neighbourhood}</p> : null}
             <div className={styles.links}>
-              {maps ? (
-                <a href={maps} target="_blank" rel="noopener noreferrer" className={styles.secondary}>
-                  <DetailIcon name="pin" />
-                  Open in Maps
-                  <span className="visually-hidden"> (opens in a new tab)</span>
-                </a>
-              ) : null}
+              <PlaceMapsLink place={event} />
               {event.venueWebsite ? (
                 <a href={event.venueWebsite} target="_blank" rel="noopener noreferrer" className={styles.textLink}>
                   Venue website
@@ -163,6 +142,8 @@ export function EventDetailView({ event, renderedAt }: { event: EventDetail; ren
             </div>
           </section>
         ) : null}
+
+        {event.lat !== null && event.lng !== null ? <GettingThere eventId={event.id} lat={event.lat} lng={event.lng} /> : null}
 
         <section className={styles.section} aria-labelledby="price-h">
           <h2 id="price-h" className={styles.sectionLabel}>

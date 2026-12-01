@@ -15,3 +15,36 @@
 .body {
   margin-top: var(--s-4);
 }
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+}
+
+.titleRow > .title {
+  margin-top: 0;
+}
+
+/* Fixed height: shown or hidden, the title row never changes size. */
+.showOnMap {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--hit);
+  /* A 44 px target that doesn't make the row taller than the title. */
+  margin-block: calc((var(--t-hero-line) - var(--hit)) / 2);
+  color: var(--ink);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.showOnMap[data-hidden] {
+  visibility: hidden;
+}
