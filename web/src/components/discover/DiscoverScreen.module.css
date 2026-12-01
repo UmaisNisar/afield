@@ -23,6 +23,141 @@
 .actions {
   display: flex;
   gap: var(--s-2);
+  margin-left: auto;
+}
+
+.topRow {
+  gap: var(--s-3);
+}
+
+/* Offline pill: sits in the free space of the fixed-height row, so it moves nothing. */
+.offlinePill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--paper-sunk);
+  color: var(--ink-2);
+  font-size: var(--t-micro-size);
+  line-height: var(--t-micro-line);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.offlinePill > svg {
+  flex: none;
+}
+
+.weather {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  animation: fade-in var(--d-base) var(--ease-out);
+}
+
+.pillText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Search: the field takes the row in place; the row's height never changes. */
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  height: var(--hit);
+  animation: fade-in var(--d-fast) var(--ease-out);
+}
+
+.searchForm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: var(--hit);
+  padding-left: var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--paper-sunk);
+  color: var(--ink-2);
+}
+
+.searchForm:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.searchForm > svg {
+  flex: none;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--t-card-size); /* 17 px: inputs ≥ 16 px so iOS doesn't zoom */
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* The ring is drawn on the whole field (focus-within), not again on the input inside it. */
+.searchInput:focus,
+.searchInput:focus-visible {
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--ink-3);
+}
+
+.searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clearSearch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.cancel {
+  flex: none;
+  min-width: var(--hit);
+  height: var(--hit);
+  padding: 0 var(--s-1);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.chipValue {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .header {
@@ -86,11 +221,13 @@
   outline-offset: var(--s-2);
 }
 
-/* The empty state stays in view under the compact header instead of scrolling off. */
+/* Horizon switch: the body cross-fades, nothing else moves. */
 .fade {
-  position: sticky;
-  top: calc(var(--safe-top) + var(--compact-header-height) + var(--s-8));
   animation: fade-in var(--d-base) var(--ease-out);
+}
+
+.fade[hidden] {
+  display: none;
 }
 
 @keyframes fade-in {
@@ -128,4 +265,58 @@
   .compactHeader[data-visible] {
     transition: none;
   }
+}
+
+/* ---- feed states ---- */
+.notice {
+  padding-top: var(--s-4);
+}
+
+.note {
+  margin-bottom: var(--s-4);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  color: var(--ink-3);
+}
+
+.inlineAction {
+  min-height: var(--hit);
+  margin-block: calc((var(--t-meta-line) - var(--hit)) / 2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.thin {
+  margin-bottom: var(--block-gap);
+  padding-bottom: var(--s-6);
+  border-bottom: 1px solid var(--rule);
+}
+
+.thinActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.resultsTitle {
+  margin-bottom: var(--s-2);
+  font-family: var(--font-display);
+  font-size: var(--t-title-size);
+  line-height: var(--t-title-line);
+  font-weight: 600;
+  font-variation-settings: var(--t-title-axes);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

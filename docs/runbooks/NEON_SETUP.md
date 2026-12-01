@@ -36,6 +36,13 @@ FROM pg_roles WHERE rolname IN ('afield_ingest', 'afield_web');
 Roles made from the Neon console or CLI join `neon_superuser`, which is why these are made with
 SQL instead.
 
+**Done on 2026-11-30 (M3):** `afield_web` was created this way, with `ALTER ROLE afield_web SET
+statement_timeout = '5s'` (applies on direct connections only; Neon's pooler ignores it, so the web
+also sets a client-side `query_timeout`). Its **pooled** URL is the Vercel env var
+`AFIELD_WEB_DB_URL` (Production, sensitive) and the untracked `web/.env.neon.local`. Prove what it can
+and can't do with `node web/scripts/check-web-login.mjs` (PASS/FAIL lines, never prints the URL).
+To rotate: `ALTER ROLE afield_web PASSWORD '<new>'`, then update both places and redeploy.
+
 ## 3. Store the ingestion connection string
 
 Build the URI from the **direct** host shown in Neon → Connect, not the `-pooler` one:

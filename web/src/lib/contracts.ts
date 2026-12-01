@@ -1,0 +1,269 @@
+/**
+ * The shared contract for M3. Owned by the coordinator: workstreams import from here and never
+ * redefine these shapes. Changing a type here is a cross-team change (see .claude/plans/m3).
+ *
+ * Server → client JSON (API routes) and the on-device pieces (ranking, storage, UI) all meet here.
+ * Dates are ISO-8601 UTC strings on the wire ("2026-12-05T19:00:00Z").
+ */
+
+/* ---------------------------------------------------------------- domain vocabulary */
+
+export const HORIZONS = ["today", "week", "month"] as const;
+export type Horizon = (typeof HORIZONS)[number];
+
+/** The eight families (DESIGN_SYSTEM §1), as stored in the `event_category` enum. */
+export const CATEGORIES = [
+  "music-nightlife",
+  "arts-exhibitions",
+  "stage-screen",
+  "food-markets",
+  "outdoors-active",
+  "learn-make",
+  "community-culture",
+  "family",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export type EventKind = "single" | "run" | "series";
+export type EventStatus = "scheduled" | "cancelled" | "postponed" | "sold_out" | "moved_online" | "unlisted";
+export type PriceStatus = "free" | "paid" | "pwyc" | "unknown";
+
+/** Source keys as in the `sources` table. Unknown keys may appear later: treat as opaque strings. */
+export const SOURCE_KEYS = { city: "toronto-open-data-events", tpl: "tpl-events", ticketmaster: "ticketmaster" } as const;
+export type SourceKey = string;
+
+/* ---------------------------------------------------------------- shared value objects */
+
+/** One time slot. `end` null = the source gave no end. All-day slots run to the next Toronto midnight. */
+export interface Slot {
+  start: string;
+  end: string | null;
+  allDay: boolean;
+}
+
+/**
+ * Price as the source states it. `unknown` is NOT free: it renders as "Price not listed".
+ * min/max are only set when the source gave amounts.
+ */
+export interface Price {
+  status: PriceStatus;
+  min: number | null;
+  max: number | null;
+  currency: string | null;
+}
+
+/**
+ * An image we may display (DESIGN_SYSTEM §7, CLAUDE.md hard rule 3).
+ * kind "event": the event's own image (today: Ticketmaster only). kind "venue": a credited photo
+ * of the venue. No image at all → the UI renders a typographic poster; never anything else.
+ */
+export interface DisplayImage {
+  kind: "event" | "venue";
+  url: string;
+  width: number | null;
+  height: number | null;
+  /** Dominant colour "#rrggbb" for the loading background, when known. */
+  color: string | null;
+  alt: string | null;
+  /** Required for kind "venue"; shown wherever the image is shown. */
+  credit: string | null;
+}
+
+/** Facts with source/venue provenance only (rule/ai attributes never reach the UI as fact). */
+export interface EventFacts {
+  /** As the source writes it, e.g. "19+". */
+  age?: string;
+  /** Source codes, e.g. ["accessible_event", "accessible_washroom", "accessible_parking"]; lib/format labels them. */
+  accessibility?: string[];
+  /** Source code, e.g. "required" | "none" (others possible; label unknown codes generically or not at all). */
+  booking?: string;
+  /** e.g. ["English", "French"] */
+  languages?: string[];
+  setting?: "indoor" | "outdoor" | "mixed";
+}
+
+/* ---------------------------------------------------------------- GET /api/candidates?h= */
+
+/**
+ * One event in a horizon. Built from v_feed_candidates (one row per occurrence) grouped by event.
+ */
+export interface Candidate {
+  id: string;
+  slug: string;
+  title: string;
+  category: Category;
+  subcategories: string[];
+  kind: EventKind;
+  /** Slots overlapping the horizon window, earliest first, at most 4. Never empty. */
+  slots: Slot[];
+  /** How many slots overlap the window (may exceed slots.length). */
+  slotCount: number;
+  /**
+   * Effective end of the event's LAST slot across all its slots (v_feed_candidates.final_ends_at,
+   * not limited to the 35-day view). Grounds "Ends Sunday" / "Last chance" for runs and series.
+   */
+  finalEnd: string;
+  lat: number;
+  lng: number;
+  venue: string | null;
+  neighbourhood: string | null;
+  price: Price;
+  image: DisplayImage | null;
+  /** Ingestion scores, 0–1 (EVENT_DATA_MODEL §5). */
+  quality: number;
+  uniqueness: number;
+  sources: SourceKey[];
+  /** Set on both events of a possible-duplicate pair; never show two with the same group together. */
+  duplicateGroup: string | null;
+  facts: EventFacts;
+  /** When ingestion last saw this event at its source. */
+  verifiedAt: string;
+}
+
+export interface HorizonWindow {
+  horizon: Horizon;
+  /** Inclusive start (the request time, rounded down to the minute). */
+  start: string;
+  /** Exclusive end, a Toronto-local boundary (see lib/time/horizon.ts). */
+  end: string;
+}
+
+export interface CandidatesResponse {
+  window: HorizonWindow;
+  /** When this payload was built (CDN-cached for up to 10 min). */
+  generatedAt: string;
+  /** The newest verifiedAt in the read model: how fresh the data is. null if empty. */
+  dataAsOf: string | null;
+  candidates: Candidate[];
+}
+
+/* ---------------------------------------------------------------- GET /api/search?q= */
+
+export interface SearchResult {
+  id: string;
+  slug: string;
+  title: string;
+  category: Category;
+  kind: EventKind;
+  venue: string | null;
+  neighbourhood: string | null;
+  next: Slot;
+  price: Price;
+  lat: number | null;
+  lng: number | null;
+  sources: SourceKey[];
+}
+
+export interface SearchResponse {
+  query: string;
+  results: SearchResult[];
+}
+
+/* ---------------------------------------------------------------- event detail (page + /api/e/[id]) */
+
+export interface SourceRef {
+  key: SourceKey;
+  name: string;
+  attribution: string | null;
+  /** https only; null when the source gave none or it failed validation. */
+  url: string | null;
+}
+
+export interface EventDetail {
+  id: string;
+  slug: string;
+  title: string;
+  /** Plain text. `summaryProvenance` "ai:…" must be labelled as a summary, never as fact. */
+  summary: string | null;
+  summaryProvenance: string | null;
+  /** Plain text from the source (sanitised at ingestion), or null. */
+  description: string | null;
+  category: Category;
+  subcategories: string[];
+  kind: EventKind;
+  status: EventStatus;
+  venue: string | null;
+  venueAddress: string | null;
+  /** https only */
+  venueWebsite: string | null;
+  lat: number | null;
+  lng: number | null;
+  neighbourhood: string | null;
+  price: Price;
+  image: DisplayImage | null;
+  /** https only */
+  primaryUrl: string | null;
+  /** https only */
+  ticketUrl: string | null;
+  facts: EventFacts;
+  /** Upcoming slots (not ended), earliest first, at most 60. Empty = nothing upcoming. */
+  slots: Slot[];
+  sources: SourceRef[];
+  verifiedAt: string | null;
+}
+
+/* ---------------------------------------------------------------- POST /api/events/by-ids */
+
+/** Request body: { ids: string[] } with 1–200 UUIDs. */
+export interface EventStatusEntry {
+  id: string;
+  title: string;
+  status: EventStatus;
+  /** The next slot that hasn't ended (its start may be past for something on now). null = nothing upcoming. */
+  next: Slot | null;
+  verifiedAt: string | null;
+}
+
+/** Ids not in `events` are gone from the read model (archived or removed at the source). */
+export interface EventStatusResponse {
+  events: EventStatusEntry[];
+  missing: string[];
+}
+
+/* ---------------------------------------------------------------- on-device: signals (PRIVACY.md) */
+
+/**
+ * Interaction signals, stored only in IndexedDB on the device. `search` and `filter` carry no
+ * event and no query text: only that the feature was used.
+ */
+export type SignalType =
+  | "impression" // card ≥ 50 % visible for ≥ 1 s
+  | "view" // detail opened
+  | "view_long" // detail open ≥ 15 s
+  | "save"
+  | "unsave"
+  | "link_out" // opened the source / tickets link
+  | "dismiss" // "Not for me"
+  | "undismiss" // undo of a dismiss
+  | "search"
+  | "filter";
+
+export interface SignalEvent {
+  type: SignalType;
+  /** Epoch milliseconds. */
+  at: number;
+  eventId: string | null;
+  /** Captured at signal time so the profile can be folded without the candidate list. */
+  category: Category | null;
+  venue: string | null;
+}
+
+/* ---------------------------------------------------------------- on-device: saved events */
+
+/** What the device keeps for a saved event, so Saved works offline and when the event is gone. */
+export interface SavedEvent {
+  id: string;
+  slug: string;
+  title: string;
+  category: Category;
+  venue: string | null;
+  neighbourhood: string | null;
+  /** The slot the user saw when saving (or the latest refreshed next slot). */
+  next: Slot | null;
+  price: Price;
+  savedAt: number;
+  /** From the last status refresh; null until the first refresh. */
+  status: EventStatus | "missing" | null;
+  /** Epoch ms of the last successful status refresh. */
+  checkedAt: number | null;
+}

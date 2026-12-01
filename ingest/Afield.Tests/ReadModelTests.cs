@@ -23,7 +23,7 @@ public class ReadModelTests : PostgresTest
             $"effective_ends_at {Tstz}", "all_day boolean", "hours text", "lat double precision", "lng double precision",
             "venue_name text", "neighbourhood_name text", "price_status text", "price_min numeric", "price_max numeric",
             "currency character", "image jsonb", "quality numeric", "uniqueness numeric", "attributes jsonb",
-            "duplicate_group uuid"] },
+            "duplicate_group uuid", "source_keys text[]", $"last_verified_at {Tstz}", $"final_ends_at {Tstz}"] },
         { "v_event_detail", [
             "event_id uuid", "slug text", "title text", "summary text", "summary_provenance text", "description text",
             "category text", "subcategories text[]", "kind text", "status text", "venue_name text", "venue_address text",
@@ -36,7 +36,9 @@ public class ReadModelTests : PostgresTest
             $"last_verified_at {Tstz}"] },
         { "v_search", [
             "event_id uuid", "slug text", "title text", "category text", "venue_name text", "neighbourhood_name text",
-            "search tsvector", $"next_starts_at {Tstz}", "quality numeric"] },
+            "search tsvector", $"next_starts_at {Tstz}", "quality numeric", $"next_ends_at {Tstz}", "next_all_day boolean",
+            "kind text", "price_status text", "price_min numeric", "price_max numeric", "currency character",
+            "lat double precision", "lng double precision", "source_keys text[]"] },
     };
 
     [Theory]
@@ -177,8 +179,38 @@ public class ReadModelTests : PostgresTest
                         $"SELECT id, 'tpl-1', '{id}', 'https://tpl.test/e/1' FROM sources WHERE key = 'tpl-events'");
 
         Assert.Equal(
-            """[{"url": "https://tpl.test/e/1", "name": "Toronto Public Library programs", "attribution": "Contains information licensed under the Open Government Licence – Toronto."}]""",
+            """[{"key": "tpl-events", "url": "https://tpl.test/e/1", "name": "Toronto Public Library programs", "attribution": "Contains information licensed under the Open Government Licence – Toronto."}]""",
             await ScalarAsync<string>($"SELECT sources::text FROM v_event_detail WHERE event_id = '{id}'"));
+    }
+
+    [Fact]
+    public async Task Feed_and_search_carry_sorted_distinct_source_keys_and_search_covers_the_description()
+    {
+        var both = await EventAsync("both");
+        var none = await EventAsync("none");
+        await ExecAsync("INSERT INTO source_records (source_id, source_event_id, event_id) " +
+                        $"SELECT id, 'k-' || key, '{both}' FROM sources WHERE key IN ('tpl-events', 'toronto-open-data-events')");
+        await ExecAsync($"UPDATE events SET description = 'An evening of zydeco and bluegrass' WHERE id = '{both}'");
+
+        foreach (var view in new[] { "v_feed_candidates", "v_search" })
+        {
+            Assert.Equal(["toronto-open-data-events", "tpl-events"],
+                await ScalarAsync<string[]>($"SELECT source_keys FROM {view} WHERE event_id = '{both}' LIMIT 1"));
+            Assert.Empty(await ScalarAsync<string[]>($"SELECT source_keys FROM {view} WHERE event_id = '{none}' LIMIT 1"));
+        }
+        Assert.Equal("both", await ScalarAsync<string>(
+            "SELECT title FROM v_search WHERE search @@ websearch_to_tsquery('english', 'zydeco')"));
+    }
+
+    [Fact]
+    public async Task Final_end_covers_occurrences_beyond_the_35_day_window()
+    {
+        var id = await EventAsync("monthly", start: "now() + interval '2 days'", end: "now() + interval '2 days 2 hours'");
+        await ExecAsync($"INSERT INTO event_occurrences (event_id, starts_at, ends_at) VALUES ('{id}', now() + interval '60 days', now() + interval '60 days 2 hours')");
+
+        Assert.Equal(1L, await ScalarAsync<long>($"SELECT count(*) FROM v_feed_candidates WHERE event_id = '{id}'"));
+        Assert.True(await ScalarAsync<bool>(
+            $"SELECT final_ends_at > now() + interval '59 days' FROM v_feed_candidates WHERE event_id = '{id}'"));
     }
 
     [Fact]

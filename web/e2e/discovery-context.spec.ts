@@ -1,39 +1,45 @@
 import { expect, test } from "@playwright/test";
 import { capsule } from "./helpers";
 
+const chip = (page: import("@playwright/test").Page, name: string) => page.getByRole("button", { name, exact: true });
+
 test("horizon and filters round-trip through the URL", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("tab", { name: "Today", exact: true })).toHaveAttribute("aria-selected", "true");
 
   await page.getByRole("tab", { name: "This week", exact: true }).click();
   await expect(page).toHaveURL(/\?h=week$/);
-  await page.getByRole("button", { name: "Near me" }).click();
-  await page.getByRole("button", { name: "Free" }).click();
-  await expect(page).toHaveURL(/\?h=week&f=free,near$/); // canonical order, whatever the click order
+  await chip(page, "Under $25").click();
+  await chip(page, "Free").click();
+  await expect(page).toHaveURL(/\?h=week&f=free,under25$/); // canonical order, whatever the click order
 
   await page.reload();
   await expect(page.getByRole("tab", { name: "This week", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("button", { name: "Free" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Near me" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Under $25" })).toHaveAttribute("aria-pressed", "false");
+  await expect(chip(page, "Free")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(page, "Under $25")).toHaveAttribute("aria-pressed", "true");
 
   // Switching tabs carries the context to Map and back.
   await capsule(page).getByRole("link", { name: "Map" }).click();
-  await expect(page).toHaveURL(/\/map\?h=week&f=free,near$/);
+  await expect(page).toHaveURL(/\/map\?h=week&f=free,under25$/);
   await capsule(page).getByRole("link", { name: "Discover" }).click();
-  await expect(page).toHaveURL(/\/\?h=week&f=free,near$/);
+  await expect(page).toHaveURL(/\/\?h=week&f=free,under25$/);
   await expect(page.getByRole("tab", { name: "This week", exact: true })).toHaveAttribute("aria-selected", "true");
 
   // Toggling off removes the filter.
-  await page.getByRole("button", { name: "Free" }).click();
-  await expect(page).toHaveURL(/\?h=week&f=near$/);
+  await chip(page, "Free").click();
+  await expect(page).toHaveURL(/\?h=week&f=under25$/);
 });
 
-test("unknown horizon and filter values are rejected", async ({ page }) => {
-  await page.goto("/?h=year&f=free,%3Cscript%3E,near");
+test("unknown values are rejected; old URLs with the removed near filter still load", async ({ page }) => {
+  await page.goto("/?h=year&f=free,%3Cscript%3E,near&c=jazz&n=%3Cb%3E");
   await expect(page.getByRole("tab", { name: "Today", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("button", { name: "Free" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Near me" })).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(page, "Free")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(page, "Under $25")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Category: all" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Neighbourhood: anywhere" })).toBeVisible();
+  // The first URL change writes the canonical form: near, the bad category and neighbourhood are gone.
+  await chip(page, "Under $25").click();
+  await expect(page).toHaveURL(/\/\?f=free,under25$/);
 });
 
 test("the horizon tablist supports arrow-key roving focus", async ({ page }) => {

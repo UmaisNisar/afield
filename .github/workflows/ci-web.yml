@@ -1,12 +1,14 @@
 name: ci-web
 
-# Next.js PWA: lint, types, unit tests, build, and Playwright (headless Chromium only).
+# Next.js PWA: lint, types, unit tests, server read-path integration tests (as an afield_read
+# login against the real-data fixture), build, and Playwright (headless Chromium only).
+# db/** is a trigger too: the integration tests and e2e apply db/migrations to a fresh database.
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/ci-web.yml"]
+    paths: ["web/**", "db/**", ".github/workflows/ci-web.yml"]
   pull_request:
-    paths: ["web/**", ".github/workflows/ci-web.yml"]
+    paths: ["web/**", "db/**", ".github/workflows/ci-web.yml"]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +26,23 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      db:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_USER: afield
+          POSTGRES_PASSWORD: afield_ci
+          POSTGRES_DB: afield
+        ports: ["54320:5432"]
+        options: >-
+          --health-cmd "pg_isready -U afield"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # Admin URL for throwaway test databases (web/test/db/loader.ts); integration tests and the
+      # e2e globalSetup each create a database plus a least-privilege login and drop both after.
+      AFIELD_WEB_TEST_DB_ADMIN_URL: "postgres://afield:afield_ci@localhost:54320/postgres"
+      # In CI an unreachable database fails the integration run instead of skipping it.
+      AFIELD_WEB_TEST_REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,10 +54,14 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Integration tests (server read path, real-data fixture)
+        run: npm run test:integration
       - run: npm run build
       - name: Install Playwright headless Chromium
         run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run e2e
+      # The build above is reused: `npm run e2e` would run `next build` a second time.
+      - name: E2E (Playwright, headless Chromium)
+        run: npx playwright test
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4

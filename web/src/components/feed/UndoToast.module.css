@@ -1,0 +1,71 @@
+/* Sits a fixed gap above the capsule, inside the column. Never affects layout. */
+.region {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--capsule-bottom) + var(--capsule-height) + var(--s-3));
+  z-index: var(--z-chrome);
+  width: 100%;
+  max-width: calc(var(--column-max) + var(--pad-left) + var(--pad-right));
+  margin-inline: auto;
+  padding-left: var(--pad-left);
+  padding-right: var(--pad-right);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  height: 52px;
+  padding: 0 var(--s-1) 0 var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--elev-2);
+  pointer-events: auto;
+  animation: rise var(--d-base) var(--ease-out);
+}
+
+.message {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--t-meta-size);
+  font-weight: 500;
+}
+
+.undo {
+  flex: none;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--paper);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.undo:focus-visible {
+  outline-color: var(--paper);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes rise {
+    from {
+      opacity: 0;
+    }
+  }
+}

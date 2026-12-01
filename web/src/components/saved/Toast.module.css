@@ -1,0 +1,73 @@
+/* Sits above the capsule; overlays content so nothing below it moves. */
+.region {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--capsule-bottom) + var(--capsule-height) + var(--s-3));
+  z-index: var(--z-chrome);
+  display: flex;
+  justify-content: center;
+  padding-left: var(--pad-left);
+  padding-right: var(--pad-right);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  max-width: var(--column-max);
+  min-height: 52px;
+  padding: var(--s-1) var(--s-2) var(--s-1) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--elev-2);
+  pointer-events: auto;
+  animation: toast-in var(--d-base) var(--ease-out);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+}
+
+.action {
+  flex: none;
+  min-height: var(--hit);
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--paper);
+  font-size: var(--t-meta-size);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--paper);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation-name: toast-fade;
+  }
+  @keyframes toast-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

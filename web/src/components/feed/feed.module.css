@@ -1,0 +1,225 @@
+/* Feed blocks and cards on Discover (DESIGN_SYSTEM §3 rhythm, §6 card types). */
+
+.block + .block {
+  margin-top: var(--block-gap);
+}
+
+.blockTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+  font-family: var(--font-display);
+  font-size: var(--t-title-size);
+  line-height: var(--t-title-line);
+  font-weight: 600;
+  font-variation-settings: var(--t-title-axes);
+  color: var(--ink);
+}
+
+.wildIcon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.wildIcon svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The wildcard is labelled and set apart, so it never reads as "more of the same". */
+.wildcard {
+  padding-top: var(--s-6);
+  border-top: 1px solid var(--rule);
+}
+
+.rows,
+.stack,
+.carousel {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stack {
+  display: grid;
+  gap: var(--s-6);
+}
+
+/* Horizontal scroll-snap carousel, full-bleed to the screen edges, cards at 72 % of that width. */
+.carousel {
+  display: flex;
+  gap: var(--s-3);
+  margin: calc(-1 * var(--s-1)) calc(-1 * var(--pad-right)) calc(-1 * var(--s-1)) calc(-1 * var(--pad-left));
+  /* The block padding keeps focus rings from being clipped by the scroller. */
+  padding: var(--s-1) var(--pad-right) var(--s-1) var(--pad-left);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--pad-left) var(--pad-right);
+  scrollbar-width: none;
+}
+
+.carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.snapItem {
+  flex: none;
+  width: calc(0.72 * (100% + var(--pad-left) + var(--pad-right)));
+  max-width: 360px;
+  scroll-snap-align: start;
+}
+
+/* Tickets in one carousel share a height. */
+.snapItem > .item,
+.snapItem > .item > article {
+  height: 100%;
+}
+
+/* A card plus its secondary actions. No text selection: a long-press opens the action sheet. */
+.item {
+  position: relative;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The keyboard / VoiceOver path to "Not for me": off-screen until it has focus. */
+.dismissKey {
+  position: absolute;
+  top: var(--s-2);
+  left: var(--s-2);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--elev-1);
+  font-size: var(--t-meta-size);
+  font-weight: 600;
+}
+
+.dismissKey:not(:focus) {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Image credit (DESIGN_SYSTEM §7: always shown for event and venue images). */
+.credit {
+  position: absolute;
+  right: var(--s-2);
+  bottom: var(--s-2);
+  max-width: calc(100% - var(--s-4));
+  padding: 0 var(--s-1);
+  border-radius: var(--r-xs);
+  background: rgba(28, 25, 21, 0.66);
+  color: #fff;
+  font-size: var(--t-micro-size);
+  line-height: var(--t-micro-line);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.credit[data-place="top"] {
+  top: var(--s-2);
+  bottom: auto;
+}
+
+.line {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.reason {
+  color: var(--lake);
+}
+
+.showMore {
+  width: 100%;
+  margin-top: var(--s-4);
+}
+
+/* ---------------------------------------------------------------- skeletons */
+
+.skeleton {
+  animation: none;
+}
+
+.skFeature,
+.skCard,
+.skThumb,
+.skLine,
+.skHeading {
+  display: block;
+  background: var(--paper-sunk);
+}
+
+.skFeature {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--r-lg);
+}
+
+/* Same box as a block heading: 27 px line, 12 px below. */
+.skHeading {
+  width: 44%;
+  height: 18px;
+  margin: 4.5px 0 calc(4.5px + var(--s-3));
+  border-radius: var(--r-xs);
+}
+
+.skCard {
+  aspect-ratio: 3 / 2;
+  border-radius: var(--r-md);
+}
+
+.skCardText {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: var(--s-3);
+  padding-top: 4px;
+}
+
+.skLine {
+  height: 12px;
+  border-radius: var(--r-xs);
+}
+
+.skRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding-block: var(--s-3);
+  border-bottom: 1px solid var(--rule);
+}
+
+.skThumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-sm);
+}
+
+.skRowText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}

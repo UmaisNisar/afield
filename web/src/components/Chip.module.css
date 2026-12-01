@@ -28,7 +28,8 @@
     transform var(--d-fast) var(--ease-out);
 }
 
-.chip[aria-pressed="true"] .pill {
+.chip[aria-pressed="true"] .pill,
+.chip[data-active] .pill {
   background: var(--ink);
   box-shadow: none;
   color: var(--paper);
@@ -45,4 +46,8 @@
 .chip:focus-visible .pill {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
+}
+
+.pill > svg {
+  margin-right: calc(-1 * var(--s-1));
 }

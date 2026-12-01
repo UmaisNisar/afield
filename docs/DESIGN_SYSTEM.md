@@ -65,7 +65,7 @@ Georgia` / `-apple-system, "SF Pro Text", "Segoe UI Variable Text", system-ui, s
 |---|---|---|---|
 | `--t-hero` | 34 / 38, opsz 72, SOFT 50, wt 560 | Fraunces | Large titles ("Tonight in Toronto") |
 | `--t-feature` | 28 / 32, opsz 48, wt 600 | Fraunces | Feature card title over image |
-| `--t-title` | 22 / 27, opsz 30, wt 600 | Fraunces | Detail title, block headings |
+| `--t-title` | 22 / 27, opsz 30, wt 600 | Fraunces | Block headings, sheet titles. (**M3:** the event detail title uses the `--t-feature` size, 28 / 32 on paper, so it clearly outranks the section labels.) |
 | `--t-card` | 17 / 22, wt 600 | Instrument Sans | Card and row titles |
 | `--t-body` | 16 / 24, wt 400 | Instrument Sans | Descriptions |
 | `--t-meta` | 14 / 19, wt 500, tabular-nums | Instrument Sans | Time · distance · price |

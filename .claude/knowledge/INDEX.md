@@ -2,6 +2,28 @@
 
 Quirks and gotchas, newest first. Each line: the fact, then where it came from.
 
+## Discovery web tier (learned in M3, 2026-11-30)
+- **Neon's pooler (PgBouncer, transaction mode) drops the `statement_timeout` startup parameter
+  and doesn't apply `ALTER ROLE … SET` either**: through `-pooler` hosts `SHOW statement_timeout`
+  is 0; direct connections get the role setting. The web relies on pg's client-side
+  `query_timeout` (`web/src/lib/db/pool.ts`); `scripts/check-web-login.mjs` reports it as a NOTE.
+- `web/scripts/check-web-login.mjs` with `AFIELD_WEB_DB_URL` set is the end-to-end proof that the
+  web login can read the four views and nothing else. The URL for Neon lives in the untracked
+  `web/.env.neon.local` (and Vercel env, production, sensitive).
+- **Playwright starts `webServer` before `globalSetup`**, so a per-run test database URL can't
+  reach it. `web/e2e/global-setup.ts` creates the fixture DB and starts `next start` itself.
+- Real-data fixture (`web/test/fixtures/realdata.json`, from `web/scripts/snapshot-realdata.mjs`)
+  is loaded **time-shifted in whole 30-minute steps**; an exact shift turned real 7 pm starts into
+  "6:19 pm".
+- After `history.replaceState`, Next's `useSearchParams` updates a tick late; the Discover screen
+  keeps the value it just wrote until the router catches up, or chips flick back.
+- Library programs are 77 % of events and their prices are unknown (no price field, no TPL
+  "all free" policy). Never show them as Free; ranking gives them their own block and keeps
+  library-only themes out (`web/src/lib/ranking/slate.ts`).
+- `next dev` writes a `web/AGENTS.md`; delete it (not part of the repo).
+- Measuring Discover: `scratchpad`-style script with CDP throttling (4× CPU, 9 Mbit/s, 150 ms)
+  gave LCP 1.5–1.9 s; JS ~166 KB gz of own code (budget 150, documented exception).
+
 ## Ingestion (learned in M2, 2026-11-30)
 - **Parallel agents building the same .NET solution clash on `obj/` locks.** Give each its own
   output: `dotnet test -p:UseArtifactsOutput=true -p:ArtifactsPath=R:/repos/toronto-discovery/ingest/.artifacts/<name>`.

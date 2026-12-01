@@ -1,35 +1,138 @@
+/*
+ * The typographic poster (DESIGN_SYSTEM §7). The hue is the category's, darkened by a seeded tone
+ * (never lightened, so white text keeps ≥ 4:1). Small text always sits on a ≥ 45 % ink scrim.
+ */
 .poster {
+  --poster-field: color-mix(in oklab, var(--poster-hue), #1c1915 var(--poster-tone, 0%));
+  --poster-line: rgba(255, 255, 255, 0.09);
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: var(--s-2);
   padding: var(--s-4);
   overflow: hidden;
-  /* The bottom scrim keeps the small venue/date text readable on every hue (§7: ≥ 45 % ink). */
   background:
-    linear-gradient(to top, rgba(28, 25, 21, 0.5), rgba(28, 25, 21, 0) 45%),
-    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.14), transparent 60%),
-    var(--poster-hue);
+    linear-gradient(to top, rgba(28, 25, 21, 0.55), rgba(28, 25, 21, 0) 48%),
+    var(--poster-texture, radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.14), transparent 60%)),
+    var(--poster-field);
   color: #fff;
+}
+
+/* Textures: quiet graphic fields, chosen per event. */
+.poster[data-texture="arcs"] {
+  --poster-texture: repeating-radial-gradient(
+    circle at 110% 110%,
+    transparent 0 22px,
+    var(--poster-line) 22px 23px
+  );
+}
+
+.poster[data-texture="hatch"] {
+  --poster-texture: repeating-linear-gradient(135deg, transparent 0 9px, var(--poster-line) 9px 10px);
+}
+
+.poster[data-texture="dots"] {
+  --poster-texture: radial-gradient(circle, rgba(255, 255, 255, 0.13) 1px, transparent 1.5px) 0 0 / 14px 14px;
 }
 
 .word {
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 11cqi, 4rem); /* 24 px floor: serif stays at 20 px or more */
+  font-size: clamp(1.5rem, 12cqi, 4rem); /* 24 px floor: serif stays at 20 px or more */
   line-height: 0.95;
   font-weight: 600;
   font-variation-settings: "opsz" 144, "SOFT" 50;
   letter-spacing: -0.02em;
   overflow-wrap: break-word; /* only a word that cannot fit at all breaks */
+  hyphens: manual;
+}
+
+.word[data-length="short"] {
+  font-size: clamp(1.5rem, 16cqi, 4.5rem);
+}
+
+.word[data-length="long"] {
+  font-size: clamp(1.5rem, 9.5cqi, 3.5rem);
+}
+
+/* Feature posters are big: let the word be big too. */
+.poster[data-size="word"] .word {
+  font-size: clamp(2rem, 17cqi, 6rem);
+}
+
+.poster[data-size="word"] .word[data-length="long"] {
+  font-size: clamp(2rem, 12cqi, 4.5rem);
 }
 
 .meta {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   font-size: var(--t-meta-size);
   line-height: var(--t-meta-line);
   font-weight: 500;
+}
+
+.venue {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* grounded: the date as an eyebrow on top, the word and venue anchored at the bottom. */
+.poster[data-layout="grounded"] {
+  justify-content: flex-end;
+  background:
+    linear-gradient(to bottom, rgba(28, 25, 21, 0.5), rgba(28, 25, 21, 0) 30%),
+    linear-gradient(to top, rgba(28, 25, 21, 0.55), rgba(28, 25, 21, 0) 55%),
+    var(--poster-texture, none),
+    var(--poster-field);
+}
+
+.dateTop {
+  position: absolute;
+  top: var(--s-4);
+  left: var(--s-4);
+  right: var(--s-4);
+  font-size: var(--t-micro-size);
+  line-height: var(--t-micro-line);
+  font-weight: 600;
+  letter-spacing: var(--t-micro-tracking);
+  text-transform: uppercase;
+}
+
+/* framed: a hairline frame inset from the edge, like a printed bill. */
+.poster[data-layout="framed"]::before {
+  content: "";
+  position: absolute;
+  inset: var(--s-2);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: calc(var(--r-md) - var(--s-2));
+  pointer-events: none;
+}
+
+.poster[data-layout="framed"] {
+  padding: var(--s-5);
+}
+
+/* split: a darker band carries the facts; the word stands on it. */
+.poster[data-layout="split"] {
+  justify-content: flex-end;
+  gap: 0;
+  padding: 0;
+  background:
+    var(--poster-texture, none),
+    var(--poster-field);
+}
+
+.poster[data-layout="split"] .word {
+  padding: var(--s-4) var(--s-4) var(--s-3);
+}
+
+.poster[data-layout="split"] .meta {
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  background: color-mix(in oklab, var(--poster-field), #1c1915 55%);
 }
 
 /* Glass circles (44 px + 16 px inset) sit over the top band: keep the word below it. */

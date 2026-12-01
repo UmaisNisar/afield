@@ -8,6 +8,10 @@
   margin-top: var(--s-2);
 }
 
+.title:focus {
+  outline: none; /* focused only by script after a remove, to keep focus on the screen */
+}
+
 .body {
-  margin-top: var(--block-gap);
+  margin-top: var(--s-4);
 }

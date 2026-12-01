@@ -1,4 +1,4 @@
-/* global self, caches, fetch, URL, Response, setTimeout */
+/* global self, caches, fetch, URL, Response, Headers, setTimeout */
 /*
  * Afield service worker (hand-written, no build step).
  * - Install: precache the HTML of the top-level screens and /offline, plus every static asset
@@ -8,6 +8,14 @@
  *   network response still refreshes the cache in the background); on failure, the cached page,
  *   then /offline.
  * - /_next/static/*: cache first (file names are content-hashed, so they never go stale).
+ * - GET /api/candidates and GET /api/e/*: network first; on a network failure, the cached copy,
+ *   marked with an `x-afield-from-cache: 1` header so the app can say "as of …". Kept in a
+ *   runtime cache bounded to 60 entries (oldest written first out).
+ * - Event pages (/e/*): navigations are cached like any page (above). A plain GET for an /e/*
+ *   page that asks for HTML (the app warms a page when an event is saved) is stored in the
+ *   pages cache too, so saved events open offline without having been visited.
+ * - Never cached: anything but GET, /api/search, other API routes, RSC payloads, and any
+ *   response that isn't a same-origin 200.
  * - Cache writes never fail a request: they run in waitUntil after the response is handed back.
  * - Cache names carry the build id from the registration URL (/sw.js?v=<build>), and activate
  *   deletes every older Afield cache.
@@ -15,10 +23,13 @@
 const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 const PAGES = `afield-pages-${VERSION}`;
 const STATIC = `afield-static-${VERSION}`;
+const RUNTIME = `afield-runtime-${VERSION}`;
 const OFFLINE_URL = "/offline";
 const PRECACHE_PAGES = ["/", "/map", "/saved", OFFLINE_URL];
 const NAVIGATION_TIMEOUT_MS = 3000;
 const MAX_PAGES = 30;
+const MAX_RUNTIME = 60;
+const FROM_CACHE_HEADER = "x-afield-from-cache";
 const ASSET_PATTERN = /(?:src|href)="(\/_next\/static\/[^"?#]+)"/g;
 
 self.addEventListener("install", (event) => {
@@ -41,7 +52,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([PAGES, STATIC]);
+      const keep = new Set([PAGES, STATIC, RUNTIME]);
       const names = await caches.keys();
       await Promise.all(names.filter((n) => n.startsWith("afield-") && !keep.has(n)).map((n) => caches.delete(n)));
       await self.clients.claim();
@@ -49,16 +60,26 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-async function trimPages(cache) {
-  const keys = await cache.keys();
-  const precached = new Set(PRECACHE_PAGES);
-  const pages = keys.filter((request) => !precached.has(new URL(request.url).pathname + new URL(request.url).search));
-  await Promise.all(pages.slice(0, Math.max(0, pages.length - MAX_PAGES)).map((request) => cache.delete(request)));
+/** Drops the oldest entries (Cache keys are in write order) beyond `max`, never `keep` paths. */
+async function trim(cache, max, keep) {
+  const keys = (await cache.keys()).filter((request) => {
+    const url = new URL(request.url);
+    return !keep.has(url.pathname + url.search);
+  });
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map((request) => cache.delete(request)));
+}
+
+function trimPages(cache) {
+  return trim(cache, MAX_PAGES, new Set(PRECACHE_PAGES));
 }
 
 async function cachedPage(request) {
   const cache = await caches.open(PAGES);
-  return (await cache.match(request)) || (await cache.match(request, { ignoreSearch: true }));
+  // ignoreVary: an event page warmed by a plain fetch must match the later navigation.
+  return (
+    (await cache.match(request, { ignoreVary: true })) ||
+    (await cache.match(request, { ignoreSearch: true, ignoreVary: true }))
+  );
 }
 
 function handleNavigation(event) {
@@ -111,6 +132,75 @@ async function handleStatic(event) {
   return response;
 }
 
+function cacheable(response) {
+  return response.status === 200 && response.type === "basic";
+}
+
+function markFromCache(response) {
+  const headers = new Headers(response.headers);
+  headers.set(FROM_CACHE_HEADER, "1");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+/** /api/candidates, /api/e/*: network first, cached copy (marked) when the network fails. */
+async function handleRuntime(event) {
+  const { request } = event;
+  try {
+    const response = await fetch(request);
+    if (cacheable(response)) {
+      const copy = response.clone();
+      event.waitUntil(
+        caches
+          .open(RUNTIME)
+          .then(async (cache) => {
+            await cache.put(request, copy);
+            await trim(cache, MAX_RUNTIME, new Set());
+          })
+          .catch(() => {}),
+      );
+    }
+    return response;
+  } catch (error) {
+    const cached = await caches.match(request, { cacheName: RUNTIME });
+    if (!cached) throw error;
+    return markFromCache(cached);
+  }
+}
+
+/** A non-navigation GET for an /e/* page as HTML: network first into the pages cache. */
+async function handleEventPage(event, url) {
+  const { request } = event;
+  try {
+    const response = await fetch(request);
+    if (cacheable(response) && (response.headers.get("Content-Type") || "").includes("text/html")) {
+      const copy = response.clone();
+      event.waitUntil(
+        caches
+          .open(PAGES)
+          .then(async (cache) => {
+            await cache.put(url.pathname, copy);
+            await trimPages(cache);
+          })
+          .catch(() => {}),
+      );
+    }
+    return response;
+  } catch (error) {
+    const cached = await caches.match(url.pathname, { cacheName: PAGES, ignoreVary: true });
+    if (!cached) throw error;
+    return cached;
+  }
+}
+
+function isEventPageFetch(request, url) {
+  return (
+    url.pathname.startsWith("/e/") &&
+    !url.searchParams.has("_rsc") &&
+    !request.headers.has("RSC") &&
+    (request.headers.get("Accept") || "").includes("text/html")
+  );
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -121,5 +211,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(handleNavigation(event));
   } else if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(handleStatic(event));
+  } else if (url.pathname === "/api/candidates" || url.pathname.startsWith("/api/e/")) {
+    event.respondWith(handleRuntime(event));
+  } else if (isEventPageFetch(request, url)) {
+    event.respondWith(handleEventPage(event, url));
   }
+  // Everything else (/api/search, POST /api/events/by-ids, …) goes straight to the network.
 });

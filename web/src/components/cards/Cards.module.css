@@ -191,3 +191,87 @@
   font-variation-settings: var(--t-title-axes);
   color: var(--ink);
 }
+
+/* ---- M3 additions ---- */
+.clamp3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.oneLine {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.featureRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+
+.featureRow .save {
+  margin: 0 -10px -10px 0;
+}
+
+.featureText .featureTitle {
+  text-wrap: balance;
+}
+
+.stub {
+  display: grid;
+  place-items: center;
+}
+
+/* Rotated clock time on the stub: ink on marquee (7.8:1). */
+.stubText {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: var(--t-meta-size);
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.ticketSave {
+  align-self: flex-start;
+  margin: var(--s-1) var(--s-1) 0 calc(-1 * var(--s-3));
+}
+
+.ticket .ticketBody {
+  padding-right: var(--s-2);
+}
+
+/* Long-press: iOS would otherwise show its own link preview over the card. */
+.feature,
+.standard,
+.row,
+.ticket {
+  -webkit-touch-callout: none;
+}
+
+.feature:active,
+.standard:active .media,
+.ticket:active {
+  transform: scale(var(--press-scale));
+}
+
+.feature,
+.standard .media,
+.ticket {
+  transition: transform var(--d-fast) var(--ease-out);
+}
+
+.row:active {
+  background: var(--press-overlay);
+}
+
+/* Over the scrim, confidence keeps its wording and italics but not the paper-only ink colours. */
+.featureMeta [data-confidence] {
+  color: inherit;
+}

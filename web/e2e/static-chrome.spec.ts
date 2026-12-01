@@ -40,8 +40,8 @@ test("horizon switch and chip toggle move neither the chrome nor the header", as
     expect({ ...(await chromeBoxes(page)), header: await box(header), tabs: await box(tabs) }, name).toEqual(before);
   }
 
-  await page.getByRole("button", { name: "Free" }).click();
-  await expect(page.getByRole("button", { name: "Free" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Free", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Free", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect({ ...(await chromeBoxes(page)), header: await box(header), tabs: await box(tabs) }).toEqual(before);
 });
 

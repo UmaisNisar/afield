@@ -12,12 +12,15 @@ item.
 
 | Data | Where | Retention | Leaves the device? |
 |---|---|---|---|
-| Interaction log (event id, signal type, timestamp) | IndexedDB | Rolling 180 days, then folded into the profile | No |
-| Interest profile (§3 of `RECOMMENDATION_ENGINE.md`) | IndexedDB | Until reset | **No.** Ranking runs on the device. |
-| Saved event ids | IndexedDB | Until removed | Ids only, when refreshing saved events' status |
+| Interaction log: signal type, time, and for event signals the event id, its category and venue name. Types: impression, detail view, long view, save, unsave, source/ticket link out, "Not for me" and its undo. Search and filter use are logged with **no query text and no event**. | IndexedDB (`afield` → `signals`) | Rolling 180 days, capped at 5,000 entries; older entries are deleted, not kept anywhere (M3 folds the profile from the log on each change) | No |
+| Interest profile (§3 of `RECOMMENDATION_ENGINE.md`; M3: category affinity, dismissed events and venue dampening only) | Memory, recomputed from the log | Same as the log | **No.** Ranking runs on the device. |
+| Saved events: id plus a snapshot (title, category, venue, neighbourhood, next time, price) so Saved works offline, and the last refreshed status | IndexedDB (`saves`) | Until removed | Ids only, when refreshing saved events' status (`POST /api/events/by-ids`) |
+| Settings: personalisation on/off, a random device salt (seeds the daily feed shuffle; never sent) | IndexedDB (`settings`) | Until "Delete everything" | No |
+| Last good candidate list per horizon (public event data, for offline) | IndexedDB (`snapshots`) and the service worker cache | Replaced by each newer refresh; cleared by "Delete everything". The service worker cache is also dropped on a new deploy; the IndexedDB copy is not | No |
 | Location | Memory only | Current session | **No.** Distances are computed on the device. Directions deep links pass only the *destination*. |
 | DiscoveryContext (horizon, filters) | URL + sessionStorage | Session | Yes (query string). Not personal. |
-| Server logs | Host (Vercel) | Per platform default | Request path, status, latency. No personal payloads exist to log. |
+| Search text | Sent to our server (`GET /api/search?q=`) to find matching events, and kept in the page address (`?q=`) so back/reload keep the search | Not stored by us; it appears in the host's request logs and the CDN cache key for that query | Yes: the words typed, with no account or device id attached |
+| Server logs | Host (Vercel) | Per platform default | Request path (including `?q=` search words and `?h=`/`?c=`/`?n=` filters), status, latency. No other personal payloads exist to log. |
 | Error reports (if added) | Third party | Per vendor | Must scrub URL coordinates and bodies. Opt-in vendor choice documented in architecture. |
 
 There is **no** analytics SDK, ad SDK, fingerprinting or third-party tracking pixel. Fonts are

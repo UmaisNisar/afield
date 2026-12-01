@@ -1,61 +1,158 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
+import { flushSync } from "react-dom";
+import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { CircleButton } from "@/components/CircleButton";
 import { EmptyState } from "@/components/EmptyState";
-import { Sheet } from "@/components/Sheet";
+import { Icon } from "@/components/Icon";
+import { SearchRow } from "@/components/feed/EventCards";
+import { FeedActionsContext, useFeedActionsValue, type CardEvent } from "@/components/feed/FeedActions";
+import { FeedBlocks, FeedSkeleton, RowsSkeleton } from "@/components/feed/FeedBlocks";
+import { UndoToast } from "@/components/feed/UndoToast";
+import { PrivacySheet } from "@/components/privacy/PrivacySheet";
+import { useCandidates } from "@/lib/client/candidates";
+import { useImpressions } from "@/lib/client/impressions";
+import { SEARCH_MAX_CHARS, useSearch } from "@/lib/client/search";
+import type { Candidate, Category, CandidatesResponse, SearchResult } from "@/lib/contracts";
 import {
+  clearFilters,
+  hasFilters,
   parseDiscoveryContext,
+  serialiseDiscoveryContext,
+  toFeedFilters,
   toggleFilter,
+  withCategories,
   withContext,
+  withNeighbourhood,
+  withQuery,
   type DiscoveryContext,
-  type Filter,
   type Horizon,
 } from "@/lib/discovery-context";
+import { categoryLabel } from "@/lib/format/labels";
+import { formatClock, formatSlot } from "@/lib/format/time";
+import {
+  composeFeed,
+  feedKey,
+  isFree,
+  isUnder25,
+  matchesFilters,
+  nextSlot,
+  windowEnded,
+  type Feed,
+  type FeedFilters,
+} from "@/lib/ranking";
+import { useSaves } from "@/lib/store/saves";
+import { usePrivacy, useDeviceSeed } from "@/lib/store/settings";
+import { recordSignal, useSignalSummary, useSignalsReady } from "@/lib/store/signals";
 import { contextualTitle } from "@/lib/time/toronto";
-import { HorizonTabs } from "./HorizonTabs";
+import { CardMenuSheet, CategorySheet, MoreSheet, NeighbourhoodSheet } from "./DiscoverSheets";
+import { HORIZON_LABELS, HorizonTabs } from "./HorizonTabs";
+import { useWeather } from "./useWeather";
 import styles from "./DiscoverScreen.module.css";
 
-const FILTER_LABELS: Record<Filter, string> = { free: "Free", near: "Near me", under25: "Under $25" };
-
-const COMING_SOON = {
-  search: { title: "Search", body: "Search arrives in a later milestone." },
-  settings: { title: "Settings", body: "Privacy, sources and credits arrive in a later milestone." },
-  filters: { title: "More filters", body: "More filters arrive in a later milestone." },
-} as const;
-type ComingSoon = keyof typeof COMING_SOON;
-
 const PANEL_ID = "discover-feed";
+const HOUR_MS = 60 * 60 * 1000;
+/** Older listings than this get a quiet "last updated" note. */
+const STALE_MS = 24 * HOUR_MS;
+
+const HORIZON_PHRASE: Record<Horizon, string> = { today: "today", week: "this week", month: "this month" };
+const NEXT_HORIZON: Record<Horizon, Horizon | null> = { today: "week", week: "month", month: null };
+
+type SheetKind = "more" | "category" | "neighbourhood" | "card" | "privacy";
 
 const subscribeNever = () => () => {};
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "3:10 pm" today, "Sat Dec 5, 3:10 pm" on another day. */
+function asOf(iso: string, now: Date): string {
+  const at = new Date(iso);
+  const label = formatSlot({ start: iso, end: null, allDay: false }, now);
+  return label.startsWith("Today, ") ? formatClock(at) : label;
+}
+
+function ago(iso: string, now: Date): string {
+  const hours = Math.floor((now.getTime() - Date.parse(iso)) / HOUR_MS);
+  return hours < 72 ? `${hours} h ago` : `${Math.floor(hours / 24)} days ago`;
+}
+
+/** Filters that exist on a search result (price, category, neighbourhood). */
+function searchMatches(r: SearchResult, f: FeedFilters): boolean {
+  if (f.free && !isFree(r.price)) return false;
+  if (f.under25 && !isUnder25(r.price)) return false;
+  if (f.categories.length > 0 && !f.categories.includes(r.category)) return false;
+  if (f.neighbourhood !== null && r.neighbourhood !== f.neighbourhood) return false;
+  return true;
+}
+
+function countCategories(pool: readonly Candidate[], filters: FeedFilters): Map<Category, number> {
+  const counts = new Map<Category, number>();
+  const f: FeedFilters = { ...filters, categories: [] };
+  for (const c of pool) if (matchesFilters(c, f)) counts.set(c.category, (counts.get(c.category) ?? 0) + 1);
+  return counts;
+}
+
+/** Neighbourhoods present in the pool, most events first. */
+function countNeighbourhoods(pool: readonly Candidate[], filters: FeedFilters): Array<{ name: string; count: number }> {
+  const counts = new Map<string, number>();
+  const f: FeedFilters = { ...filters, neighbourhood: null };
+  for (const c of pool) {
+    if (c.neighbourhood && matchesFilters(c, f)) counts.set(c.neighbourhood, (counts.get(c.neighbourhood) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+function recordFilterUse() {
+  recordSignal({ type: "filter", eventId: null, category: null, venue: null });
+}
 
 export interface DiscoverScreenProps {
   initialNow: string;
   /** The canonical query the server rendered with. */
   initialQuery: string;
+  /** The server's payload for the URL's horizon, so the feed needs no client round trip. null if it failed. */
+  initialData?: CandidatesResponse | null;
 }
 
-export function DiscoverScreen({ initialNow, initialQuery }: DiscoverScreenProps) {
+export function DiscoverScreen({ initialNow, initialQuery, initialData = null }: DiscoverScreenProps) {
   // The URL is the source of truth; replaceState keeps Next's useSearchParams in sync. During
   // hydration we render the server's query instead: offline, the service worker may serve the
   // cached "/" HTML for "/?f=free", and React does not patch mismatched attributes.
   const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
   const liveQuery = useSearchParams().toString();
-  const context = parseDiscoveryContext(new URLSearchParams(hydrated ? liveQuery : initialQuery));
+  // What we just wrote with replaceState: Next updates useSearchParams a tick later, and without
+  // this a controlled checkbox or chip would flick back to the old value for that tick. It applies
+  // only while the router still reports the query it was written over.
+  const [pending, setPending] = useState<{ query: string; over: string } | null>(null);
+  const current = hydrated ? liveQuery : initialQuery;
+  const context = parseDiscoveryContext(
+    new URLSearchParams(pending && pending.over === current ? pending.query : current),
+  );
   const [now, setNow] = useState(() => new Date(initialNow));
-  // Kind and open state are separate so the content stays put during the close transition.
-  const [sheet, setSheet] = useState<ComingSoon>("search");
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheet, setSheet] = useState<SheetKind | null>(null);
   const [compact, setCompact] = useState(false);
   const sentinelRef = useRef<HTMLSpanElement>(null);
   const feedRef = useRef<HTMLElement>(null);
   const compactRef = useRef<HTMLDivElement>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  // Keep the contextual title current. It renders with the server's time first, so hydration
-  // matches; the first tick corrects a page served from the offline cache, and returning to the
-  // app after hours in the background ticks again.
+  // Keep the contextual title and relative times current. It renders with the server's time
+  // first, so hydration matches; the first tick corrects a page served from the offline cache.
   useEffect(() => {
     const tick = () => setNow(new Date());
     const first = window.setTimeout(tick, 0);
@@ -91,43 +188,441 @@ export function DiscoverScreen({ initialNow, initialQuery }: DiscoverScreenProps
     return () => observer.disconnect();
   }, []);
 
-  const update = useCallback((next: DiscoveryContext) => {
+  const update = (next: DiscoveryContext) => {
+    setPending({ query: serialiseDiscoveryContext(next), over: current });
     window.history.replaceState(null, "", withContext("/", next));
-  }, []);
+  };
+
+  /* ------------------------------------------------------------ data and ranking */
+
+  const candidates = useCandidates(context.horizon, initialData);
+  const privacy = usePrivacy();
+  const device = useDeviceSeed();
+  const signalsReady = useSignalsReady();
+  const summary = useSignalSummary();
+  const saves = useSaves();
+  const track = useImpressions();
+  const weather = useWeather();
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+
+  // Rank only once everything on the device has loaded, or the first feed reshuffles.
+  const deviceReady = privacy.ready && device.ready && signalsReady && saves.ready;
+  const data = candidates.data;
+  // The payload's window has ended (e.g. offline at 06:00 with last night's Today): it describes
+  // nothing that is still on, so it is never ranked into a false "nothing on" state.
+  const expired = candidates.expired || (data !== null && windowEnded(data.window, now));
+  const filters = toFeedFilters(context);
+  const rankKey =
+    data && deviceReady && !expired
+      ? feedKey({
+          context: serialiseDiscoveryContext(withQuery(context, "")),
+          data,
+          seed: device.seed,
+          personalisation: privacy.personalisation,
+          now,
+        })
+      : null;
+
+  // The feed is a snapshot: impressions, saves and dismissals during the session never reshuffle
+  // what is on screen. It is re-ranked when the horizon, filters, window, data, seed or privacy change.
+  const [ranked, setRanked] = useState<{ key: string; feed: Feed } | null>(null);
+  if (rankKey !== null && data && ranked?.key !== rankKey) {
+    setRanked({
+      key: rankKey,
+      feed: composeFeed({
+        candidates: data.candidates,
+        window: data.window,
+        now,
+        filters,
+        signals: summary,
+        saved: new Set(saves.saved.map((s) => s.id)),
+        seed: device.seed,
+        personalisation: privacy.personalisation,
+      }),
+    });
+  }
+  const feed = ranked && ranked.key === rankKey ? ranked.feed : null;
+
+  // Picker options: counted over this horizon with the other filters applied, and only events the
+  // feed could show now (a slot left in the window), so a count never promises an ended event.
+  const pool = useMemo(() => {
+    if (!data || expired) return [];
+    const windowEnd = Date.parse(data.window.end);
+    return data.candidates.filter(
+      (c) => !summary.dismissed.has(c.id) && !hidden.has(c.id) && nextSlot(c, now, windowEnd) !== null,
+    );
+  }, [data, expired, summary.dismissed, hidden, now]);
+  // Cheap (one pass over at most a few thousand candidates), so not memoised.
+  const categoryCounts = countCategories(pool, filters);
+  const neighbourhoods = countNeighbourhoods(pool, filters);
+
+  /* ------------------------------------------------------------ horizon and filters */
+
+  const scrollToFeedTop = () => {
+    const el = feedRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.scrollY - (compactRef.current?.offsetHeight ?? 0);
+    if (window.scrollY > top) window.scrollTo({ top });
+  };
 
   const setHorizon = (horizon: Horizon) => {
     if (horizon === context.horizon) return;
     update({ ...context, horizon });
     // Reset to the top of the feed, not the top of the page (UX_DESIGN §3.1).
-    const feed = feedRef.current;
-    if (feed) {
-      const feedTop = feed.getBoundingClientRect().top + window.scrollY - (compactRef.current?.offsetHeight ?? 0);
-      if (window.scrollY > feedTop) window.scrollTo({ top: feedTop });
+    scrollToFeedTop();
+  };
+
+  const changeFilters = (next: DiscoveryContext) => {
+    update(next);
+    recordFilterUse();
+  };
+
+  /* ------------------------------------------------------------ search */
+
+  const searching = context.query !== "";
+  const [searchOpen, setSearchOpen] = useState(searching);
+  const [draft, setDraft] = useState(context.query);
+  const search = useSearch(context.query);
+  const feedScroll = useRef(0);
+  const wasSearching = useRef(searching);
+
+  // Results replace the feed body; leaving search puts the feed back where it was.
+  useLayoutEffect(() => {
+    if (searching === wasSearching.current) return;
+    wasSearching.current = searching;
+    if (searching) scrollToFeedTop();
+    else window.scrollTo({ top: feedScroll.current });
+  }, [searching]);
+
+  const setQuery = (value: string) => {
+    if (!searching && value.trim() !== "") feedScroll.current = window.scrollY;
+    setDraft(value);
+    update(withQuery(context, value));
+  };
+
+  const openSearch = () => {
+    // Synchronous, inside the tap: iOS only raises the keyboard for a focus() in the gesture.
+    flushSync(() => setSearchOpen(true));
+    inputRef.current?.focus();
+  };
+
+  const refocusSearch = useRef(false);
+  const closeSearch = () => {
+    setQuery("");
+    setSearchOpen(false);
+    refocusSearch.current = true;
+  };
+
+  // Back to the button that opened the field, once it is in the DOM again.
+  useEffect(() => {
+    if (searchOpen || !refocusSearch.current) return;
+    refocusSearch.current = false;
+    searchButtonRef.current?.focus();
+  }, [searchOpen]);
+
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeSearch();
     }
   };
 
-  const title = contextualTitle(context.horizon, now);
-  const comingSoon = COMING_SOON[sheet];
-  const openSheet = (kind: ComingSoon) => {
-    setSheet(kind);
-    setSheetOpen(true);
+  const results = search.results.filter((r) => searchMatches(r, filters));
+
+  /* ------------------------------------------------------------ card actions */
+
+  const [menuTarget, setMenuTarget] = useState<CardEvent | null>(null);
+  const [undo, setUndo] = useState<{ id: string; event: CardEvent } | null>(null);
+  const contextQuery = serialiseDiscoveryContext(context);
+
+  const dismiss = useCallback((event: CardEvent) => {
+    setHidden((prev) => new Set(prev).add(event.id));
+    recordSignal({ type: "dismiss", eventId: event.id, category: event.category, venue: event.venue });
+    setUndo({ id: `${event.id}:${Date.now()}`, event });
+  }, []);
+
+  const undoDismiss = () => {
+    if (!undo) return;
+    const { event } = undo;
+    setHidden((prev) => {
+      const next = new Set(prev);
+      next.delete(event.id);
+      return next;
+    });
+    recordSignal({ type: "undismiss", eventId: event.id, category: event.category, venue: event.venue });
+    setUndo(null);
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(event.id)}"] a`)?.focus();
+    });
   };
 
+  const endUndo = useCallback(() => {
+    // The toast is going away: don't leave keyboard focus on nothing.
+    if (document.activeElement?.closest("[data-undo-toast]")) feedRef.current?.focus({ preventScroll: true });
+    setUndo(null);
+  }, []);
+
+  const openMenu = useCallback((event: CardEvent) => {
+    setMenuTarget(event);
+    setSheet("card");
+  }, [setMenuTarget, setSheet]);
+  const actions = useFeedActionsValue({
+    now,
+    horizon: context.horizon,
+    contextQuery,
+    isSaved: saves.isSaved,
+    toggleSave: saves.toggle,
+    openMenu,
+    dismiss,
+    track,
+  });
+
+  /* ------------------------------------------------------------ render */
+
+  const title = contextualTitle(context.horizon, now);
+  const phrase = HORIZON_PHRASE[context.horizon];
+  const filtered = hasFilters(context);
+  const nextHorizon = NEXT_HORIZON[context.horizon];
+  const showOffline = candidates.offline && data !== null;
+  const stale = data?.dataAsOf && now.getTime() - Date.parse(data.dataAsOf) > STALE_MS ? data.dataAsOf : null;
+  const categoryChip =
+    context.categories.length === 0
+      ? "Category"
+      : context.categories.length === 1
+        ? categoryLabel(context.categories[0] as Category)
+        : `${context.categories.length} categories`;
+
+  const refresh = () => {
+    candidates.retry();
+    device.bump(); // a new diversity seed: the feed reshuffles on purpose
+    setSheet(null);
+    scrollToFeedTop();
+  };
+
+  let body;
+  if (data && expired && candidates.offline) {
+    // Offline with only a copy whose window has ended: say so instead of ranking it into a false
+    // "nothing on". The hook reloads by itself once the connection is back.
+    body = (
+      <div className={styles.notice} role="status" data-testid="ended-state">
+        <EmptyState
+          title="These listings have ended"
+          action={
+            <div className={styles.thinActions}>
+              {nextHorizon ? (
+                <Button variant="secondary" onClick={() => setHorizon(nextHorizon)}>
+                  See {HORIZON_LABELS[nextHorizon].toLowerCase()}
+                </Button>
+              ) : null}
+              <Button variant="quiet" onClick={candidates.retry}>
+                Try again
+              </Button>
+            </div>
+          }
+        >
+          You’re offline, and the copy on this device ran until {asOf(data.window.end, now)}. Reconnect to see what’s on{" "}
+          {phrase}.
+        </EmptyState>
+      </div>
+    );
+  } else if (!data || expired) {
+    // No data, or an ended window being reloaded online: the skeleton (or the error if it failed).
+    body =
+      candidates.state === "error" ? (
+        <div className={styles.notice} role="alert">
+          <EmptyState
+            title="Couldn’t load events"
+            action={
+              <Button variant="secondary" onClick={candidates.retry}>
+                Try again
+              </Button>
+            }
+          >
+            {candidates.offline
+              ? `You’re offline, and there’s no saved copy of ${phrase} on this device yet.`
+              : "The connection dropped or something went wrong on our side."}
+          </EmptyState>
+        </div>
+      ) : (
+        <FeedSkeleton />
+      );
+  } else if (!feed) {
+    body = <FeedSkeleton />;
+  } else {
+    body = (
+      <>
+        {candidates.fromCache && !candidates.offline ? (
+          <p className={styles.note}>
+            Couldn’t refresh, showing what we had at {asOf(data.generatedAt, now)}.{" "}
+            <button type="button" className={styles.inlineAction} onClick={candidates.retry}>
+              Try again
+            </button>
+          </p>
+        ) : null}
+        {stale ? <p className={styles.note}>Listings last updated {ago(stale, now)}</p> : null}
+        {feed.thin ? (
+          <div className={styles.thin} data-testid="thin-state">
+            <EmptyState
+              title={
+                feed.eligible === 0
+                  ? filtered
+                    ? "Nothing with these filters"
+                    : `Nothing listed ${phrase}`
+                  : filtered
+                    ? "Quiet one with these filters"
+                    : `A quiet one ${phrase}`
+              }
+              action={
+                <div className={styles.thinActions}>
+                  {nextHorizon ? (
+                    <Button variant="secondary" onClick={() => setHorizon(nextHorizon)}>
+                      See {HORIZON_LABELS[nextHorizon].toLowerCase()}
+                    </Button>
+                  ) : null}
+                  {filtered ? (
+                    <Button variant="quiet" onClick={() => changeFilters(clearFilters(context))}>
+                      Clear filters
+                    </Button>
+                  ) : null}
+                </div>
+              }
+            >
+              {feed.eligible === 0
+                ? `No events ${phrase}${filtered ? " match them" : ""}.`
+                : `${plural(feed.eligible, "event")} ${phrase}${filtered ? " with these filters" : ""}.`}
+            </EmptyState>
+          </div>
+        ) : null}
+        <FeedBlocks blocks={feed.blocks} hidden={hidden} />
+      </>
+    );
+  }
+
+  let searchBody = null;
+  if (searching) {
+    const heading = (
+      <h2 className={styles.resultsTitle} id="search-results-title">
+        {search.state === "ready" ? `${plural(results.length, "result")} for “${context.query}”` : `Search for “${context.query}”`}
+      </h2>
+    );
+    searchBody = (
+      <section aria-labelledby="search-results-title" data-testid="search-results">
+        {heading}
+        {search.state === "idle" ? (
+          <p className={styles.note}>Type at least 2 letters.</p>
+        ) : search.state === "loading" ? (
+          <>
+            <p role="status" className="visually-hidden">
+              Searching
+            </p>
+            <RowsSkeleton count={5} />
+          </>
+        ) : search.state === "error" ? (
+          <p className={styles.note} role="alert">
+            {search.offline ? "Search needs a connection. The feed still works offline." : "Search isn’t working right now. Try again in a moment."}
+          </p>
+        ) : results.length === 0 ? (
+          <EmptyState
+            title="No matches"
+            action={
+              filtered && search.results.length > 0 ? (
+                <Button variant="quiet" onClick={() => changeFilters(clearFilters(context))}>
+                  Clear filters ({plural(search.results.length - results.length, "hidden result")})
+                </Button>
+              ) : null
+            }
+          >
+            Try a venue, a neighbourhood or a different word.
+          </EmptyState>
+        ) : (
+          <ul className={styles.results}>
+            {results.map((r) => (
+              <li key={r.id}>
+                <SearchRow result={r} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
+  }
+
   return (
-    <>
+    <FeedActionsContext.Provider value={actions}>
       <main className={`column ${styles.screen}`}>
         <header className={styles.header} data-testid="discover-header">
           <div className={styles.topRow}>
-            <span className={styles.wordmark}>afield</span>
-            <div className={styles.actions}>
-              <CircleButton icon="search" label="Search" aria-haspopup="dialog" onClick={() => openSheet("search")} />
-              <CircleButton
-                icon="more"
-                label="Settings and more"
-                aria-haspopup="dialog"
-                onClick={() => openSheet("settings")}
-              />
-            </div>
+            {searchOpen ? (
+              <div className={styles.searchRow}>
+                <form
+                  role="search"
+                  className={styles.searchForm}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    inputRef.current?.blur(); // hides the iOS keyboard; results are already live
+                  }}
+                >
+                  <Icon name="search" size={20} />
+                  <label htmlFor="discover-search" className="visually-hidden">
+                    Search events
+                  </label>
+                  <input
+                    ref={inputRef}
+                    id="discover-search"
+                    className={styles.searchInput}
+                    type="search"
+                    value={draft}
+                    placeholder="Events, venues, neighbourhoods"
+                    enterKeyHint="search"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    maxLength={SEARCH_MAX_CHARS}
+                    onChange={(e: ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
+                    onKeyDown={onSearchKey}
+                  />
+                  {draft ? (
+                    <button
+                      type="button"
+                      className={styles.clearSearch}
+                      aria-label="Clear search"
+                      onClick={() => {
+                        setQuery("");
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      <Icon name="close" size={16} />
+                    </button>
+                  ) : null}
+                </form>
+                <button type="button" className={styles.cancel} onClick={closeSearch}>
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <span className={styles.wordmark}>afield</span>
+                {showOffline ? (
+                  <span className={styles.offlinePill} role="status" data-testid="offline-pill">
+                    <span className={styles.pillText}>Offline · as of {asOf(data.generatedAt, now)}</span>
+                  </span>
+                ) : weather ? (
+                  <span className={styles.weather} data-testid="weather">
+                    <span className="visually-hidden">Weather now: </span>
+                    {weather.text}
+                  </span>
+                ) : null}
+                <div className={styles.actions}>
+                  <CircleButton ref={searchButtonRef} icon="search" label="Search" onClick={openSearch} />
+                  <CircleButton
+                    icon="more"
+                    label="Settings and more"
+                    aria-haspopup="dialog"
+                    onClick={() => setSheet("more")}
+                  />
+                </div>
+              </>
+            )}
           </div>
           <h1 className={`hero-title ${styles.title}`} data-long={title.length > 18 || undefined}>
             {title}
@@ -136,14 +631,33 @@ export function DiscoverScreen({ initialNow, initialQuery }: DiscoverScreenProps
             <HorizonTabs value={context.horizon} onChange={setHorizon} idPrefix="tab" panelId={PANEL_ID} />
             <span ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
           </div>
-          <div role="group" aria-label="Quick filters" className={styles.chips}>
-            {(Object.keys(FILTER_LABELS) as Filter[]).map((f) => (
-              <Chip key={f} pressed={context.filters.includes(f)} onClick={() => update(toggleFilter(context, f))}>
-                {FILTER_LABELS[f]}
-              </Chip>
-            ))}
-            <Chip aria-haspopup="dialog" onClick={() => openSheet("filters")}>
-              More
+          <div role="group" aria-label="Filters" className={styles.chips}>
+            <Chip pressed={context.filters.includes("free")} onClick={() => changeFilters(toggleFilter(context, "free"))}>
+              Free
+            </Chip>
+            <Chip
+              pressed={context.filters.includes("under25")}
+              onClick={() => changeFilters(toggleFilter(context, "under25"))}
+            >
+              Under $25
+            </Chip>
+            <Chip
+              active={context.categories.length > 0}
+              aria-haspopup="dialog"
+              aria-label={`Category: ${context.categories.length === 0 ? "all" : categoryChip}`}
+              onClick={() => setSheet("category")}
+            >
+              <span className={styles.chipValue}>{categoryChip}</span>
+              <Icon name="chevron-down" size={16} />
+            </Chip>
+            <Chip
+              active={context.neighbourhood !== null}
+              aria-haspopup="dialog"
+              aria-label={`Neighbourhood: ${context.neighbourhood ?? "anywhere"}`}
+              onClick={() => setSheet("neighbourhood")}
+            >
+              <span className={styles.chipValue}>{context.neighbourhood ?? "Neighbourhood"}</span>
+              <Icon name="chevron-down" size={16} />
             </Chip>
           </div>
         </header>
@@ -156,8 +670,9 @@ export function DiscoverScreen({ initialNow, initialQuery }: DiscoverScreenProps
           tabIndex={0}
           className={styles.feed}
         >
-          <div key={context.horizon} className={styles.fade}>
-            <EmptyState title="Events arrive soon.">The Toronto data pipeline is being built.</EmptyState>
+          {searchBody}
+          <div key={context.horizon} className={styles.fade} hidden={searching}>
+            {body}
           </div>
         </section>
       </main>
@@ -175,9 +690,48 @@ export function DiscoverScreen({ initialNow, initialQuery }: DiscoverScreenProps
         </div>
       </div>
 
-      <Sheet open={sheetOpen} onClose={() => setSheetOpen(false)} title={comingSoon.title}>
-        <p>{comingSoon.body}</p>
-      </Sheet>
-    </>
+      <MoreSheet
+        open={sheet === "more"}
+        onClose={() => setSheet(null)}
+        onRefresh={refresh}
+        onPrivacy={() => setSheet("privacy")}
+        refreshing={candidates.state === "loading"}
+        weatherCredit={weather?.attribution ?? null}
+      />
+      <CategorySheet
+        open={sheet === "category"}
+        onClose={() => setSheet(null)}
+        selected={context.categories}
+        counts={categoryCounts}
+        onChange={(categories) => changeFilters(withCategories(context, categories))}
+      />
+      <NeighbourhoodSheet
+        open={sheet === "neighbourhood"}
+        onClose={() => setSheet(null)}
+        selected={context.neighbourhood}
+        options={neighbourhoods}
+        onChange={(n) => changeFilters(withNeighbourhood(context, n))}
+      />
+      <CardMenuSheet
+        target={menuTarget}
+        open={sheet === "card"}
+        onClose={() => setSheet(null)}
+        href={menuTarget ? actions.href(menuTarget.snapshot.id, menuTarget.snapshot.slug) : "/"}
+        saved={menuTarget ? saves.isSaved(menuTarget.id) : false}
+        onToggleSave={() => menuTarget && void saves.toggle(menuTarget.snapshot)}
+        onDismiss={() => {
+          setSheet(null);
+          if (menuTarget) dismiss(menuTarget);
+        }}
+      />
+      <PrivacySheet open={sheet === "privacy"} onClose={() => setSheet(null)} />
+      <UndoToast
+        id={undo?.id ?? null}
+        message={undo ? `Hidden: ${undo.event.title}` : ""}
+        onUndo={undoDismiss}
+        onDone={endUndo}
+        takeFocus
+      />
+    </FeedActionsContext.Provider>
   );
 }

@@ -43,6 +43,15 @@ const CATEGORY_WORDS: Record<CategoryFamily, string> = {
 const SAMPLE_VENUE = "Example Hall";
 const SAMPLE_DATE = "Sat 5 Dec";
 const SAMPLE_HREF = "/design#cards";
+/** Sample seeds chosen to show each layout, texture and tone; real cards seed with the event id. */
+const SEEDS: ReadonlyArray<[seed: string, category: CategoryFamily]> = [
+  ["sample-a", "music"],
+  ["sample-b", "stage"],
+  ["sample-c", "learn"],
+  ["sample-d", "community"],
+  ["sample-e", "outdoors"],
+  ["sample-f", "family"],
+];
 
 function Section({ id, title, sample = false, children }: { id: string; title: string; sample?: boolean; children: ReactNode }) {
   return (
@@ -106,7 +115,7 @@ export default function DesignPage() {
         </div>
         <div className={styles.wrap}>
           <Chip pressed={false}>Free</Chip>
-          <Chip pressed>Near me</Chip>
+          <Chip pressed>Under $25</Chip>
           <Chip>More</Chip>
         </div>
       </Section>
@@ -145,6 +154,22 @@ export default function DesignPage() {
           {CATEGORY_FAMILIES.map((c) => (
             <li key={c} className={styles.posterCell}>
               {poster(c)}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section id="poster-variants" title="Poster variants (seeded per event)" sample>
+        <ul className={styles.posterGrid}>
+          {SEEDS.map(([seed, c]) => (
+            <li key={seed} className={styles.posterCell}>
+              <PosterFallback
+                category={c}
+                word={CATEGORY_WORDS[c]}
+                venue={SAMPLE_VENUE}
+                date={SAMPLE_DATE}
+                seed={seed}
+              />
             </li>
           ))}
         </ul>
@@ -194,8 +219,10 @@ export default function DesignPage() {
           <TicketCard
             href={SAMPLE_HREF}
             startsIn="in 40 min"
+            stub="7:30"
             title="Sample spontaneous ticket"
             detail={<ConfidenceText state="estimated">12 min walk</ConfidenceText>}
+            save={<SaveButton title="sample ticket" />}
           />
         </div>
       </Section>

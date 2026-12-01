@@ -4,9 +4,11 @@
 aggregates legally usable Toronto event data, ranks it on the device, and helps people leave the
 house.
 
-**Status:** M1 (Foundation) is merged to `main`. M2 (ingestion: City + TPL + Ticketmaster connectors,
-pipeline, read-model views, `ingest.yml` cron) is built on branch `m2/ingestion`; Ticketmaster waits
-for its API key. Live shell: https://afield-pink.vercel.app
+**Status:** M1 and M2 are merged to `main`; ingestion runs every 6 h into Neon (City + TPL;
+Ticketmaster waits for its key). M3 (core discovery: real-data Discover with ranked, diverse blocks,
+cards, detail, Saved, search, filters, on-device signals) is built on branch `m3/discovery`,
+uncommitted, awaiting owner approval. It is deployed to https://afield-pink.vercel.app, and Neon has
+migration 0005 plus the `afield_web` login. Plan and decisions: `.claude/plans/m3-core-discovery.md`.
 
 ## Commands
 
@@ -20,6 +22,7 @@ for its API key. Live shell: https://afield-pink.vercel.app
 | Neon setup | **Owner only**, see `docs/runbooks/NEON_SETUP.md` (migrate, login roles, secrets, first run) |
 | Migrate Neon | **Owner only:** GitHub Actions → `db-migrate` → Run workflow (dry-run first, then apply with confirm `migrate-neon`) |
 | Web | in `R:\repos\toronto-discovery\web` (**not** via the C:\ junction, which breaks `next build`): `npm run dev` · `lint` · `typecheck` · `test` · `build` · `e2e` (Playwright, default headless Chromium only) |
+| Web integration | in `web/`: `npm run test:integration` (local Postgres; a throwaway DB from the real-data fixture, queried as a read-only login). Neon web-login check: `node scripts/check-web-login.mjs` with `AFIELD_WEB_DB_URL` from the untracked `web/.env.neon.local` |
 | Deploy web | in `web/`: `vercel deploy --prod --yes --scope umais-nisars-projects` (until Git is connected) |
 
 ## Read first
