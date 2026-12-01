@@ -200,6 +200,53 @@ export interface EventDetail {
   slots: Slot[];
   sources: SourceRef[];
   verifiedAt: string | null;
+  /**
+   * M5: at most 2, rapid (subway/LRT) first. `[]` = the TTC reference is loaded and nothing is in
+   * range. `null` = not known (no point, reference not loaded, or a read model without M5): the UI
+   * then says nothing about transit, never "no stop nearby".
+   */
+  transit: TransitStop[] | null;
+  /** M5: at most 3 Green P lots within 600 m, nearest first. `[]` and `null` as for `transit`. */
+  parking: ParkingLot[] | null;
+}
+
+export type TransitMode = "subway" | "lrt" | "streetcar";
+
+/** A TTC stop near the venue (TTC GTFS). Name and routes are verified; `metres` is straight-line. */
+export interface TransitStop {
+  name: string;
+  mode: TransitMode;
+  /** Route names as GTFS gives them, e.g. ["Line 2 Bloor-Danforth"] or ["510 Spadina"]. */
+  routes: string[];
+  /** Integer straight-line metres from the event's point, 0–5000. */
+  metres: number;
+  lat: number;
+  lng: number;
+}
+
+export type ParkingKind = "garage" | "surface";
+
+/**
+ * A Green P lot present in both the 2019 locations and the latest occupancy quarter (plan D1).
+ * Live free spaces don't exist in any public data and are never part of this shape.
+ */
+export interface ParkingLot {
+  name: string;
+  /** Car-park number, e.g. "CP1". */
+  number: string | null;
+  kind: ParkingKind;
+  capacity: number | null;
+  /** Average daily peak occupancy, 0–100, for `period`. An average, never live. */
+  peakPct: number | null;
+  /** e.g. "2026 Q3" */
+  period: string | null;
+  /** The 2019 rate text as published, e.g. "$2.50 / Half Hour". An estimate today. */
+  rate: string | null;
+  /** e.g. "2019" */
+  rateAsOf: string | null;
+  metres: number;
+  lat: number;
+  lng: number;
 }
 
 /* ---------------------------------------------------------------- POST /api/events/by-ids */

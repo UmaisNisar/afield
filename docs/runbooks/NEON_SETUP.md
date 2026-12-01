@@ -89,6 +89,36 @@ ORDER BY s.key, r.started_at DESC;
 SELECT count(DISTINCT event_id) FROM v_feed_candidates WHERE starts_at < now() + interval '7 days';
 ```
 
+## 6. M5 travel data (after M5 is merged)
+
+1. Apply `0006_travel` with **db-migrate** as in step 1 (dry-run, then apply). It adds columns to
+   `parking_facilities` and `transit_stations`, a `reference_loads` table and two columns at the end
+   of `v_event_detail`. Check that the ingest group can write the new table (expect `true`):
+
+   ```sql
+   SELECT has_table_privilege('afield_write', 'reference_loads', 'INSERT');
+   ```
+
+2. The first load needs nothing else: the next scheduled **ingest** run loads Green P parking and
+   the TTC subway/LRT/streetcar stops after the event sources, because neither has been loaded yet.
+   After that, each is checked at most once a day and reloaded only when its file changed. The
+   transit load downloads the 68 MB TTC GTFS zip and adds about a minute to that run.
+   To load now instead: Actions → **ingest** → Run workflow with `force = true`.
+3. Check it in the SQL Editor:
+
+   ```sql
+   SELECT key, version, row_count, loaded_at, checked_at FROM reference_loads ORDER BY key;
+   -- 2026-11-30 locally: parking 146 rows (2026 Q3); transit-ttc 747 rows (S1000544 until 2026-12-19)
+   SELECT mode, count(*) FROM transit_stations WHERE agency = 'ttc' GROUP BY mode;
+   -- about 70 subway, 39 lrt, 638 streetcar
+   ```
+
+A failed reference load keeps the previous rows and never fails the job. The **Ingest** step's
+output shows one `reference parking …` and one `reference transit-ttc …` line (`loaded`,
+`unchanged`, `not due`, `skipped: run time budget spent` or `FAILED: <reason>`). The **Health**
+step prints a `WARN  reference …` line, without failing, when a reference has never loaded, when
+the TTC feed's end date has passed, or when the parking quarter is more than two quarters old.
+
 ## Kill switches
 
 ```sql

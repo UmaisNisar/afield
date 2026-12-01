@@ -6,7 +6,7 @@ using Afield.Domain;
 
 namespace Afield.Sources.TplEvents;
 
-/// <summary>One row of the TPL programs feed (one occurrence). Field names checked on 2026-11-30.</summary>
+/// <summary>One row of the TPL programs datastore table (one occurrence). Field names checked on 2026-12-01.</summary>
 internal sealed class TplRow
 {
     [JsonPropertyName("EventID")] public string? EventId { get; set; }

@@ -30,7 +30,7 @@ public class ReadModelTests : PostgresTest
             "venue_website text", "lat double precision", "lng double precision", "neighbourhood_name text",
             "price_status text", "price_min numeric", "price_max numeric", "currency character", "image jsonb",
             "primary_url text", "ticket_url text", "fact_attributes jsonb", "occurrences jsonb", "sources jsonb",
-            $"last_verified_at {Tstz}", "quality numeric"] },
+            $"last_verified_at {Tstz}", "quality numeric", "transit jsonb", "parking jsonb"] },
         { "v_event_status", [
             "event_id uuid", "title text", "status text", $"next_starts_at {Tstz}", $"next_ends_at {Tstz}",
             $"last_verified_at {Tstz}"] },
@@ -251,16 +251,116 @@ public class ReadModelTests : PostgresTest
         }
     }
 
+    /// <summary>Massey Hall. The other points are due north of it; distances are PostGIS geography metres.</summary>
+    private const string MasseyHall = "-79.3790 43.6540";
+
+    /// <summary>What a successful reference load leaves behind; the view shows travel facts only after it.</summary>
+    private Task MarkLoadedAsync(string key) =>
+        ExecAsync($"INSERT INTO reference_loads (key, checked_at, loaded_at, row_count) VALUES ('{key}', now(), now(), 1)");
+
+    [Fact]
+    public async Task Detail_transit_and_parking_are_null_until_their_reference_has_loaded()
+    {
+        await ExecAsync("""
+            INSERT INTO transit_stations (agency, stop_id, name, mode, geom, routes)
+              VALUES ('ttc', 'S1', 'Queen', 'subway', ST_MakePoint(-79.3790, 43.6525)::geography, '{Line 1 Yonge-University}');
+            INSERT INTO parking_facilities (operator, external_id, name, kind, geom)
+              VALUES ('Toronto Parking Authority', 'CP1', 'CP1 Test St', 'surface', ST_MakePoint(-79.3790, 43.6549)::geography);
+            INSERT INTO reference_loads (key, checked_at) VALUES ('transit-ttc', now()), ('parking', now()); -- checked, never loaded
+            """);
+        var a = await EventAsync("a", point: MasseyHall);
+        var none = await EventAsync("no-point");
+        async Task<string> Both(Guid id) =>
+            await ScalarAsync<string>($"SELECT coalesce(transit::text, 'NULL') || ' | ' || coalesce(parking::text, 'NULL') FROM v_event_detail WHERE event_id = '{id}'");
+
+        Assert.Equal(0L, await ScalarAsync<long>("SELECT count(*) FROM v_event_detail WHERE transit IS NOT NULL OR parking IS NOT NULL"));
+
+        await ExecAsync("UPDATE reference_loads SET loaded_at = now() WHERE key = 'transit-ttc'");
+        Assert.Matches(@"^\[\{.*""name"": ""Queen"".*\}\] \| NULL$", await Both(a));
+        Assert.Equal("[] | NULL", await Both(none));
+
+        await ExecAsync("UPDATE reference_loads SET loaded_at = now() WHERE key = 'parking'");
+        Assert.Matches(@"\| \[\{.*""number"": ""CP1"".*\}\]$", await Both(a));
+        Assert.Equal("[] | []", await Both(none));
+    }
+
+    [Fact]
+    public async Task Detail_transit_is_the_nearest_rapid_station_within_2_km_then_the_nearest_streetcar_stop_within_600_m()
+    {
+        await MarkLoadedAsync("transit-ttc");
+        await ExecAsync("""
+            INSERT INTO transit_stations (agency, stop_id, name, mode, geom, routes) VALUES
+              ('ttc', 'S1', 'Queen',  'subway', ST_MakePoint(-79.3790, 43.6525)::geography, '{Line 1 Yonge-University}'),  -- 167 m from a
+              ('ttc', 'S2', 'Dundas', 'subway', ST_MakePoint(-79.3790, 43.6560)::geography, '{Line 1 Yonge-University}'),  -- 222 m from a
+              ('ttc', 'L1', 'Far LRT', 'lrt',   ST_MakePoint(-79.3790, 43.6700)::geography, '{Line 5 Eglinton}'),         -- 1,667 m from b
+              ('ttc', 'C1', 'Victoria St at Queen St E', 'streetcar', ST_MakePoint(-79.3780, 43.6530)::geography, '{501 Queen}'), -- 137 m from a
+              ('ttc', 'C2', 'Queen St E at Victoria St', 'streetcar', ST_MakePoint(-79.3790, 43.6545)::geography, '{501 Queen,301 Queen}'), -- 56 m from a
+              ('ttc', 'C3', 'Too far for a streetcar', 'streetcar', ST_MakePoint(-79.3790, 43.6910)::geography, '{512 St Clair}'), -- 667 m from b
+              ('ttc', 'S3', 'Just past 2 km', 'subway', ST_MakePoint(-79.3790, 43.7385)::geography, '{Line 1 Yonge-University}') -- 2,055 m from c
+            """);
+        var a = await EventAsync("a", point: MasseyHall);
+        var b = await EventAsync("b", point: "-79.3790 43.6850");
+        var c = await EventAsync("c", point: "-79.3790 43.7200");
+        var none = await EventAsync("no-point");
+
+        Assert.Equal(await JsonAsync("""
+            [{"name": "Queen", "mode": "subway", "routes": ["Line 1 Yonge-University"], "metres": 167, "lat": 43.6525, "lng": -79.379},
+             {"name": "Queen St E at Victoria St", "mode": "streetcar", "routes": ["501 Queen", "301 Queen"], "metres": 56, "lat": 43.6545, "lng": -79.379}]
+            """), await DetailAsync(a, "transit")); // rapid first even though the streetcar stop is nearer
+        Assert.Equal(await JsonAsync("""[{"name": "Far LRT", "mode": "lrt", "routes": ["Line 5 Eglinton"], "metres": 1667, "lat": 43.67, "lng": -79.379}]"""),
+            await DetailAsync(b, "transit"));
+        Assert.Equal("[]", await DetailAsync(c, "transit"));
+        Assert.Equal("[]", await DetailAsync(none, "transit"));
+    }
+
+    [Fact]
+    public async Task Detail_parking_is_up_to_three_lots_within_600_m_nearest_first()
+    {
+        await MarkLoadedAsync("parking");
+        static string Lot(string number, string lat, int capacity, string rates) =>
+            $"('Toronto Parking Authority', '{number}', '{number} Test St', 'surface', ST_MakePoint(-79.3790, {lat})::geography, " +
+            $"{capacity}, 40, '2026 Q3', '{rates}')";
+        await ExecAsync("INSERT INTO parking_facilities (operator, external_id, name, kind, geom, capacity, peak_occupancy_pct, occupancy_period, rates) VALUES " +
+            string.Join(", ",
+                Lot("CP4", "43.6590", 40, """{"as_of": "2019"}"""),                               // 556 m: fourth, cut by the limit
+                Lot("CP2", "43.6567", 20, """{"text": "$1.50 / Half Hour", "as_of": "2019"}"""), // 300 m
+                Lot("CP5", "43.6605", 50, """{"as_of": "2019"}"""),                               // 722 m: too far
+                Lot("CP3", "43.6585", 30, """{"as_of": "2019"}"""),                               // 500 m
+                Lot("CP1", "43.6549", 10, """{"text": "$2.50 / Half Hour", "as_of": "2019"}"""))); // 100 m
+        await ExecAsync("UPDATE parking_facilities SET kind = 'garage', peak_occupancy_pct = NULL WHERE external_id = 'CP3'");
+        var a = await EventAsync("a", point: MasseyHall);
+        var far = await EventAsync("far", point: "-79.3790 43.7200");
+        var none = await EventAsync("no-point");
+
+        Assert.Equal(await JsonAsync("""
+            [{"name": "CP1 Test St", "number": "CP1", "kind": "surface", "capacity": 10, "peak_pct": 40, "period": "2026 Q3",
+              "rate": "$2.50 / Half Hour", "rate_as_of": "2019", "metres": 100, "lat": 43.6549, "lng": -79.379},
+             {"name": "CP2 Test St", "number": "CP2", "kind": "surface", "capacity": 20, "peak_pct": 40, "period": "2026 Q3",
+              "rate": "$1.50 / Half Hour", "rate_as_of": "2019", "metres": 300, "lat": 43.6567, "lng": -79.379},
+             {"name": "CP3 Test St", "number": "CP3", "kind": "garage", "capacity": 30, "peak_pct": null, "period": "2026 Q3",
+              "rate": null, "rate_as_of": "2019", "metres": 500, "lat": 43.6585, "lng": -79.379}]
+            """), await DetailAsync(a, "parking"));
+        Assert.Equal("[]", await DetailAsync(far, "parking"));
+        Assert.Equal("[]", await DetailAsync(none, "parking"));
+    }
+
+    private Task<string> DetailAsync(Guid id, string column) =>
+        ScalarAsync<string>($"SELECT {column}::text FROM v_event_detail WHERE event_id = '{id}'");
+
+    /// <summary>The canonical jsonb text of <paramref name="json"/>, for an exact comparison with a view column.</summary>
+    private Task<string> JsonAsync(string json) => ScalarAsync<string>($"SELECT '{json.Replace("'", "''")}'::jsonb::text");
+
     private Task<string[]> TitlesAsync(string view) =>
         ScalarAsync<string[]>($"SELECT coalesce(array_agg(DISTINCT title ORDER BY title), '{{}}') FROM {view}");
 
-    /// <summary>An event with one occurrence. Arguments are SQL expressions (test data only).</summary>
+    /// <summary>An event with one occurrence. Arguments are SQL expressions (test data only); <c>point</c> is "lng lat".</summary>
     private async Task<Guid> EventAsync(string title, string start = "now() + interval '1 day'", string end = "NULL",
-        string status = "scheduled", string quality = "0.500", bool archived = false)
+        string status = "scheduled", string quality = "0.500", bool archived = false, string? point = null)
     {
+        var geom = point is null ? "NULL" : $"ST_MakePoint({point.Replace(' ', ',')})::geography";
         var id = await ScalarAsync<Guid>(
-            "INSERT INTO events (title, slug, category, status, quality, archived_at) " +
-            $"VALUES ('{title}', '{title}', 'family', '{status}', {quality}, {(archived ? "now()" : "NULL")}) RETURNING id");
+            "INSERT INTO events (title, slug, category, status, quality, archived_at, geom) " +
+            $"VALUES ('{title}', '{title}', 'family', '{status}', {quality}, {(archived ? "now()" : "NULL")}, {geom}) RETURNING id");
         await ExecAsync($"INSERT INTO event_occurrences (event_id, starts_at, ends_at) VALUES ('{id}', {start}, {end})");
         return id;
     }

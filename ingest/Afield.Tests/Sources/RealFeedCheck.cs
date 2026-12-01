@@ -70,6 +70,9 @@ public class RealFeedCheck(ITestOutputHelper output)
 
     private sealed class LiveHttp : ISourceHttp
     {
+        public string? StoredMarker(string name) => null; // always a full read
+        public void SetMarker(string name, string value) { }
+
         private static readonly HttpClient Client = CreateClient();
 
         private static HttpClient CreateClient()

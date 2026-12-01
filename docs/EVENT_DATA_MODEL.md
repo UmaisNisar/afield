@@ -285,12 +285,27 @@ two rows with the same group out of one block. NULL when unlinked.
 `event_id, slug, title, summary, summary_provenance, description, category, subcategories, kind,
 status, venue_name, venue_address, venue_website, lat, lng, neighbourhood_name, price_status,
 price_min, price_max, currency, image, primary_url, ticket_url, fact_attributes jsonb, occurrences
-jsonb, sources jsonb, last_verified_at, quality`.
+jsonb, sources jsonb, last_verified_at, quality, transit jsonb, parking jsonb` (the last two
+added in `0006`).
 - `fact_attributes`: only attributes whose `p` is `source` or `venue` (hard rule 5).
 - `occurrences`: `[{starts_at, ends_at, all_day, hours}]`, occurrences that haven't ended, by
   start, at most 60. `[]` when nothing is upcoming.
 - `sources`: `[{key, name, attribution, url}]` (`key` added in `0005`), one per linked source record (`url` is the record's
   `source_url`), most reliable source first.
+- `transit` (added in `0006`, M5): `[{name, mode, routes, metres, lat, lng}]`, at most 2: the
+  nearest `subway`/`lrt` station within 2,000 m, then the nearest `streetcar` stop within 600 m.
+  `[]` when the event has no point or nothing qualifies.
+- `parking` (added in `0006`): `[{name, number, kind, capacity, peak_pct, period, rate, rate_as_of,
+  metres, lat, lng}]`, at most 3 Green P lots within 600 m, nearest first. `metres` (both arrays)
+  is the integer straight-line distance from the event's point; the device turns it into the
+  walk estimate. Computed at query time from the GiST indexes on `transit_stations` and
+  `parking_facilities`.
+
+**`0006` (M5) also:** `parking_facilities` gains `external_id` ("CP1", unique per operator),
+`peak_occupancy_pct` and `occupancy_period` ("2026 Q3"), and its `rates` jsonb holds the 2019 rate
+text `{"text", "as_of": "2019"}`; `transit_stations` gains `routes text[]`; a new
+`reference_loads` table keeps each reference file's validators and last check. Rollback steps are
+at the end of the migration file.
 
 **`v_event_status`**: every live event, including cancelled and unlisted, for refreshing saves.
 `event_id, title, status, next_starts_at, next_ends_at, last_verified_at`. `next_*` is the earliest

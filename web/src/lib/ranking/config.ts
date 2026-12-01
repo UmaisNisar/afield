@@ -152,6 +152,41 @@ export const rankingConfig = {
     /** Today and Week, only with an origin: stated-free events within this estimated walk. */
     freeNearby: { target: 6, min: 3, maxWalkMin: 20 },
     planAhead: { target: 6, min: 3, minDaysOut: 3, minUniqueness: 0.7 },
+    /**
+     * "Make an afternoon of it" (MAP_AND_LOCATION §6, M5 plan D6), Today and Week only. DBSCAN
+     * over events (eps metres, haversine; a core needs minPts events counting itself), then a
+     * subset on at the same time for ≥ minOverlapMin inside one going-out day.
+     */
+    cluster: {
+      epsM: 500,
+      minPts: 3,
+      minQuality: 0.5,
+      minOverlapMin: 120,
+      maxEvents: 5,
+      /** One building is not "an afternoon out" (a TPL branch's programs): ≥ 2 venues… */
+      minVenues: 2,
+      /** …and the usual ≤ 2 per venue, so 3 events always span 2 venues. */
+      venueCap: 2,
+      /**
+       * Two venue names this close count as one venue (TPL's "<branch> - Closed" listings, the
+       * St. Lawrence Market's tents): a venue is a place, not a spelling.
+       */
+      samePlaceM: 150,
+      /**
+       * Library programs (slate.library.source) are at most half of a cluster: 1 of 3, 2 of 4 or 5.
+       * Not the generic ≤ 50 %-per-source cap: with two sources that would hold every mixed
+       * cluster to 4, and one library program in the pool would shrink a City cluster.
+       */
+      libraryShare: 0.5,
+      /**
+       * Slots longer than this (multi-week exhibit spans) or all-day carry no daily hours, so
+       * "on at the same time" would be a guess. They stay out of clusters.
+       */
+      maxSlotHours: 12,
+      /** Day part of the shared window's start (Toronto): before noon "day", from 17:00 "evening". */
+      afternoonFromHour: 12,
+      eveningFromHour: 17,
+    },
     wildcard: { target: 2, min: 1, minQuality: 0.6, excludeTopCategories: 3 },
     /** MMR is applied to the first this-many items of More; the rest follow by score. */
     moreMmrDepth: 40,

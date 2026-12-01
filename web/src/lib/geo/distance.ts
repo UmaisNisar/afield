@@ -54,6 +54,17 @@ export function walkEstimate(from: LatLng, to: LatLng): WalkEstimate {
   return { minutes, metres, label };
 }
 
+/**
+ * The same estimate from a straight-line distance the server already measured (M5: venue → transit
+ * stop or Green P lot, from `v_event_detail`). No user location is involved.
+ */
+export function walkEstimateFromMetres(metres: number): WalkEstimate {
+  const m = Math.max(0, metres);
+  const minutes = Math.max(1, Math.round((m * CIRCUITY) / WALK_M_PER_MIN));
+  const label = minutes <= WALK_MAX_MINUTES ? `≈ ${minutes} min walk` : `≈ ${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km`;
+  return { minutes, metres: m, label };
+}
+
 /** Rounds a coordinate to 3 decimals (~110 m), the only precision a GPS fix is kept at. */
 export function coarsen(point: LatLng): LatLng {
   return { lat: Math.round(point.lat * 1000) / 1000, lng: Math.round(point.lng * 1000) / 1000 };

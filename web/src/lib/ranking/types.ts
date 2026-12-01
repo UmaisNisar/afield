@@ -96,6 +96,7 @@ export type BlockKind =
   | "feature"
   | "starting-soon"
   | "free-nearby"
+  | "cluster"
   | "theme"
   | "library"
   | "ending-soon"
@@ -104,7 +105,19 @@ export type BlockKind =
   | "more";
 
 /** How the UI should lay a block out. Card types are DESIGN_SYSTEM §6. */
-export type Presentation = "feature" | "tickets" | "rows" | "carousel" | "wildcard" | "list";
+export type Presentation = "feature" | "tickets" | "rows" | "carousel" | "wildcard" | "list" | "cluster";
+
+/** What a "Make an afternoon of it" card needs beyond its items (M5 plan D6). */
+export interface ClusterSummary {
+  /** The majority City neighbourhood of its events. */
+  neighbourhood: string;
+  /** "this afternoon", "tonight", "Saturday afternoon". */
+  when: string;
+  /** Longest estimated walk between any two of its events: render as an estimate. */
+  walkMinutes: number;
+  /** The ≥ 2 h window all its events share. ISO instants. */
+  window: { start: string; end: string };
+}
 
 export interface FeedBlock {
   /** Stable within a horizon (e.g. "theme:music-nightlife"), for React keys and impressions. */
@@ -114,6 +127,8 @@ export interface FeedBlock {
   title: string;
   presentation: Presentation;
   items: FeedItem[];
+  /** Set on the "cluster" block only. */
+  cluster?: ClusterSummary;
 }
 
 export interface Feed {

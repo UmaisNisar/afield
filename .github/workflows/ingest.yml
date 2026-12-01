@@ -13,9 +13,16 @@ name: ingest
 # the City's 247 MB feed changed (a 304 skips it) and well under a minute for TPL and Ticketmaster.
 # Estimate 2-4 billed minutes per run x 4 runs/day x 30 days = about 240-480 minutes a month.
 # The pipeline stops starting sources after 14 min. No tests run here: ci-ingest covers them.
+# After the sources, the same step checks the reference data at most once a day (Green P parking,
+# TTC GTFS). An unchanged file costs seconds. A changed 68 MB GTFS zip took ~5 s to download and
+# parse locally; its download is capped at 3 min with one attempt. Reference checks are cancelled
+# 17 min into the step (skipped if that time is already spent), so the 20 min job timeout holds.
+# A reference failure is printed but never fails the job; health only warns about stale data.
+# The schedule runs at :17, not :00: GitHub delays or drops top-of-the-hour schedules under load
+# (the first two 6-hourly slots never fired, the third started 2 h 19 min late, 2026-11-30/12-01).
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       force:

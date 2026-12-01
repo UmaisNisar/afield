@@ -13,6 +13,11 @@ M4 (map + location: MapLibre map with clusters and a 3-detent sheet, walk estima
 "Free & nearby", start points) is built on branch `m4/map` **on top of the uncommitted M3 tree**
 (an exact M3 copy is in `.git/m3-snapshot/` so the two can be committed separately), deployed,
 awaiting owner approval. Plan: `.claude/plans/m4-map.md`.
+M5 (travel: Green P parking, nearest TTC station/stop, transit directions, neighbourhood cluster card;
+migration 0006 + two reference loaders) is built on branch `m5/travel` on top of M3+M4, uncommitted,
+verified locally only. `.git/m4-snapshot/` holds M3+M4 (M5 = working tree minus it). **Production
+stays on M4**: M5 needs 0006 and the reference loads on Neon first (owner's go; `docs/runbooks/NEON_SETUP.md` §6).
+Plan: `.claude/plans/m5-travel.md`.
 
 ## Commands
 
@@ -22,7 +27,7 @@ awaiting owner approval. Plan: `.claude/plans/m4-map.md`.
 | Local DB (Docker) | `docker compose up -d db` (same port and credentials; Docker can't run on the owner's laptop) |
 | Ingest build / test | `dotnet build ingest` · `dotnet test ingest` (needs the local DB, `AFIELD_TEST_DB_ADMIN_URL=Host=localhost;Port=54320;Username=afield;Password=afield_dev;Database=postgres`) |
 | Migrate local | `$env:AFIELD_DB_URL='postgres://afield:afield_dev@localhost:54320/afield'; dotnet run --project ingest/Afield.Ingest -- migrate` (also `status`, `migrate --dry-run`) |
-| Ingest local | same `AFIELD_DB_URL`, then `-- ingest --all [--force]`, `-- ingest --source <key>`, `-- reference neighbourhoods`, `-- health` (real keyless feeds; Ticketmaster only if `TICKETMASTER_API_KEY` is set) |
+| Ingest local | same `AFIELD_DB_URL`, then `-- ingest --all [--force]`, `-- ingest --source <key>`, `-- reference neighbourhoods|parking|transit`, `-- health` (real keyless feeds; Ticketmaster only if `TICKETMASTER_API_KEY` is set) |
 | Neon setup | **Owner only**, see `docs/runbooks/NEON_SETUP.md` (migrate, login roles, secrets, first run) |
 | Migrate Neon | **Owner only:** GitHub Actions → `db-migrate` → Run workflow (dry-run first, then apply with confirm `migrate-neon`) |
 | Web | in `R:\repos\toronto-discovery\web` (**not** via the C:\ junction, which breaks `next build`): `npm run dev` · `lint` · `typecheck` · `test` · `build` · `e2e` (Playwright, default headless Chromium only) |

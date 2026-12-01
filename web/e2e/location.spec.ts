@@ -76,7 +76,10 @@ async function expectWalksOnlyAsEstimates(page: Page) {
   const all = await page.locator("#discover-feed").innerText();
   const inFeed = (all.match(/min walk|around the corner/gi) ?? []).length;
   const labelled = (await walkLabels(page).allInnerTexts()).filter((t) => /min walk/.test(t)).length;
-  expect(inFeed).toBe(labelled);
+  // The neighbourhood cluster's footer is a walk between its events, not from the origin
+  // (cluster.spec.ts checks it renders as an estimate).
+  const between = await page.locator('#discover-feed [data-testid="cluster-footer"]').count();
+  expect(inFeed - between).toBe(labelled);
 }
 
 const minutesOf = (text: string) => Number(/≈\s*(\d+) min walk/.exec(text)?.[1] ?? Number.NaN);

@@ -6,6 +6,7 @@ import pg from "pg";
 /**
  * Builds a throwaway database for integration tests and e2e: applies db/migrations/*.sql in
  * order, loads the real-data fixture time-shifted by (now − snapshotAt) so "today" stays today,
+ * plus the TTC stops and Green P lots of travel.json (M5, not shifted) when that file exists,
  * and creates a LOGIN role whose only privilege is membership of afield_read.
  *
  * Roles are cluster-wide, so each run gets unique database and role names; dispose() drops both.
@@ -123,6 +124,11 @@ const TABLES: { name: string; time: string[]; identity: boolean; conflict?: stri
   { name: "event_occurrences", time: ["starts_at", "ends_at"], identity: true },
   { name: "source_records", time: ["first_seen_at", "last_seen_at"], identity: true },
   { name: "event_merge_log", time: ["created_at"], identity: true },
+  // M5 reference rows from travel.json (scripts/snapshot-travel.mjs). Not time-dependent.
+  { name: "transit_stations", time: [], identity: true },
+  { name: "parking_facilities", time: [], identity: true },
+  // v_event_detail shows transit/parking only once their reference is marked loaded (0006).
+  { name: "reference_loads", time: ["checked_at", "loaded_at"], identity: false },
 ];
 
 const ident = (name: string): string => {
@@ -130,8 +136,26 @@ const ident = (name: string): string => {
   return `"${name}"`;
 };
 
+/** realdata.json plus, when present, the transit and parking rows of travel.json. */
 export function readFixture(root = repoRoot()): Fixture {
-  return JSON.parse(readFileSync(join(root, "web", "test", "fixtures", "realdata.json"), "utf8")) as Fixture;
+  const dir = join(root, "web", "test", "fixtures");
+  const fixture = JSON.parse(readFileSync(join(dir, "realdata.json"), "utf8")) as Fixture;
+  const travelPath = join(dir, "travel.json");
+  if (existsSync(travelPath)) {
+    const travel = JSON.parse(readFileSync(travelPath, "utf8")) as Pick<Fixture, "tables">;
+    // Mark each reference whose rows travel.json holds as loaded (at snapshot time, shifted).
+    const loaded = (key: string, rows: unknown[] | undefined) =>
+      rows && rows.length > 0 ? [{ key, checked_at: fixture.snapshotAt, loaded_at: fixture.snapshotAt, row_count: rows.length }] : [];
+    fixture.tables = {
+      ...fixture.tables,
+      ...travel.tables,
+      reference_loads: [
+        ...loaded("transit-ttc", travel.tables.transit_stations),
+        ...loaded("parking", travel.tables.parking_facilities),
+      ],
+    };
+  }
+  return fixture;
 }
 
 async function loadFixture(client: pg.Client, fixture: Fixture, shiftMs: number): Promise<void> {

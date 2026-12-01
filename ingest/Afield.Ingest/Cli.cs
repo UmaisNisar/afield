@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace Afield.Ingest;
 
 /// <param name="SourceKey">For <c>ingest --source</c>; null with <c>ingest --all</c>.</param>
-/// <param name="Reference">For <c>reference</c>: which data set (only <c>neighbourhoods</c>).</param>
+/// <param name="Reference">For <c>reference</c>: which data set (<c>neighbourhoods</c>, <c>parking</c>, <c>transit</c>).</param>
 internal sealed record CliCommand(
     string Name, bool DryRun = false, string? MigrationsDir = null, string? SourceKey = null, bool Force = false, string? Reference = null);
 
@@ -29,10 +29,14 @@ internal static class Cli
           ingest --all [--force]                     Run every registered, enabled source that is due
           ingest --source <key> [--force]            Run one source (--force ignores sync_interval)
           reference neighbourhoods                   Load the City's 158 neighbourhoods (ingest does this when empty)
+          reference parking                          Check Green P lots x parking occupancy now; load if the file changed
+          reference transit                          Check the TTC GTFS now; load subway/LRT/streetcar stops if it changed
           health                                     Exit 1 if an enabled source has no ok run within 2x its interval
 
         Connection: AFIELD_DB_URL (Postgres URI or keyword form), or user-secrets for local use.
         Ticketmaster runs only when TICKETMASTER_API_KEY is set.
+        ingest --all also checks parking and transit after the sources, when unchecked for 24 h or never loaded
+        (--force: now). A reference failure is reported but does not change the exit code.
         Timeouts (seconds): AFIELD_MIGRATE_TIMEOUT_SECONDS (300), AFIELD_MIGRATE_LOCK_TIMEOUT_SECONDS (60).
         Exit codes: 0 ok, 1 failure, 2 bad arguments.
         """;
@@ -60,21 +64,28 @@ internal static class Cli
                 case "--source" when command == "ingest":
                     sourceKey = i + 1 < args.Length ? args[++i] : throw new UsageException("--source needs a source key.");
                     break;
-                case "neighbourhoods" when command == "reference" && reference is null: reference = args[i]; break;
+                case "neighbourhoods" or "parking" or "transit" when command == "reference" && reference is null: reference = args[i]; break;
                 default: throw new UsageException($"Unknown option '{args[i]}' for '{command}'.");
             }
         }
         if (command == "ingest" && all == (sourceKey is not null)) throw new UsageException("ingest needs exactly one of --all or --source <key>.");
-        if (command == "reference" && reference is null) throw new UsageException("reference needs a data set: neighbourhoods.");
+        if (command == "reference" && reference is null) throw new UsageException("reference needs a data set: neighbourhoods, parking or transit.");
         return new CliCommand(command, dryRun, migrationsDir, sourceKey, force, reference);
     }
 
+    /// <summary>
+    /// How long <c>ingest</c> may run before reference checks stop: the workflow's 20 min job timeout
+    /// minus about 3 min for setup and build.
+    /// </summary>
+    public static readonly TimeSpan RunBudget = TimeSpan.FromMinutes(17);
+
     /// <param name="http">The shared HTTP layer; null builds the real one (tests pass a fake).</param>
     /// <param name="clock">Null = the system clock.</param>
+    /// <param name="runBudget">Null = <see cref="RunBudget"/>.</param>
     public static async Task<int> RunAsync(
         string[] args, Func<string, string?> config, IReadOnlyList<IEventSource> sources,
         ILoggerFactory loggers, TextWriter stdout, TextWriter stderr, CancellationToken ct,
-        ISourceHttpFactory? http = null, IClock? clock = null)
+        ISourceHttpFactory? http = null, IClock? clock = null, TimeSpan? runBudget = null)
     {
         CliCommand cmd;
         try { cmd = Parse(args); }
@@ -126,9 +137,15 @@ internal static class Cli
 
                 case "reference":
                 {
+                    var connection = ConnectionStrings.ToNpgsql(config(DbUrlVariable));
                     using var owned = http is null ? new SharedHttp(log) : null;
-                    await new NeighbourhoodsLoader(ConnectionStrings.ToNpgsql(config(DbUrlVariable)), http ?? owned!, log).LoadAsync(ct);
-                    return Ok;
+                    if (cmd.Reference == "neighbourhoods")
+                    {
+                        await new NeighbourhoodsLoader(connection, http ?? owned!, log).LoadAsync(ct);
+                        return Ok;
+                    }
+                    var loaders = ReferenceLoaders(connection, http ?? owned!, clock ?? new SystemClock(), log).Where(l => l.Key.StartsWith(cmd.Reference!, StringComparison.Ordinal));
+                    return await new ReferenceRefresh(connection, clock ?? new SystemClock(), log, stdout).RunAsync(loaders, force: true, ct) ? Ok : Failure;
                 }
 
                 default: // ingest
@@ -144,6 +161,7 @@ internal static class Cli
                         return Ok;
                     }
 
+                    var started = System.Diagnostics.Stopwatch.StartNew();
                     var connection = ConnectionStrings.ToNpgsql(config(DbUrlVariable));
                     using var owned = http is null ? new SharedHttp(log) : null;
                     var layer = http ?? owned!;
@@ -159,6 +177,18 @@ internal static class Cli
                     }
                     ok &= await new IngestPipeline(connection, sources, layer, log, clock ?? new SystemClock())
                         .RunAsync(cmd.SourceKey, cmd.Force, ct);
+
+                    // Reference data after the events, when due, cancelled when the run's time is up.
+                    // Failures (a cancellation included) are reported and never change the exit code.
+                    if (cmd.SourceKey is null)
+                    {
+                        using var deadline = new CancellationTokenSource();
+                        var left = (runBudget ?? RunBudget) - started.Elapsed;
+                        if (left > TimeSpan.Zero) deadline.CancelAfter(left);
+                        else deadline.Cancel();
+                        await new ReferenceRefresh(connection, clock ?? new SystemClock(), log, stdout)
+                            .RunAsync(ReferenceLoaders(connection, layer, clock ?? new SystemClock(), log), cmd.Force, ct, deadline.Token);
+                    }
                     return ok ? Ok : Failure;
                 }
             }
@@ -181,6 +211,9 @@ internal static class Cli
             return Failure;
         }
     }
+
+    private static IReferenceLoader[] ReferenceLoaders(string connection, ISourceHttpFactory http, IClock clock, ILogger log) =>
+        [new ParkingLoader(connection, http, clock, log), new TransitLoader(connection, http, clock, log)];
 
     private static async Task WriteLastRunsAsync(Func<string, string?> config, TextWriter stdout, CancellationToken ct)
     {

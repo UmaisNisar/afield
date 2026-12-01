@@ -46,3 +46,11 @@ export function walkingDirectionsUrl(destination: { lat: number; lng: number }, 
     ? `https://maps.apple.com/directions?destination=${point}&mode=walking`
     : `https://www.google.com/maps/dir/?api=1&destination=${point}&travelmode=walking`;
 }
+
+/** Transit directions to the destination (MAP_AND_LOCATION §4); the app plans the real route. */
+export function transitDirectionsUrl(destination: { lat: number; lng: number }, provider: MapsProvider): string {
+  const point = `${destination.lat},${destination.lng}`;
+  return provider === "apple"
+    ? `https://maps.apple.com/directions?destination=${point}&mode=transit`
+    : `https://www.google.com/maps/dir/?api=1&destination=${point}&travelmode=transit`;
+}

@@ -2,6 +2,33 @@
 
 Quirks and gotchas, newest first. Each line: the fact, then where it came from.
 
+## Travel reference data (learned in M5, 2026-11-30)
+- **CKAN robots.txt disallows `/dataset/*/resource/*/download/*` for every agent and allows
+  `/api/`.** Datasets with a datastore copy can be read through `/api/3/action/datastore_search`
+  (Parking Occupancy since M5; TPL programs, TPL branches and Neighbourhoods since 2026-12-01, via
+  `CkanDatastore` in `Afield.Sources/Common/Ckan.cs`). City events, Green P 2019 and TTC GTFS have no
+  datastore copy; a question to the City is drafted (`DATA_SOURCE_RESEARCH.md` §7).
+- **datastore_search has no ETag/Last-Modified.** Detect change from the resource's
+  `datastore_cache_last_update` (resource_show/package_show) and keep it as a session marker
+  (`ISourceHttp.StoredMarker/SetMarker`, saved only on an ok run). TPL adds the ISO week to the
+  marker so it re-reads at least weekly. Responses can carry `total_was_estimated: true`; a row count
+  check against an estimated total proves nothing, so the reader refuses it.
+- **GitHub Actions cron at :00 is unreliable**: the first two 6-hourly slots never fired and
+  the third started 2 h 19 min late (2026-11-30/12-01).
+- **Parking Occupancy** reports peaks above 100 % (6 lots at 2026 Q3, up to 235 %): stored as unknown,
+  never capped. Green P 2019 joins to it on car-park number only ("1" ↔ "CP1"); 146 of 154 join.
+- **TTC GTFS quirks:** Spadina's Line 1 platforms have no `parent_station`; Scarborough Centre is
+  a parent station with no rail service after Line 3 closed; interchanges (Kennedy, Eglinton,
+  Cedarvale, Finch West) are stored as one `subway` row listing every line. `stop_times.txt` is
+  285 MB uncompressed: stream it (the full transit load is ~4 s, ~80 MB peak).
+- **A missing reference is NULL, not `[]`** in `v_event_detail.transit/parking`: `[]` renders a
+  confident "nothing nearby", so the view returns NULL until `reference_loads` says loaded, and the
+  web hides the rows. Fixture DBs insert `reference_loads` rows with `travel.json`.
+- **Grid columns need `minmax(0, 1fr)`** when items hold no-wrap (ellipsised) lines, or the page
+  scrolls sideways on a phone (the wildcard block did on Week and Month). `discover.spec.ts` checks
+  scrollWidth at 320/375/390 px with `isMobile`.
+- **Cluster e2e** can't control the server's clock, so Today clusters are unit-tested only;
+  `cluster.spec.ts` adds four labelled test-only events through route interception for Week.
 ## Map and location (learned in M4, 2026-11-30)
 - **MapLibre GL 6 finds its worker via `import.meta.url`, which the bundler rewrites.** The build
   copies `maplibre-gl-worker.js` to `web/public/map/vendor/` (git-ignored, `predev`/`prebuild`,

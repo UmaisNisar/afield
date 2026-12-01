@@ -1,0 +1,115 @@
+/* "Make an afternoon of it" (DESIGN_SYSTEM §6): a flat paper container, r-md, hairline edge. */
+
+.card {
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--paper-raised);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.heading {
+  margin-bottom: var(--s-3);
+  color: var(--ink);
+}
+
+.place {
+  font-family: var(--font-display);
+  font-size: var(--t-title-size);
+  line-height: var(--t-title-line);
+  font-weight: 600;
+  font-variation-settings: var(--t-title-axes);
+}
+
+.when {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* Fixed aspect ratio: the map's box is known before anything renders. */
+.map {
+  position: relative;
+  aspect-ratio: 320 / 128;
+  overflow: clip;
+  border-radius: var(--r-sm);
+  background: var(--paper);
+}
+
+.field {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.frame {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+/* A numbered dot, centred on its point; a shared spot widens into a pill ("1·2"). 12 px numbers. */
+.dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  transform: translate(-50%, -50%);
+  background: var(--ink);
+  color: var(--paper-raised);
+  font-size: var(--t-micro-size);
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.list {
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The number sits on the thumbnail's corner (the same dot as on the map), so rows keep their
+   full width; the ordered list already gives assistive tech the position. */
+.entry {
+  position: relative;
+}
+
+.num {
+  position: absolute;
+  top: calc(var(--s-3) - 6px);
+  left: -6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--paper-raised);
+  box-shadow: 0 0 0 2px var(--paper-raised);
+  font-size: var(--t-micro-size);
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.entry:last-child article {
+  border-bottom: 0;
+}
+
+.foot {
+  margin-top: var(--s-3);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  color: var(--ink-2);
+}

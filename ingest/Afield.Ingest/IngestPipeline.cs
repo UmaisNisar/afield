@@ -1,6 +1,7 @@
 using Afield.Domain;
 using Afield.Ingest.Http;
 using Afield.Ingest.Pipeline;
+using Dapper;
 using Microsoft.Extensions.Logging;
 
 namespace Afield.Ingest;
@@ -146,6 +147,15 @@ internal static class Health
 
             healthy &= ok;
             await stdout.WriteLineAsync($"{(ok ? "ok  " : "FAIL")}  {source.Key,-26} {line}");
+        }
+
+        // Reference data (0006+): warnings only, never a failure.
+        if (await conn.ExecuteScalarAsync<bool>(new CommandDefinition("SELECT to_regclass('reference_loads') IS NOT NULL", cancellationToken: ct)))
+        {
+            var refs = (await conn.QueryAsync<Reference.ReferenceLoadRow>(new CommandDefinition(
+                "SELECT key, etag, last_modified, version, checked_at, loaded_at, row_count FROM reference_loads", cancellationToken: ct)))
+                .ToDictionary(r => r.Key);
+            foreach (var line in Reference.ReferenceLoads.HealthLines(refs, now)) await stdout.WriteLineAsync(line);
         }
         return healthy;
     }

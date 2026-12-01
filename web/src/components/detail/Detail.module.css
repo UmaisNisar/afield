@@ -443,3 +443,66 @@
 .linkText {
   margin-left: var(--s-2);
 }
+
+/* ---- M5: transit and parking rows (rows without containers, hairlines between) ---- */
+
+.travelGroup {
+  margin-top: var(--s-3);
+}
+
+.travelLabel {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.travelList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.travelRow {
+  padding-block: var(--s-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.travelRow:last-child {
+  border-bottom: 0;
+}
+
+.travelName {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.travelMeta {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  overflow-wrap: anywhere;
+}
+
+/* An estimate line never wraps, so the "est." tag moving can't change the row's height. */
+.travelLine {
+  height: var(--t-meta-line);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.travelNone {
+  padding-block: var(--s-2);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+}
+
+.travelCredit {
+  margin-top: var(--s-3);
+  font-size: var(--t-micro-size); /* 12 px: the floor */
+  line-height: var(--t-micro-line);
+  color: var(--ink-3);
+}

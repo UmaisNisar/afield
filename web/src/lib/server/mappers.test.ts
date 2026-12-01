@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { httpsUrl, isoOrNull, numberOrNull, toFacts, toImage, toPrice, toSlot } from "./mappers";
+import { httpsUrl, isoOrNull, numberOrNull, toFacts, toImage, toParking, toPrice, toSlot, toTransit } from "./mappers";
 
 describe("httpsUrl", () => {
   it("passes absolute https URLs only", () => {
@@ -84,5 +84,81 @@ describe("toImage", () => {
     expect(toImage({ ...ok, status: "pending" }, null)).toBeNull();
     expect(toImage(null, null)).toBeNull();
     expect(toImage({ ...ok, width: -1, height: "x", dominant: "red" }, null)).toMatchObject({ width: null, height: null, color: null });
+  });
+});
+
+describe("toTransit", () => {
+  const stop = (over: Record<string, unknown> = {}) => ({
+    name: "Bathurst", mode: "subway", routes: ["Line 2 Bloor-Danforth"], metres: 412, lat: 43.666, lng: -79.411, ...over,
+  });
+
+  it("maps the view's JSON, rapid first, then nearest", () => {
+    const car = stop({ name: "Spadina Ave at College St", mode: "streetcar", routes: ["510 Spadina"], metres: 90 });
+    expect(toTransit([car, stop()])).toEqual([
+      { name: "Bathurst", mode: "subway", routes: ["Line 2 Bloor-Danforth"], metres: 412, lat: 43.666, lng: -79.411 },
+      { name: "Spadina Ave at College St", mode: "streetcar", routes: ["510 Spadina"], metres: 90, lat: 43.666, lng: -79.411 },
+    ]);
+  });
+
+  it("drops unknown modes and out-of-range or malformed values, and keeps at most 2", () => {
+    const rows = [
+      stop({ mode: "go" }), stop({ mode: "bus" }), stop({ mode: null }),
+      stop({ metres: -1 }), stop({ metres: 5001 }), stop({ metres: 12.5 }), stop({ metres: "far" }),
+      stop({ lat: 91 }), stop({ lng: null }), stop({ name: "  " }), stop({ name: 7 }), null, "x", [],
+    ];
+    // Every entry rejected proves nothing about what is nearby: unknown, not "none".
+    expect(toTransit(rows)).toBeNull();
+    expect(toTransit([stop({ mode: "go" }), stop()])).toHaveLength(1);
+    expect(toTransit([stop({ metres: 0 }), stop({ metres: "5000" })])!.map((s) => s.metres)).toEqual([0, 5000]);
+    expect(toTransit([stop({ mode: "lrt" }), stop(), stop({ mode: "streetcar" })])).toHaveLength(2);
+  });
+
+  it("keeps only string routes", () => {
+    expect(toTransit([stop({ routes: ["510 Spadina", 5, "", null] })])![0]?.routes).toEqual(["510 Spadina"]);
+    expect(toTransit([stop({ routes: "Line 1" })])![0]?.routes).toEqual([]);
+  });
+
+  it("is null (not known) for a missing column, SQL NULL or a non-array; [] only for a real empty list", () => {
+    for (const v of [undefined, null, {}, "[]", 3]) expect(toTransit(v)).toBeNull();
+    expect(toTransit([])).toEqual([]);
+  });
+});
+
+describe("toParking", () => {
+  const lot = (over: Record<string, unknown> = {}) => ({
+    name: "20 Charles St E", number: "CP1", kind: "garage", capacity: 646, peak_pct: 16, period: "2026 Q3",
+    rate: "$2.50 / Half Hour", rate_as_of: "2019", metres: 140, lat: 43.669, lng: -79.385, ...over,
+  });
+
+  it("maps snake_case to the contract", () => {
+    expect(toParking([lot()])).toEqual([
+      {
+        name: "20 Charles St E", number: "CP1", kind: "garage", capacity: 646, peakPct: 16, period: "2026 Q3",
+        rate: "$2.50 / Half Hour", rateAsOf: "2019", metres: 140, lat: 43.669, lng: -79.385,
+      },
+    ]);
+  });
+
+  it("drops lots with an unknown kind or a bad distance or point, nearest first, at most 3", () => {
+    expect(toParking([lot({ kind: "on_street" }), lot({ kind: "valet" }), lot({ metres: 5001 }), lot({ lat: "x" })])).toBeNull();
+    expect(toParking([lot({ kind: "on_street" }), lot()])).toHaveLength(1);
+    const four = [lot({ metres: 400 }), lot({ metres: 10, kind: "surface" }), lot({ metres: 300 }), lot({ metres: 20 })];
+    expect(toParking(four)!.map((l) => l.metres)).toEqual([10, 20, 300]);
+  });
+
+  it("drops only the fact that is out of range", () => {
+    const [l] = toParking([lot({ capacity: -5, peak_pct: 101, period: "Q3", rate: 2.5, rate_as_of: "old" })])!;
+    expect(l).toEqual(expect.objectContaining({ capacity: null, peakPct: null, period: null, rate: null, rateAsOf: null }));
+    expect(toParking([lot({ capacity: 0, peak_pct: 0 })])![0]).toEqual(expect.objectContaining({ capacity: 0, peakPct: 0 }));
+    expect(toParking([lot({ peak_pct: 16.5 })])![0]?.peakPct).toBeNull();
+  });
+
+  it("never carries a live-availability field; null when not known, [] only for a real empty list", () => {
+    const [l] = toParking([lot({ free_spaces: 12, available: 3 })])!;
+    expect(Object.keys(l!).sort()).toEqual(
+      ["capacity", "kind", "lat", "lng", "metres", "name", "number", "peakPct", "period", "rate", "rateAsOf"].sort(),
+    );
+    for (const v of [undefined, null, {}, "x"]) expect(toParking(v)).toBeNull();
+    expect(toParking([])).toEqual([]);
   });
 });
