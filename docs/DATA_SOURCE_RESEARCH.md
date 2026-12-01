@@ -232,6 +232,22 @@ Connector design caveats:
 
 ## 7. Open risks and gaps
 
+**Open-data download paths and robots.txt (found in M5 2026-11-30; audited 2026-12-01, City
+question open).** The CKAN host `ckan0.cf.opendata.inter.prod-toronto.ca` publishes a robots.txt with
+`User-agent: *` · `Disallow: /dataset/*/resource/*/download/*` · `Allow: /api/`. OGL–Toronto grants
+use, copying, redistribution and commercial use with attribution, but says nothing about how data may
+be retrieved, so it does not settle whether scheduled fetches from `/download/` are acceptable.
+Ingestion now reads every dataset that has a DataStore copy through `/api/3/action/datastore_search`:
+Parking Occupancy (M5), TPL programs, TPL branches and Neighbourhoods (moved 2026-12-01, parity with
+the old files checked on real data). Three datasets have no DataStore copy and are still fetched from
+`/download/` URLs: City Festivals & Events (≤ every 6 h, conditional GET, ~248 MB when changed),
+Green P 2019 (≈ quarterly, 274 KB, frozen) and the TTC merged GTFS (daily conditional GET, 67.5 MB
+quarterly). **Owner decision (2026-12-01): the owner explicitly accepts the risk of fetching these
+three from `/download/` URLs for M5.** A question to opendata@toronto.ca is drafted, not sent;
+the source-by-source assessment and the draft are in `.claude/plans/m5-release-readiness.md`. If the
+City says no: Green P can ship as a manually downloaded copy (the licence allows redistribution);
+City events and GTFS would need whatever method the City recommends.
+
 | Risk | Impact | Mitigation |
 |---|---|---|
 | **The City feed is a single 247 MB file with history included** | Memory and time limits on free hosting; slow daily sync | Stream-parse, filter by date, check `last_refreshed` before downloading. Raise it with the City if it grows. |

@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
+import { remainingClusterName } from "@/lib/ranking/cluster";
 import type { FeedBlock, FeedItem } from "@/lib/ranking/types";
+import { ClusterCard } from "./ClusterCard";
 import { FeatureItem, RowItem, StandardItem, TicketItem } from "./EventCards";
 import styles from "./feed.module.css";
 
@@ -96,6 +98,18 @@ function Block({ block, items }: { block: FeedBlock; items: FeedItem[] }) {
   const first = items[0];
   if (!first) return null;
   switch (block.presentation) {
+    case "cluster": {
+      // Rows dismissed this session: what is left must still qualify (≥ 3 events, ≥ 2 venues,
+      // library at most half, a majority name), or the block goes rather than misstate itself.
+      const name = block.cluster ? remainingClusterName(items.map((i) => i.candidate)) : null;
+      if (!block.cluster || name === null) return null;
+      return (
+        <section className={styles.block} aria-labelledby={headingId(block)} data-block={block.kind}>
+          <BlockHeading block={block} />
+          <ClusterCard cluster={{ ...block.cluster, neighbourhood: name }} items={items} ranked={block.items.length} />
+        </section>
+      );
+    }
     case "feature":
       return (
         <section className={styles.block} aria-labelledby={headingId(block)} data-block={block.kind}>

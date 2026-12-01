@@ -1,0 +1,17 @@
+{"help": "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/help_show?name=datastore_search", "success": true, "result": {"include_total": true, "limit": 5000, "records_format": "objects", "resource_id": "2d1bf001-eebf-4f02-a7d3-a51f8acd884e", "total_estimation_threshold": null, "_links": {"start": "/api/3/action/datastore_search?resource_id=2d1bf001-eebf-4f02-a7d3-a51f8acd884e&limit=5000", "next": "/api/3/action/datastore_search?resource_id=2d1bf001-eebf-4f02-a7d3-a51f8acd884e&limit=5000&offset=5000"}, "total": 13, "total_was_estimated": false,
+ "fields": [{"id": "_id", "type": "int"}, {"id": "Car Park Number", "type": "text"}, {"id": "Car Park Location", "type": "text"}, {"id": "Total Available Spaces", "type": "text"}, {"id": "Average Daily Peak Occupancy %", "type": "text"}, {"id": "Year", "type": "text"}, {"id": "Quarter", "type": "text"}],
+ "records": [
+  {"_id": 1, "Car Park Number": "CP1", "Car Park Location": "20 Charles St E", "Total Available Spaces": "646", "Average Daily Peak Occupancy %": "23%", "Year": "2025", "Quarter": "Q4"},
+  {"_id": 2, "Car Park Number": "CP3", "Car Park Location": "13 Isabella St", "Total Available Spaces": "30", "Average Daily Peak Occupancy %": "77%", "Year": "2025", "Quarter": "Q4"},
+  {"_id": 3, "Car Park Number": "CP1", "Car Park Location": "20 Charles St E", "Total Available Spaces": "646", "Average Daily Peak Occupancy %": "16%", "Year": "2026", "Quarter": "Q3"},
+  {"_id": 4, "Car Park Number": "CP3", "Car Park Location": "13 ISABELLA  STREET", "Total Available Spaces": "30", "Average Daily Peak Occupancy %": "79%", "Year": "2026", "Quarter": "Q3"},
+  {"_id": 5, "Car Park Number": "CP5", "Car Park Location": " 15 Wellesley St E ", "Total Available Spaces": "126", "Average Daily Peak Occupancy %": "51 %", "Year": "2026", "Quarter": "Q3"},
+  {"_id": 6, "Car Park Number": "CP13", "Car Park Location": "10 Delisle Ave", "Total Available Spaces": "240", "Average Daily Peak Occupancy %": "n/a", "Year": "2026", "Quarter": "Q3"},
+  {"_id": 7, "Car Park Number": "CP36", "Car Park Location": "110 Queen St W, Nathan Phillips Sq", "Total Available Spaces": "1636", "Average Daily Peak Occupancy %": "112%", "Year": "2026", "Quarter": "Q3"},
+  {"_id": 8, "Car Park Number": "CP99", "Car Park Location": "9 Nowhere Rd", "Total Available Spaces": "10", "Average Daily Peak Occupancy %": "10%", "Year": "2026", "Quarter": "Q3"},
+  {"_id": 9, "Car Park Number": "CP404", "Car Park Location": "121 St Patrick St", "Total Available Spaces": "50", "Average Daily Peak Occupancy %": "40%", "Year": "2026", "Quarter": "Q3"},
+  {"_id": 10, "Car Park Number": "CP5", "Car Park Location": "15 Wellesley St E", "Total Available Spaces": "126", "Average Daily Peak Occupancy %": "50%", "Year": "2026", "Quarter": "Q2"},
+  {"_id": 11, "Car Park Number": "CP777", "Car Park Location": "1 Old Lot Lane", "Total Available Spaces": "12", "Average Daily Peak Occupancy %": "10%", "Year": "2025", "Quarter": "Q1"},
+  {"_id": 12, "Car Park Number": "XX9", "Car Park Location": "Bad number", "Total Available Spaces": "1", "Average Daily Peak Occupancy %": "1%", "Year": "2026", "Quarter": "Q3"},
+  {"_id": 13, "Car Park Number": "CP3", "Car Park Location": "13 Isabella St", "Total Available Spaces": "30", "Average Daily Peak Occupancy %": "80%", "Year": "2026", "Quarter": "Q1"}
+]}}

@@ -78,6 +78,20 @@ most one fix per page (a later silent fix only when the Permissions API already 
   but out of the MVP.
 - GO Transit data needs the Metrolinx legend. It isn't used in the MVP.
 
+**As built in M5 (2026-11-30):** `reference transit` (and `ingest --all`, at most once a day,
+conditional GET on the zip's ETag, a 3-minute single-attempt download) loads TTC merged GTFS into
+`transit_stations`: parent stations served by Lines 1/2/4 → `subway`; stops served by Lines 5/6
+(short name, or a long name containing "Eglinton"/"Finch West") → `lrt`; other route_type 0
+stops → `streetcar`; buses excluded. Real load: 70 subway, 39 LRT, 638 streetcar rows (feed
+S1000544, valid to 2026-12-19). Interchanges (Kennedy, Eglinton, Cedarvale, Finch West, Spadina's
+un-parented Line 1 platforms) are one `subway` row listing every line. Event detail shows the
+nearest subway/LRT station within 2 km and the nearest streetcar stop within 600 m, each with
+"≈ N min walk from the venue" (estimated); none in range → "No subway or LRT station within 2 km,
+no streetcar stop within 600 m" (unknown); not loaded yet → the transit rows are hidden. A
+"Transit directions" deep link sits beside "Walking directions" (destination only). Loads refuse a
+file below 85 % of the previous row count, or one that drops LRT; `health` warns when the feed's
+end date has passed.
+
 ## 5. Parking
 
 ### What the data can actually support
@@ -98,6 +112,20 @@ most one fix per page (a later silent fix only when the Permissions API already 
 - A "Parking" map filter shows only events with ≥ 1 verified lot within 400 m. It's labelled
   "Has parking nearby", never "Easy parking".
 
+**As built in M5 (2026-11-30):** `reference parking` joins the Green P 2019 JSON to the latest
+Parking Occupancy quarter **on car-park number only** ("1" ↔ "CP1"); 146 of 154 lots join at
+2026 Q3. Occupancy is read through the CKAN datastore API (`/api/3/action/datastore_search`, which
+the portal's robots.txt allows), with change detection from `package_show`'s `last_modified`.
+Lots whose 2026 location text shares no street word with the 2019 address (6 at 2026 Q3, all
+spelling variants or corner aliases of the same lot) are kept and listed in the run log. Peaks
+reported above 100 % (6 lots) are stored as unknown, never capped. Detail lists up to 3 lots within
+600 m: "Green P · <location>", garage/surface lot, capacity (verified), "Usually ~N % full at peak
+(2026 Q3 average)" (verified, worded as an average), "≈ $2.50 / 30 min · 2019 rate, check signage"
+(estimated), and the walk from the venue (estimated). Nothing in range → "No Green P lot listed
+within 600 m" (unknown); not loaded yet → the parking rows are hidden. Deferred: the "Has parking
+nearby" map filter and the parking line on map preview cards (both need a candidates-payload
+field and another chip).
+
 ## 6. Neighbourhoods and clusters
 
 - 158 City neighbourhood polygons in PostGIS (OGL-Toronto). Venues are tagged by `ST_Covers` (geography has no `ST_Contains`)
@@ -110,6 +138,22 @@ most one fix per page (a later silent fix only when the Permissions API already 
   candidates with eps = 500 m (≈ 8 min walk) and min 3 events overlapping in a ≥ 2 h window, with
   quality ≥ 0.5. Name a cluster by the majority display neighbourhood. If no cluster qualifies,
   the block simply doesn't render. We never invent activity.
+
+**Cluster as built in M5 (2026-11-30),** `web/src/lib/ranking/cluster.ts`, on the device: quality
+≥ 0.5; DBSCAN-style grouping with eps 500 m and ≥ 3 events; the events must share a ≥ 2 h window
+built **only from stated start and end times** (all-day slots, slots over 12 h and slots with no
+stated end are left out, so "on at the same time" is never a guess); Today inside today's window,
+Week inside one going-out day. At least 2 distinct venues (names within 150 m count as one place,
+so one market or one library branch isn't "an afternoon out"); library programs at most half; a
+strict majority neighbourhood names it (no majority → not this cluster). Best cluster by summed
+score, at most 5 events, ties by id. The block is titled by the shared window ("Make an afternoon
+/ an evening / a day of it") and appears on Today and Week only, after Starting soon / Free &
+nearby. The card: the City neighbourhood name and a time phrase, a static SVG field with numbered
+dots at their real relative positions (no tiles, no streets), the event rows, and "N things · all
+within ≈ M min walk of each other" (the maximum pairwise walk, estimated). Dismissing rows updates
+the card and removes it below 3 events, 2 venues or a majority name. Colloquial names (Kensington
+Market, the Annex) are still deferred, so names are the City's ("St Lawrence-East Bayfront-The
+Islands").
 
 ## 7. Weather
 

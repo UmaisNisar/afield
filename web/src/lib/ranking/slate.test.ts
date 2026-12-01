@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate, Category, SignalEvent } from "@/lib/contracts";
-import { walkMinutes, type LatLng } from "@/lib/geo/distance";
-import { horizonWindow, effectiveEnd } from "@/lib/time/horizon";
+import { haversineM, walkMinutes, type LatLng } from "@/lib/geo/distance";
+import { horizonWindow, effectiveEnd, nextDayBoundary } from "@/lib/time/horizon";
 import { makeCandidate, scaledCandidates, weekInput, weekNow, weekReal } from "./__fixtures__/make";
 import { rankingConfig } from "./config";
 import { assertGrounded } from "./__fixtures__/grounding";
 import { matchesFilters } from "./filters";
 import { composeFeed, dailySeed } from "./index";
 import { EMPTY_SIGNALS, summariseSignals } from "./signals";
-import { capCount, composeFeedDetailed, type DetailedFeed } from "./slate";
+import { libraryLimit, majorityName } from "./cluster";
+import { capCount, composeFeedDetailed, type DetailedBlock, type DetailedFeed } from "./slate";
 import { NO_FILTERS, type BlockKind, type FeedFilters, type RankingInput, type SignalSummary } from "./types";
 
 const TPL = "tpl-events";
@@ -22,7 +23,59 @@ const TARGET: Partial<Record<BlockKind, number>> = {
   "ending-soon": S.endingSoon.target,
   "plan-ahead": S.planAhead.target,
   wildcard: S.wildcard.target,
+  cluster: S.cluster.maxEvents,
 };
+
+/** Every "Make an afternoon of it" rule (M5 plan D6), checked on what the slate produced. */
+function checkCluster(block: DetailedBlock, feed: DetailedFeed, input: RankingInput): void {
+  const K = S.cluster;
+  const items = block.items;
+  const info = block.cluster!;
+  expect(input.window.horizon).not.toBe("month");
+  expect(block.presentation).toBe("cluster");
+  expect(items.length).toBeGreaterThanOrEqual(K.minPts);
+  expect(items.length).toBeLessThanOrEqual(K.maxEvents);
+  // Placed after Starting soon / Free & nearby and before every theme.
+  const kinds = feed.blocks.map((b) => b.kind);
+  const at = kinds.indexOf("cluster");
+  for (const k of ["feature", "starting-soon", "free-nearby"] as const) if (kinds.includes(k)) expect(kinds.indexOf(k)).toBeLessThan(at);
+  kinds.forEach((k, i) => (k === "theme" ? expect(i).toBeGreaterThan(at) : undefined));
+  // Quality, stated hours, and a shared >= 2 h window that every slot covers, inside one going-out day.
+  const ws = Date.parse(info.window.start);
+  const we = Date.parse(info.window.end);
+  expect(we - ws).toBeGreaterThanOrEqual(K.minOverlapMin * 60_000);
+  expect(ws).toBeGreaterThanOrEqual(input.now.getTime());
+  expect(we).toBeLessThanOrEqual(Date.parse(input.window.end));
+  expect(we).toBeLessThanOrEqual(nextDayBoundary(new Date(ws)).getTime());
+  for (const i of items) {
+    expect(i.candidate.quality).toBeGreaterThanOrEqual(K.minQuality);
+    expect(i.slot.allDay).toBe(false);
+    expect(i.slot.end, "a stated end, never the assumed +3 h").not.toBeNull();
+    expect(Date.parse(i.slot.start)).toBeLessThanOrEqual(ws);
+    expect(effectiveEnd(i.slot)).toBeGreaterThanOrEqual(we);
+    expect(i.explanation).toBeNull();
+  }
+  // Numbered by start time.
+  const starts = items.map((i) => Date.parse(i.slot.start));
+  expect(starts).toEqual([...starts].sort((a, b) => a - b));
+  // Connected within eps; the footer's walk is the longest pair.
+  const pts = items.map((i) => i.candidate);
+  let longest = 1;
+  pts.forEach((a, x) => {
+    expect(pts.some((b, y) => y !== x && haversineM(a, b) <= K.epsM)).toBe(true);
+    pts.forEach((b, y) => {
+      if (y > x) longest = Math.max(longest, walkMinutes(a, b));
+    });
+  });
+  expect(info.walkMinutes).toBe(longest);
+  // >= 2 venues that are really apart, library programs at most half, majority name.
+  const named = pts.filter((p) => p.venue !== null);
+  expect(named.some((a) => named.some((b) => haversineM(a, b) > K.samePlaceM))).toBe(true);
+  const tpl = items.filter((i) => i.candidate.sources.includes(TPL)).length;
+  expect(tpl).toBeLessThanOrEqual(libraryLimit(items.length));
+  expect(info.neighbourhood).toBe(majorityName(pts.map((p) => p.neighbourhood)));
+  expect(block.title).toMatch(/^Make an? (afternoon|evening|day) of it$/);
+}
 
 function count<T>(items: readonly T[], key: (t: T) => readonly string[]): Map<string, number> {
   const m = new Map<string, number>();
@@ -79,8 +132,9 @@ function checkFeed(feed: DetailedFeed, input: RankingInput): void {
     // Share caps: applied wherever the pool had an alternative, counted against the block's full size.
     const cats = count(block.items, (i) => [i.candidate.category]);
     const srcs = count(block.items, (i) => i.candidate.sources);
-    const catRule = block.kind !== "theme" && block.kind !== "feature" && block.debug.poolCategories > 1;
-    const srcRule = block.kind !== "library" && block.kind !== "feature" && block.debug.poolSources > 1;
+    // The cluster picks by place and time: no category cap, and a library share instead of the source cap.
+    const catRule = block.kind !== "theme" && block.kind !== "feature" && block.kind !== "cluster" && block.debug.poolCategories > 1;
+    const srcRule = block.kind !== "library" && block.kind !== "feature" && block.kind !== "cluster" && block.debug.poolSources > 1;
     if (catRule && target) expect(block.debug.categoryLimit).toBe(block.kind === "wildcard" ? 1 : capCount(target, 0.4));
     if (srcRule && target) expect(block.debug.sourceLimit).toBe(capCount(target, 0.5));
     if (block.debug.categoryLimit !== null) for (const n of cats.values()) expect(n).toBeLessThanOrEqual(block.debug.categoryLimit);
@@ -109,6 +163,8 @@ function checkFeed(feed: DetailedFeed, input: RankingInput): void {
     if (block.kind === "plan-ahead") {
       for (const i of block.items) expect(Date.parse(i.slot.start) - nowMs).toBeGreaterThanOrEqual(3 * 24 * 3600_000);
     }
+    if (block.kind === "cluster") checkCluster(block, feed, input);
+    else expect(block.cluster).toBeUndefined();
     if (block.kind === "free-nearby") {
       // Today/Week only, needs an origin, a stated free price, within 20 min, at least 3, closest first.
       expect(input.window.horizon).not.toBe("month");
@@ -121,6 +177,7 @@ function checkFeed(feed: DetailedFeed, input: RankingInput): void {
     }
   }
   if (!input.origin) expect(feed.blocks.some((b) => b.kind === "free-nearby")).toBe(false);
+  expect(feed.blocks.filter((b) => b.kind === "cluster").length).toBeLessThanOrEqual(1);
 }
 
 // Synthetic duplicate pairs over the real data: each pair = two City events in one group.
@@ -141,10 +198,13 @@ const FILTERS: [string, FeedFilters][] = [
 ];
 const morning = new Date("2026-11-30T15:30:00Z");
 const evening = new Date("2026-11-30T23:30:00Z");
+const saturdayNoon = new Date("2026-12-05T17:00:00Z");
 const HORIZONS: [string, Partial<RankingInput>][] = [
   ["week", {}],
   ["today 10:30", { now: morning, window: horizonWindow("today", morning) }],
   ["today 18:30", { now: evening, window: horizonWindow("today", evening) }],
+  // Saturday noon: the real week holds a Today neighbourhood cluster here (M5).
+  ["today Sat 12:00", { now: saturdayNoon, window: horizonWindow("today", saturdayNoon) }],
   ["month", { window: { ...weekReal.window, horizon: "month" } }],
 ];
 
@@ -255,6 +315,53 @@ describe("wildcard", () => {
   });
 });
 
+describe("Make an afternoon of it", () => {
+  const sat = { start: "2026-12-05T19:00:00Z", end: "2026-12-05T22:00:00Z", allDay: false }; // Sat 2-5 pm
+
+  it("the real week yields one on Week and on Saturday's Today (real places, real times), none on Month", () => {
+    const input = weekInput();
+    const feed = composeFeedDetailed(input);
+    const block = feed.blocks.find((b) => b.kind === "cluster");
+    expect(block).toBeDefined();
+    checkCluster(block!, feed, input);
+    const todayInput = weekInput({ now: saturdayNoon, window: horizonWindow("today", saturdayNoon) });
+    const today = composeFeedDetailed(todayInput);
+    const todayBlock = today.blocks.find((b) => b.kind === "cluster");
+    expect(todayBlock?.cluster?.when).toMatch(/^this (afternoon|morning)$|^tonight$/);
+    checkCluster(todayBlock!, today, todayInput);
+    const month = composeFeedDetailed(weekInput({ window: { ...weekReal.window, horizon: "month" } }));
+    expect(month.blocks.some((b) => b.kind === "cluster")).toBe(false);
+  });
+
+  it("no qualifying cluster -> no block; the Feature's event never doubles as a member", () => {
+    // Three events about 2 km apart: nothing within 500 m of anything.
+    const apart = [0, 1, 2].map((i) => makeCandidate({ venue: `Far ${i}`, neighbourhood: "Annex", lat: 43.65 + i * 0.018, slots: [sat] }));
+    expect(composeFeedDetailed(weekInput({ candidates: apart })).blocks.some((b) => b.kind === "cluster" || b.cluster)).toBe(false);
+    // Side by side (220 m apart) they would qualify, but the best one is the Feature: two left, no block.
+    const close = apart.map((c, i) => ({ ...c, lat: 43.65 + i * 0.002 }));
+    expect(composeFeedDetailed(weekInput({ candidates: close })).blocks.some((b) => b.kind === "cluster")).toBe(false);
+    // A fourth nearby makes three after the Feature.
+    const four = [...close, { ...close[0]!, id: "fourth", slug: "fourth", venue: "Far 3", lat: 43.6535 }];
+    const input = weekInput({ candidates: four });
+    const feed = composeFeedDetailed(input);
+    const block = feed.blocks.find((b) => b.kind === "cluster");
+    expect(block?.items).toHaveLength(3);
+    expect(block?.cluster?.when).toBe("Saturday afternoon");
+    expect(block?.title).toBe("Make an afternoon of it");
+    checkFeed(feed, input);
+  });
+
+  it("a dismissed member leaves the feed; the rest still obey every rule", () => {
+    const first = composeFeedDetailed(weekInput()).blocks.find((b) => b.kind === "cluster")!;
+    const gone = first.items[0]!.candidate;
+    const log: SignalEvent[] = [{ type: "dismiss", at: weekNow.getTime(), eventId: gone.id, category: gone.category, venue: gone.venue }];
+    const input = weekInput({ signals: summariseSignals(log, weekNow) });
+    const feed = composeFeedDetailed(input);
+    checkFeed(feed, input);
+    expect(feed.blocks.flatMap((b) => b.items).some((i) => i.candidate.id === gone.id)).toBe(false);
+  });
+});
+
 describe("determinism", () => {
   it("same seed + same input ⇒ identical feed; another seed may reorder", () => {
     const a = composeFeed(weekInput({ seed: 42 }));
@@ -336,6 +443,20 @@ describe("a persona who saved 15 music events", () => {
 });
 
 describe("performance", () => {
+  it("composes 400 real candidates, cluster step included, within the 15 ms budget", () => {
+    const input = weekInput({ candidates: weekReal.candidates.slice(0, 400) });
+    composeFeed(input);
+    const times: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      const t0 = performance.now();
+      composeFeed({ ...input, seed: i });
+      times.push(performance.now() - t0);
+    }
+    times.sort((a, b) => a - b);
+    console.info(`composeFeed(400) median ${times[3]!.toFixed(1)} ms, all ${times.map((t) => t.toFixed(1)).join(" / ")}`);
+    expect(times[3]!).toBeLessThan(15);
+  });
+
   it("composes 1,500 candidates in well under 100 ms", () => {
     const input = weekInput({ candidates: scaledCandidates(1500) });
     composeFeed(input); // warm up

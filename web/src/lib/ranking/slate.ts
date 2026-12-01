@@ -1,10 +1,11 @@
 import type { Candidate, Horizon, Slot } from "@/lib/contracts";
 import { rankingConfig, type ThemeDefinition } from "./config";
+import { clusterTitle, clusterWhen, findCluster } from "./cluster";
 import { explain } from "./explain";
 import { applyFilters, isFree } from "./filters";
 import { confidence, nextSlot, scoreCandidate, type ScoreBreakdown, type ScoreContext } from "./score";
 import { jitterFor } from "./seed";
-import type { BlockKind, Bucket, Feed, FeedBlock, FeedItem, Presentation, RankingInput, ScoreTerm } from "./types";
+import type { BlockKind, Bucket, ClusterSummary, Feed, FeedBlock, FeedItem, Presentation, RankingInput, ScoreTerm } from "./types";
 
 /**
  * Slate composition (RECOMMENDATION_ENGINE §5, UX_DESIGN §3.1, plan D5). Blocks are filled in a
@@ -18,6 +19,9 @@ import type { BlockKind, Bucket, Feed, FeedBlock, FeedItem, Presentation, Rankin
  * size can't work here: TPL programs fall in two categories, and ≤ 40 % needs three.) Blocks
  * below their minimum are dropped. Exemptions: theme carousels skip the category cap (a theme
  * is topical by design), the library block skips the source cap, More (the remainder) skips both.
+ * The neighbourhood cluster (lib/ranking/cluster.ts) picks by place and time, not by MMR: it keeps
+ * ≤ 2 per venue (names within 150 m count as one venue), at most half library programs instead
+ * of the per-source cap, and skips the category cap (a gallery hop is a real afternoon out).
  */
 
 const S = rankingConfig.slate;
@@ -173,6 +177,7 @@ interface Built {
   presentation: Presentation;
   items: Scored[];
   debug: BlockDebug;
+  cluster?: ClusterSummary;
 }
 
 const NO_DEBUG: BlockDebug = { poolCategories: 0, poolSources: 0, categoryLimit: null, sourceLimit: null };
@@ -269,6 +274,35 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
     }
   }
 
+  // 2c. Make an afternoon of it (Today, Week): ≥ 3 events within walking distance of each other,
+  //     on together for ≥ 2 h, from what the blocks above left. None qualifies → no block.
+  let cluster: Built | null = null;
+  if (horizon !== "month") {
+    const found = findCluster(
+      placeable.filter((s) => isAvailable(s, state)),
+      { now, windowEnd: Date.parse(input.window.end) },
+    );
+    if (found) {
+      // Numbered in the order they start, so 1 → N reads as a plan for the afternoon.
+      const items = [...found.members].sort((a, b) => Date.parse(a.slot.start) - Date.parse(b.slot.start) || b.score - a.score);
+      place(items, state);
+      cluster = {
+        id: "cluster",
+        kind: "cluster",
+        title: clusterTitle(found.part),
+        presentation: "cluster",
+        items,
+        debug: {
+          poolCategories: found.pool.categories,
+          poolSources: found.pool.sources,
+          categoryLimit: null,
+          sourceLimit: null,
+        },
+        cluster: { neighbourhood: found.neighbourhood, when: clusterWhen(found), walkMinutes: found.walkMinutes, window: found.window },
+      };
+    }
+  }
+
   // 3. Ending soon / last chance: runs and series whose final end is inside the window.
   let endingSoon: Built | null = null;
   {
@@ -347,7 +381,7 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
   {
     const cfg = S.wildcard;
     const shown = new Map<string, number>();
-    for (const b of [feature, startingSoon, freeNearby, endingSoon, ...themes, library, planAhead]) {
+    for (const b of [feature, startingSoon, freeNearby, cluster, endingSoon, ...themes, library, planAhead]) {
       for (const s of b?.items ?? []) shown.set(s.candidate.category, (shown.get(s.candidate.category) ?? 0) + 1);
     }
     const top = new Set(
@@ -380,7 +414,7 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
     if (items.length > 0) more = { id: "more", kind: "more", title: MORE_TITLE[horizon], presentation: "list", items, debug: NO_DEBUG };
   }
 
-  const ordered = [feature, startingSoon, freeNearby, themes[0], endingSoon, themes[1], library, planAhead, themes[2], ...themes.slice(3), wildcard, more].filter(
+  const ordered = [feature, startingSoon, freeNearby, cluster, themes[0], endingSoon, themes[1], library, planAhead, themes[2], ...themes.slice(3), wildcard, more].filter(
     (b): b is Built => b !== null && b !== undefined,
   );
 
@@ -391,6 +425,7 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
     presentation: b.presentation,
     items: b.items.map((s, i) => toItem(s, b, i, c, now)),
     debug: b.debug,
+    ...(b.cluster ? { cluster: b.cluster } : {}),
   }));
 
   return { blocks, eligible: scored.length, thin: scored.length < S.thinBelow, c };

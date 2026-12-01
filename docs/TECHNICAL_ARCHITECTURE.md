@@ -215,6 +215,8 @@ slowdown and a 9 Mbit/s, 150 ms-latency network, real data:
 
 **M4 (2026-11-30):** Discover grew by +1.9 KB gz (192.1 KB transferred, 10 scripts): `MapHost` in the root layout plus Turbopack re-splitting modules shared with the lazy Map chunk. No MapLibre code loads on `/`. The Map tab loads ~629 KB gz on first open (MapLibre 290 KB + its worker 148 KB + ~27 KB map screen + shared app code); it is lazy, then cached by the service worker per build. Accepted for now; M8 revisits (an older MapLibre line with a smaller worker, or route-level splitting). 60 fps panning is unmeasured until the iPhone pass.
 
+**M5 (2026-11-30):** Discover grew by +3.2 KB gz (192.4 → 195.6 KB of scripts on `/?h=week`, same method both times): the cluster detection and card. Event detail gains `transit`/`parking` (about 1 KB of JSON); the view computes them with GiST nearest-neighbour searches, about 6 ms per detail on the local DB. The saved-status refresh joins `v_event_detail` for `next_all_day` and so also runs the parking lookup (about 9 ms for 50 ids); a later migration can move `all_day` onto `v_event_status`. Ingestion gains two reference loaders (`reference parking`, `reference transit`) that run from `ingest --all` at most daily, inside a 17-minute run budget, and never fail the job.
+
 ## 9. Costs and triggers
 
 $0 at MVP. Everything that would start costing money is in `PLATFORM_SERVICES.md`, "Costs money

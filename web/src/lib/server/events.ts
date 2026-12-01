@@ -12,7 +12,9 @@ import {
   toImage,
   toKind,
   toPrice,
+  toParking,
   toSlot,
+  toTransit,
 } from "./mappers";
 import { parseUuid } from "./validate";
 
@@ -44,15 +46,21 @@ interface DetailRow {
   occurrences: unknown;
   sources: unknown;
   last_verified_at: Date | null;
+  transit: unknown;
+  parking: unknown;
 }
 
+// transit/parking (M5, migration 0006) are read through to_jsonb(d), so a database without 0006
+// returns NULL for them (→ null, "not known") instead of failing the page with "column does not
+// exist". With 0006 the view itself is NULL until the reference has loaded.
 const DETAIL_SQL = `
-SELECT event_id, slug, title, summary, summary_provenance, description, category, subcategories,
-       kind, status, venue_name, venue_address, venue_website, lat, lng, neighbourhood_name,
-       price_status, price_min, price_max, currency, image, primary_url, ticket_url,
-       fact_attributes, occurrences, sources, last_verified_at
-FROM v_event_detail
-WHERE event_id = $1::uuid`;
+SELECT d.event_id, d.slug, d.title, d.summary, d.summary_provenance, d.description, d.category,
+       d.subcategories, d.kind, d.status, d.venue_name, d.venue_address, d.venue_website, d.lat, d.lng,
+       d.neighbourhood_name, d.price_status, d.price_min, d.price_max, d.currency, d.image,
+       d.primary_url, d.ticket_url, d.fact_attributes, d.occurrences, d.sources, d.last_verified_at,
+       to_jsonb(d) -> 'transit' AS transit, to_jsonb(d) -> 'parking' AS parking
+FROM v_event_detail d
+WHERE d.event_id = $1::uuid`;
 
 /** Full detail for one event, any status. null for a malformed or unknown id. */
 export async function getEventDetail(id: string): Promise<EventDetail | null> {
@@ -86,6 +94,10 @@ export async function getEventDetail(id: string): Promise<EventDetail | null> {
     slots: toSlots(r.occurrences),
     sources: toSourceRefs(r.sources),
     verifiedAt: isoOrNull(r.last_verified_at),
+    // Venue → stop/lot distances from public data; no coordinate of the person is involved.
+    // Without a point nothing was searched, so nothing is known (null), not "none nearby".
+    transit: r.lat !== null && r.lng !== null ? toTransit(r.transit) : null,
+    parking: r.lat !== null && r.lng !== null ? toParking(r.parking) : null,
   };
 }
 

@@ -75,6 +75,14 @@ it always renders as the estimated walk label ("≈ 8 min walk", estimated style
 line can't carry the confidence styling (hard rule 1). The table below still lists the old
 proximity phrasing as a later option.
 
+**What M5 adds** (2026-11-30): the neighbourhood cluster block ("Make an afternoon / an evening /
+a day of it", Today and Week), detected on the device after scoring from the slate's eligible
+candidates; rules in `MAP_AND_LOCATION.md` §6. Its events count toward one-event-per-screen and the
+≤ 2-per-venue cap; instead of the 50 % source cap it allows library programs at most half (with
+two sources the generic cap would limit every mixed cluster to 4); the 40 % category cap doesn't
+apply, since a cluster is chosen by place and time. Ranking time with the cluster step: 1.9 ms
+for 400 real candidates, 9.9 ms for 1,500.
+
 ## 3. Profile dimensions
 
 All are bounded and coarse. None infer sensitive attributes (no religion, health, ethnicity or

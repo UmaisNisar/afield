@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Afield.Domain;
 using Afield.Sources.TplEvents;
 
@@ -6,25 +7,21 @@ namespace Afield.Tests.Sources;
 
 public class TplEventsSourceTests
 {
-    private const string ProgramsUrl = "https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/a/resource/b/download/tpl-events-feed.json";
-    private const string BranchesUrl = "https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/c/resource/d/download/tpl-branch-general-information-4326.geojson";
+    private const string ProgramsId = "c73bbe54-3a48-4ada-8eef-a1a2864021e4";
+    private const string BranchesId = "7420a950-e62b-41da-826c-32d31c46e8f8";
     private static readonly DateTimeOffset Now = new(2026, 11, 30, 15, 0, 0, TimeSpan.Zero);
 
-    private static FakeSourceHttp Http(bool programsUnchanged = false)
-    {
-        var http = new FakeSourceHttp()
-            .ServePackage(TplEventsSource.ProgramsPackageId,
-                ("tpl-events-feed.csv", "CSV", "https://example.test/tpl.csv"),
-                ("tpl-events-feed.json", "JSON", ProgramsUrl))
-            .ServePackage(TplEventsSource.BranchesPackageId,
-                ("tpl-branch-general-information-2023.json", "JSON", "https://example.test/2023.json"),
-                ("tpl-branch-general-information - 2952.gpkg", "gpkg", "https://example.test/2952.gpkg"),
-                ("tpl-branch-general-information - 4326.geojson", "GeoJSON", BranchesUrl))
-            .ServeFile(u => u.ToString() == BranchesUrl, "tpl-branches.geojson");
-        return programsUnchanged
-            ? http.NotModified(u => u.ToString() == ProgramsUrl)
-            : http.ServeFile(u => u.ToString() == ProgramsUrl, "tpl-programs.json");
-    }
+    /// <summary>The 21 recorded programs rows (they carry the datastore <c>_id</c>) as a datastore table.</summary>
+    private static FakeDatastore Programs() => FakeDatastore.FromRecords(TplEventsSource.ProgramsPackageId,
+        TplEventsSource.ProgramsResourceName, ProgramsId,
+        JsonNode.Parse(Fixtures.Read("tpl-programs.json"))!.AsArray().Select(r => r!.AsObject()));
+
+    /// <summary>The live <c>tpl-branch-general-information</c> datastore, recorded 2026-12-01 (112 rows).</summary>
+    private static FakeDatastore Branches() => FakeDatastore.FromRecorded(TplEventsSource.BranchesPackageId,
+        TplEventsSource.BranchesResourceName, BranchesId, "tpl-branches-datastore.json");
+
+    private static FakeSourceHttp Http(FakeDatastore? programs = null) =>
+        new FakeSourceHttp().ServeDatastore(programs ?? Programs()).ServeDatastore(Branches());
 
     private static async Task<(List<SourceEvent> Events, ListLog Log, FakeSourceHttp Http)> FetchAsync()
     {
@@ -34,28 +31,101 @@ public class TplEventsSourceTests
         return (events, log, http);
     }
 
-    [Fact]
-    public async Task Gets_programs_conditionally_and_the_4326_geojson_for_branches()
+    private static async Task<int> CountYieldedAsync(FakeSourceHttp http)
     {
-        var (_, _, http) = await FetchAsync();
-
-        var programs = Assert.Single(http.Requests, r => r.Url.ToString() == ProgramsUrl);
-        Assert.True(programs.Options?.Conditional);
-        Assert.Single(http.Requests, r => r.Url.ToString() == BranchesUrl);
+        var yielded = 0;
+        await foreach (var _ in new TplEventsSource().FetchAsync(Fixtures.Context(http, Now), CancellationToken.None)) yielded++;
+        return yielded;
     }
 
     [Fact]
-    public async Task Unchanged_programs_throw_before_yielding_and_skip_the_branch_download()
+    public async Task Reads_both_tables_through_datastore_search_and_never_a_download_url()
     {
-        var http = Http(programsUnchanged: true);
-        var yielded = 0;
+        var (events, _, http) = await FetchAsync();
 
-        await Assert.ThrowsAsync<SourceUnchangedException>(async () =>
-        {
-            await foreach (var _ in new TplEventsSource().FetchAsync(Fixtures.Context(http, Now), CancellationToken.None)) yielded++;
-        });
+        Assert.Equal(10, events.Count);
+        Assert.Single(http.Requests, r => r.Url.AbsolutePath.EndsWith("/datastore_search", StringComparison.Ordinal) && r.Url.Query.Contains(ProgramsId, StringComparison.Ordinal) && !r.Url.Query.Contains("limit=1&", StringComparison.Ordinal));
+        Assert.Single(http.Requests, r => r.Url.AbsolutePath.EndsWith("/datastore_search", StringComparison.Ordinal) && r.Url.Query.Contains(BranchesId, StringComparison.Ordinal) && !r.Url.Query.Contains("limit=1&", StringComparison.Ordinal));
+        Assert.All(http.Requests, r => Assert.StartsWith("/api/3/action/", r.Url.AbsolutePath, StringComparison.Ordinal));
+        Assert.DoesNotContain(http.Requests, r => r.Url.ToString().Contains("/download/", StringComparison.Ordinal));
+        Assert.Equal(TplEventsSource.RunMarker($"{ProgramsId}@2026-11-26T20:05:03.169022|2026-11-26T20:05:03.468143", Now), http.SetMarkers[TplEventsSource.ProgramsMarker]);
+    }
+
+    [Fact]
+    public async Task An_unchanged_marker_throws_before_yielding_and_reads_no_rows()
+    {
+        var programs = Programs();
+        var http = Http(programs);
+        http.StoredMarkers[TplEventsSource.ProgramsMarker] = TplEventsSource.RunMarker(programs.Marker, Now);
+
+        var yielded = 0;
+        await Assert.ThrowsAsync<SourceUnchangedException>(async () => yielded = await CountYieldedAsync(http));
         Assert.Equal(0, yielded);
-        Assert.DoesNotContain(http.Requests, r => r.Url.ToString() == BranchesUrl);
+        Assert.DoesNotContain(http.Requests, r => r.Url.AbsolutePath.EndsWith("/datastore_search", StringComparison.Ordinal));
+        Assert.Empty(http.SetMarkers);
+    }
+
+    [Fact]
+    public async Task A_changed_marker_reads_everything_and_stores_the_new_one()
+    {
+        var programs = Programs();
+        var http = Http(programs);
+        http.StoredMarkers[TplEventsSource.ProgramsMarker] = $"{ProgramsId}@2026-11-19T20:05:01.000000";
+
+        Assert.Equal(10, await CountYieldedAsync(http));
+        Assert.Equal(TplEventsSource.RunMarker(programs.Marker, Now), http.SetMarkers[TplEventsSource.ProgramsMarker]);
+    }
+
+    [Fact]
+    public async Task The_same_refresh_stamp_from_last_week_still_reads_everything()
+    {
+        // Insurance against a portal refresh that doesn't move datastore_cache_last_update.
+        var programs = Programs();
+        var http = Http(programs);
+        http.StoredMarkers[TplEventsSource.ProgramsMarker] = TplEventsSource.RunMarker(programs.Marker, Now.AddDays(-7));
+
+        Assert.Equal(10, await CountYieldedAsync(http));
+        Assert.Equal(TplEventsSource.RunMarker(programs.Marker, Now), http.SetMarkers[TplEventsSource.ProgramsMarker]);
+    }
+
+    [Fact]
+    public async Task A_refresh_during_the_read_fails_the_run_and_stores_no_marker()
+    {
+        var programs = Programs();
+        programs.LastUpdateAfterRead = "2026-12-01T20:05:03.000000";
+        var http = Http(programs);
+
+        var e = await Assert.ThrowsAsync<InvalidDataException>(() => CountYieldedAsync(http));
+        Assert.Contains("refreshed during the read", e.Message, StringComparison.Ordinal);
+        Assert.Empty(http.SetMarkers);
+    }
+
+    [Fact]
+    public async Task A_short_programs_read_fails_the_run_instead_of_yielding_a_partial_list()
+    {
+        var programs = Programs();
+        programs.PageFilter = (_, rows) => rows.Skip(1).ToList();
+        var http = Http(programs);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => CountYieldedAsync(http));
+        Assert.Empty(http.SetMarkers);
+    }
+
+    [Fact]
+    public async Task Datastore_text_values_map_exactly_as_the_json_file_did()
+    {
+        var programs = Programs();
+        var rows = (await Afield.Sources.Common.CkanDatastore.ReadAllAsync(new FakeSourceHttp().ServeDatastore(programs),
+                await Afield.Sources.Common.CkanDatastore.ResolveAsync(new FakeSourceHttp().ServeDatastore(programs),
+                    TplEventsSource.ProgramsPackageId, TplEventsSource.ProgramsResourceName, default),
+                TplEventsSource.ProgramFields, default))
+            .Select(r => r.Deserialize<TplRow>(Afield.Sources.Common.Json.Exact)!).ToList();
+        var fromFile = JsonSerializer.Deserialize<List<TplRow>>(Fixtures.Read("tpl-programs.json"), Afield.Sources.Common.Json.Exact)!;
+
+        Assert.Equal(fromFile.Select(r => (r.EventId, r.StartTime, r.EndTime, r.LocationName, r.IsRecurring)),
+            rows.Select(r => (r.EventId, r.StartTime, r.EndTime, r.LocationName, r.IsRecurring)));
+        Assert.Equal(new DateTime(2026, 11, 28, 14, 0, 0), TplMapping.ParseLocal(rows[0].StartTime));
+        Assert.Contains(rows, r => r.LocationName == "None");
     }
 
     [Theory]
@@ -87,8 +157,8 @@ public class TplEventsSourceTests
     [Fact]
     public void Every_real_branch_name_in_the_feed_joins_to_the_branch_file()
     {
-        using var geo = JsonDocument.Parse(Fixtures.Read("tpl-branches.geojson"));
-        var branches = TplEventsSource.ParseBranches(geo.RootElement);
+        using var recorded = JsonDocument.Parse(Fixtures.Read("tpl-branches-datastore.json"));
+        var branches = TplEventsSource.ParseBranches(recorded.RootElement.GetProperty("result").GetProperty("records").EnumerateArray());
         var names = JsonSerializer.Deserialize<List<string>>(Fixtures.Read("tpl-location-names.json"))!;
 
         Assert.Equal(109, names.Count); // every LocationName in the 2026-11-26 feed

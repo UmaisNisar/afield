@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapsProviderFor, placeUrl, walkingDirectionsUrl, type MapsPlace } from "./maps";
+import { mapsProviderFor, placeUrl, transitDirectionsUrl, walkingDirectionsUrl, type MapsPlace } from "./maps";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
 const IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15";
@@ -43,5 +43,19 @@ describe("placeUrl", () => {
     expect(placeUrl(noPoint, "apple")).toBe("https://maps.apple.com/?address=Augusta+Ave&q=Kensington+Market");
     expect(placeUrl(noPoint, "google")).toBe("https://www.google.com/maps/search/?api=1&query=Augusta+Ave");
     expect(placeUrl({ ...noPoint, venueAddress: null }, "apple")).toBeNull();
+  });
+});
+
+describe("transitDirectionsUrl", () => {
+  it("names the destination only, in transit mode", () => {
+    const to = { lat: 43.6547, lng: -79.4005 };
+    expect(transitDirectionsUrl(to, "apple")).toBe("https://maps.apple.com/directions?destination=43.6547,-79.4005&mode=transit");
+    expect(transitDirectionsUrl(to, "google")).toBe(
+      "https://www.google.com/maps/dir/?api=1&destination=43.6547,-79.4005&travelmode=transit",
+    );
+    for (const provider of ["apple", "google"] as const) {
+      const url = new URL(transitDirectionsUrl(to, provider));
+      for (const key of ["origin", "saddr", "source", "from"]) expect(url.searchParams.has(key)).toBe(false);
+    }
   });
 });

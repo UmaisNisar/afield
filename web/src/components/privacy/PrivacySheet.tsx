@@ -234,6 +234,10 @@ export function PrivacySheet({ open, onClose }: PrivacySheetProps) {
             </li>
             <li>Neighbourhood boundaries and library branch locations from City of Toronto open data. {OGL_TORONTO}</li>
             <li>
+              Transit stops and routes from the TTC’s GTFS schedule data, and Green P lots, rates and occupancy from the Toronto
+              Parking Authority, both published by the City of Toronto. {OGL_TORONTO}
+            </li>
+            <li>
               Map tiles from OpenFreeMap. Map design © OpenMapTiles (CC BY 4.0). Map data © OpenStreetMap contributors (ODbL).
               Map rendering: MapLibre GL JS (BSD-3-Clause).
             </li>

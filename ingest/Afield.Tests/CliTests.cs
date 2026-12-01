@@ -27,6 +27,8 @@ public class CliTests
         Assert.Equal(new CliCommand("ingest", Force: true), Cli.Parse(["ingest", "--all", "--force"]));
         Assert.Equal(new CliCommand("ingest", SourceKey: "tpl-events", Force: true), Cli.Parse(["ingest", "--source", "tpl-events", "--force"]));
         Assert.Equal(new CliCommand("reference", Reference: "neighbourhoods"), Cli.Parse(["reference", "neighbourhoods"]));
+        Assert.Equal(new CliCommand("reference", Reference: "parking"), Cli.Parse(["reference", "parking"]));
+        Assert.Equal(new CliCommand("reference", Reference: "transit"), Cli.Parse(["reference", "transit"]));
         Assert.Equal(new CliCommand("health"), Cli.Parse(["health"]));
     }
 
@@ -41,7 +43,8 @@ public class CliTests
     [InlineData("ingest", "--source")]
     [InlineData("ingest", "--force")]
     [InlineData("reference")]
-    [InlineData("reference", "parking")]
+    [InlineData("reference", "buses")]
+    [InlineData("reference", "parking", "transit")]
     [InlineData("health", "--all")]
     public async Task Bad_arguments_exit_2_with_usage(params string[] args)
     {

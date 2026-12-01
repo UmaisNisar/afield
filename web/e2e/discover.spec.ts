@@ -61,7 +61,10 @@ test("Free filter narrows the feed to stated-free events and survives reload", a
   await chip(page, "Free").click();
   await expect(page).toHaveURL(/\?h=week&f=free$/);
   await feedReady(page);
-  const prices = () => page.locator("#discover-feed [data-confidence]").allInnerTexts();
+  // Prices only: the neighbourhood cluster's footer carries an estimated walk between its events.
+  // textContent, not innerText: the Feature's "Free" eyebrow is uppercased by CSS ("FREE").
+  const prices = async () =>
+    (await page.locator('#discover-feed [data-confidence]:not([data-testid="cluster-footer"] *)').allTextContents()).map((t) => t.trim());
   await expect.poll(async () => (await prices()).length).toBeGreaterThan(0);
   expect(new Set(await prices())).toEqual(new Set(["Free"]));
 
@@ -285,4 +288,3 @@ test("no sideways page scroll on a phone, at 320, 375 and 390 px, on every horiz
     await ctx.close();
   }
 });
-

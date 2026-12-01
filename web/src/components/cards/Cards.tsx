@@ -18,18 +18,24 @@ interface CardBase {
 export interface FeatureCardProps extends CardBase {
   /** One-line reason, e.g. "Worth your Saturday". */
   eyebrow?: string;
+  /** Set when the eyebrow states a price fact (a "Free" reason): it carries its state (DESIGN_SYSTEM §8). */
+  eyebrowConfidence?: "verified";
   media: ReactNode;
   /** ♡ over the scrim, beside the title (a <SaveButton onImage>). */
   save?: ReactNode;
 }
 
 /** "Stop scrolling, look at this." 4:5, bottom scrim, serif title. One per screen. */
-export function FeatureCard({ href, title, eyebrow, meta, media, save }: FeatureCardProps) {
+export function FeatureCard({ href, title, eyebrow, eyebrowConfidence, meta, media, save }: FeatureCardProps) {
   return (
     <article className={styles.feature}>
       <div className={`${styles.media} ${styles.ratio45}`}>{media}</div>
       <div className={styles.featureText}>
-        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+        {eyebrow ? (
+            <p className="eyebrow" data-confidence={eyebrowConfidence}>
+              {eyebrow}
+            </p>
+          ) : null}
         <div className={styles.featureRow}>
           <div className={styles.text}>
             <h3 className={`${styles.featureTitle} ${styles.clamp3}`}>

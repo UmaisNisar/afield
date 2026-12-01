@@ -12,11 +12,34 @@ namespace Afield.Sources.TplEvents;
 /// joined to <c>library-branch-general-information</c> for coordinates and addresses
 /// (DATA_SOURCE_RESEARCH.md §2.2). The feed has no descriptions, prices or usable images: only
 /// generic category icons, so no ImageUrl, and price stays Unknown.
+/// Both tables are read from their DataStore copies through <c>/api/3/action/datastore_search</c>:
+/// the portal's robots.txt disallows <c>/dataset/*/resource/*/download/*</c> and allows <c>/api/</c>.
+/// The datastore sends no ETag, so "unchanged" is a stored change marker (the programs resource's
+/// <c>datastore_cache_last_update</c>), saved only when the whole run succeeds.
 /// </summary>
 public sealed class TplEventsSource : IEventSource
 {
     public const string ProgramsPackageId = "library-branch-programs-and-events-feed";
+    public const string ProgramsResourceName = "tpl-events-feed";
     public const string BranchesPackageId = "library-branch-general-information";
+    public const string BranchesResourceName = "tpl-branch-general-information";
+
+    /// <summary>The <see cref="ISourceHttp.StoredMarker"/> name for the programs table.</summary>
+    public const string ProgramsMarker = ProgramsPackageId + "/" + ProgramsResourceName;
+
+    /// <summary>
+    /// The stored marker: the resource's refresh stamp plus the ISO week of the run. The week part
+    /// forces a full read at least once a week, so a refresh the portal publishes without moving
+    /// <c>datastore_cache_last_update</c> can't freeze TPL forever behind "unchanged" (ok) runs.
+    /// </summary>
+    internal static string RunMarker(string resourceMarker, DateTimeOffset nowUtc) =>
+        $"{resourceMarker}|{System.Globalization.ISOWeek.GetYear(nowUtc.UtcDateTime)}-W{System.Globalization.ISOWeek.GetWeekOfYear(nowUtc.UtcDateTime):00}";
+
+    /// <summary>Fields <see cref="TplRow"/> reads; a missing one fails the run.</summary>
+    internal static readonly string[] ProgramFields =
+        ["EventID", "Title", "StartTime", "EndTime", "LocationName", "Audiences", "Languages", "EventTypes", "IsRecurring", "Status"];
+
+    internal static readonly string[] BranchFields = ["BranchName", "Address", "geometry"];
 
     /// <summary>Recurring programs are capped to this window so a weekly club is not 100 occurrences.</summary>
     public static readonly TimeSpan RecurringWindow = TimeSpan.FromDays(60);
@@ -25,17 +48,15 @@ public sealed class TplEventsSource : IEventSource
 
     public async IAsyncEnumerable<SourceEvent> FetchAsync(SourceContext ctx, [EnumeratorCancellation] CancellationToken ct)
     {
-        var programsUrl = await Ckan.ResolveResourceAsync(ctx.Http, ProgramsPackageId, r => Ckan.IsFormat(r, "JSON"), ct).ConfigureAwait(false);
+        var programs = await CkanDatastore.ResolveAsync(ctx.Http, ProgramsPackageId, ProgramsResourceName, ct).ConfigureAwait(false);
+        var marker = RunMarker(programs.Marker, ctx.Clock.UtcNow);
+        if (ctx.Http.StoredMarker(ProgramsMarker) == marker) throw new SourceUnchangedException();
 
-        List<TplRow> rows;
-        await using (var response = await ctx.Http.GetAsync(programsUrl, new FetchOptions(Conditional: true), ct).ConfigureAwait(false))
-        {
-            if (response.NotModified) throw new SourceUnchangedException();
-            // About 4 MB, so one deserialise is fine (the 247 MB City file is the one that streams).
-            rows = await JsonSerializer.DeserializeAsync<List<TplRow>>(response.Content, Json.Exact, ct).ConfigureAwait(false) ?? [];
-        }
-
+        // About 6,300 rows in two pages; branches are 112 rows, re-read whenever programs change.
+        var rows = (await CkanDatastore.ReadAllAsync(ctx.Http, programs, ProgramFields, ct).ConfigureAwait(false))
+            .Select(r => r.Deserialize<TplRow>(Json.Exact)!).ToList();
         var branches = await LoadBranchesAsync(ctx.Http, ct).ConfigureAwait(false);
+        ctx.Http.SetMarker(ProgramsMarker, marker);
         var events = Build(rows, branches, ctx.Clock, out var stats);
 
         ctx.Log.Info("TPL feed: {Rows} rows, {Duplicates} duplicate listings, {Passed} passed the audience filter, {Events} events",
@@ -148,39 +169,41 @@ public sealed class TplEventsSource : IEventSource
 
     private static async Task<IReadOnlyDictionary<string, TplBranch>> LoadBranchesAsync(ISourceHttp http, CancellationToken ct)
     {
-        var url = await Ckan.ResolveResourceAsync(http, BranchesPackageId,
-            r => Ckan.IsFormat(r, "GeoJSON") && (r.Name?.Contains("4326", StringComparison.Ordinal) ?? false), ct).ConfigureAwait(false);
-        await using var response = await http.GetAsync(url, null, ct).ConfigureAwait(false);
-        using var doc = await JsonDocument.ParseAsync(response.Content, default, ct).ConfigureAwait(false);
-        return ParseBranches(doc.RootElement);
+        var resource = await CkanDatastore.ResolveAsync(http, BranchesPackageId, BranchesResourceName, ct).ConfigureAwait(false);
+        return ParseBranches(await CkanDatastore.ReadAllAsync(http, resource, BranchFields, ct).ConfigureAwait(false));
     }
 
-    /// <summary>Branches keyed by <see cref="TplMapping.BranchKey"/>. Point geometry is EPSG:4326 [lng, lat].</summary>
-    internal static Dictionary<string, TplBranch> ParseBranches(JsonElement geoJson)
+    /// <summary>
+    /// Branches keyed by <see cref="TplMapping.BranchKey"/>. <c>geometry</c> is GeoJSON text in EPSG:4326,
+    /// e.g. <c>{"coordinates": [[-79.5845, 43.73999]], "type": "MultiPoint"}</c>.
+    /// </summary>
+    internal static Dictionary<string, TplBranch> ParseBranches(IEnumerable<JsonElement> records)
     {
         var result = new Dictionary<string, TplBranch>(StringComparer.Ordinal);
-        if (!geoJson.TryGetProperty("features", out var features) || features.ValueKind != JsonValueKind.Array) return result;
-
-        foreach (var feature in features.EnumerateArray())
+        foreach (var record in records)
         {
-            if (!feature.TryGetProperty("properties", out var p) || p.ValueKind != JsonValueKind.Object) continue;
-            if (Text(p, "BranchName") is not { } name) continue;
-
-            var point = FirstPoint(feature);
-            var branch = new TplBranch(name, Text(p, "Address"), point?.Lat, point?.Lng);
-            result.TryAdd(TplMapping.BranchKey(name), branch);
+            if (Text(record, "BranchName") is not { } name) continue;
+            var point = FirstPoint(Text(record, "geometry"));
+            result.TryAdd(TplMapping.BranchKey(name), new TplBranch(name, Text(record, "Address"), point?.Lat, point?.Lng));
         }
         return result;
     }
 
-    private static (double Lat, double Lng)? FirstPoint(JsonElement feature)
+    private static (double Lat, double Lng)? FirstPoint(string? geometry)
     {
-        if (!feature.TryGetProperty("geometry", out var g) || g.ValueKind != JsonValueKind.Object
-            || !g.TryGetProperty("coordinates", out var c) || c.ValueKind != JsonValueKind.Array) return null;
-        // Point: [lng, lat]; MultiPoint: [[lng, lat], ...]
-        var pair = c.GetArrayLength() > 0 && c[0].ValueKind == JsonValueKind.Array ? c[0] : c;
-        if (pair.GetArrayLength() < 2 || pair[0].ValueKind != JsonValueKind.Number || pair[1].ValueKind != JsonValueKind.Number) return null;
-        return (pair[1].GetDouble(), pair[0].GetDouble());
+        if (geometry is null) return null;
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(geometry); }
+        catch (JsonException) { return null; }
+        using (doc)
+        {
+            var g = doc.RootElement;
+            if (g.ValueKind != JsonValueKind.Object || !g.TryGetProperty("coordinates", out var c) || c.ValueKind != JsonValueKind.Array) return null;
+            // Point: [lng, lat]; MultiPoint: [[lng, lat], ...]
+            var pair = c.GetArrayLength() > 0 && c[0].ValueKind == JsonValueKind.Array ? c[0] : c;
+            if (pair.GetArrayLength() < 2 || pair[0].ValueKind != JsonValueKind.Number || pair[1].ValueKind != JsonValueKind.Number) return null;
+            return (pair[1].GetDouble(), pair[0].GetDouble());
+        }
     }
 
     private static string? Text(JsonElement obj, string name) =>

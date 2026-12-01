@@ -1,5 +1,18 @@
 import { CATEGORIES } from "@/lib/contracts";
-import type { Category, DisplayImage, EventFacts, EventKind, EventStatus, Price, PriceStatus, Slot } from "@/lib/contracts";
+import type {
+  Category,
+  DisplayImage,
+  EventFacts,
+  EventKind,
+  EventStatus,
+  ParkingKind,
+  ParkingLot,
+  Price,
+  PriceStatus,
+  Slot,
+  TransitMode,
+  TransitStop,
+} from "@/lib/contracts";
 
 /**
  * Pure row → contract mappers shared by the read-path modules. The database is the trust
@@ -126,4 +139,96 @@ export function toImage(image: unknown, alt: string | null): DisplayImage | null
   const color = typeof raw.dominant === "string" && /^#[0-9a-f]{6}$/i.test(raw.dominant) ? raw.dominant.toLowerCase() : null;
   const credit = typeof raw.credit === "string" && raw.credit.trim() ? raw.credit.trim() : null;
   return { kind: "event", url, width: dim(raw.width), height: dim(raw.height), color, alt, credit };
+}
+
+/* ---------------------------------------------------------------- M5: travel (v_event_detail) */
+
+const TRANSIT_MODES: readonly TransitMode[] = ["subway", "lrt", "streetcar"];
+const PARKING_KINDS: readonly ParkingKind[] = ["garage", "surface"];
+export const MAX_TRANSIT = 2;
+export const MAX_PARKING = 3;
+const MAX_METRES = 5000;
+
+type Raw = Record<string, unknown>;
+const asObject = (v: unknown): Raw | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : null);
+
+/** A trimmed, non-empty string up to `max` characters, else null. */
+function text(value: unknown, max = 120): string | null {
+  if (typeof value !== "string") return null;
+  const t = value.trim();
+  return t.length > 0 && t.length <= max ? t : null;
+}
+
+/** An integer in [min, max], else null. Accepts numeric strings (numeric/bigint from pg). */
+function intIn(value: unknown, min: number, max: number): number | null {
+  const n = numberOrNull(value);
+  return n !== null && Number.isInteger(n) && n >= min && n <= max ? n : null;
+}
+
+/** A WGS84 point, or null. */
+function point(raw: Raw): { lat: number; lng: number } | null {
+  const lat = numberOrNull(raw.lat);
+  const lng = numberOrNull(raw.lng);
+  return lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+
+/**
+ * v_event_detail.transit → at most 2 stops, rapid (subway/LRT) before streetcar, nearest first.
+ * Unknown modes (GO, bus, anything new), bad distances or points are dropped, never guessed.
+ * null = not known: a missing column (no migration 0006) arrives as undefined, an unloaded
+ * reference as SQL NULL, and a list whose every entry failed validation can't prove "none" either.
+ * Only a real (validated) list, possibly [], says what is nearby.
+ */
+export function toTransit(value: unknown): TransitStop[] | null {
+  if (!Array.isArray(value)) return null;
+  const stops: TransitStop[] = [];
+  for (const entry of value) {
+    const raw = asObject(entry);
+    if (!raw) continue;
+    const name = text(raw.name);
+    const mode = TRANSIT_MODES.includes(raw.mode as TransitMode) ? (raw.mode as TransitMode) : null;
+    const metres = intIn(raw.metres, 0, MAX_METRES);
+    const at = point(raw);
+    if (!name || !mode || metres === null || !at) continue;
+    const routes = stringArray(raw.routes).map((r) => r.trim()).filter((r) => r.length > 0 && r.length <= 80).slice(0, 4);
+    stops.push({ name, mode, routes, metres, ...at });
+  }
+  if (value.length > 0 && stops.length === 0) return null;
+  const rank = (s: TransitStop) => (s.mode === "streetcar" ? 1 : 0);
+  return stops.sort((a, b) => rank(a) - rank(b) || a.metres - b.metres).slice(0, MAX_TRANSIT);
+}
+
+/**
+ * v_event_detail.parking → at most 3 Green P lots, nearest first. Unknown kinds (on-street) and
+ * bad distances or points drop the lot; an out-of-range capacity or peak % drops only that fact.
+ * null = not known, exactly as for toTransit.
+ */
+export function toParking(value: unknown): ParkingLot[] | null {
+  if (!Array.isArray(value)) return null;
+  const lots: ParkingLot[] = [];
+  for (const entry of value) {
+    const raw = asObject(entry);
+    if (!raw) continue;
+    const name = text(raw.name);
+    const kind = PARKING_KINDS.includes(raw.kind as ParkingKind) ? (raw.kind as ParkingKind) : null;
+    const metres = intIn(raw.metres, 0, MAX_METRES);
+    const at = point(raw);
+    if (!name || !kind || metres === null || !at) continue;
+    const period = text(raw.period, 20);
+    const rateAsOf = text(raw.rate_as_of, 10);
+    lots.push({
+      name,
+      number: text(raw.number, 20),
+      kind,
+      capacity: intIn(raw.capacity, 0, 100_000),
+      peakPct: intIn(raw.peak_pct, 0, 100),
+      period: period && /^\d{4} Q[1-4]$/.test(period) ? period : null,
+      rate: text(raw.rate, 80),
+      rateAsOf: rateAsOf && /^\d{4}$/.test(rateAsOf) ? rateAsOf : null,
+      metres,
+      ...at,
+    });
+  }
+  if (value.length > 0 && lots.length === 0) return null;
+  return lots.sort((a, b) => a.metres - b.metres).slice(0, MAX_PARKING);
 }

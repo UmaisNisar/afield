@@ -4,6 +4,8 @@ using Afield.Ingest.Pipeline;
 using Afield.Ingest.Reference;
 using Npgsql;
 
+using Afield.Tests.Sources;
+
 namespace Afield.Tests.Pipeline;
 
 [Collection("postgres")]
@@ -72,50 +74,30 @@ public class CleanupTests : PipelineTest
 [Collection("postgres")]
 public class NeighbourhoodsLoaderTests : PipelineTest
 {
-    private const string GeoJsonUrl = "https://ckan0.cf.opendata.inter.prod-toronto.ca/download/neighbourhoods-4326.geojson";
-
-    private static string PackageShow => System.Text.Json.JsonSerializer.Serialize(new
-    {
-        result = new
-        {
-            resources = new[]
-            {
-                new { name = "Neighbourhoods - historical 140 - 4326.geojson", format = "GeoJSON", url = "https://ckan0.cf.opendata.inter.prod-toronto.ca/download/historical.geojson" },
-                new { name = "Neighbourhoods - 4326.geojson", format = "GeoJSON", url = GeoJsonUrl },
-            },
-        },
-    });
-
     /// <summary>
     /// <paramref name="count"/> 0.01-degree squares in a row from Massey Hall westward, shaped like the
-    /// City file (AREA_SHORT_CODE, AREA_NAME, MultiPolygon).
+    /// City's <c>Neighbourhoods</c> datastore (AREA_SHORT_CODE, AREA_NAME, geometry as GeoJSON text;
+    /// odd rows Polygon, even rows MultiPolygon, as the live table mixes both).
     /// </summary>
-    private static string GeoJson(int count, string firstName) => System.Text.Json.JsonSerializer.Serialize(new
-    {
-        type = "FeatureCollection",
-        features = Enumerable.Range(0, count).Select(i =>
+    private static FakeDatastore Table(int count, string firstName) => FakeDatastore.FromRecords(
+        NeighbourhoodsLoader.PackageId, NeighbourhoodsLoader.ResourceName, "5e6095fc-1bef-4776-887c-28d37f722c51",
+        Enumerable.Range(0, count).Select(i =>
         {
             var x = -79.375 - (i * 0.01);
             double[][] ring = [[x, 43.65], [x - 0.01, 43.65], [x - 0.01, 43.66], [x, 43.66], [x, 43.65]];
-            return new
+            var geometry = i % 2 == 0
+                ? System.Text.Json.JsonSerializer.Serialize(new { type = "MultiPolygon", coordinates = new[] { new[] { ring } } })
+                : System.Text.Json.JsonSerializer.Serialize(new { type = "Polygon", coordinates = new[] { ring } });
+            return new System.Text.Json.Nodes.JsonObject
             {
-                type = "Feature",
-                properties = new Dictionary<string, object?>
-                {
-                    ["_id"] = i + 1,
-                    ["AREA_SHORT_CODE"] = $"{i + 1:D3}",
-                    ["AREA_NAME"] = i == 0 ? firstName : $"Area {i + 1}",
-                },
-                geometry = new { type = "MultiPolygon", coordinates = new[] { new[] { ring } } },
+                ["_id"] = i + 1,
+                ["AREA_SHORT_CODE"] = $"{i + 1:D3}",
+                ["AREA_NAME"] = i == 0 ? firstName : $"Area {i + 1}",
+                ["geometry"] = geometry,
             };
-        }),
-    });
+        }));
 
-    private ServingHttp Serving(int count, string firstName = "Downtown Yonge East") => new(new()
-    {
-        [NeighbourhoodsLoader.PackageShow.ToString()] = PackageShow,
-        [GeoJsonUrl] = GeoJson(count, firstName),
-    });
+    private ServingHttp Serving(int count, string firstName = "Downtown Yonge East") => new(Table(count, firstName));
 
     [Fact]
     public async Task Loads_and_then_updates_neighbourhoods_by_city_code()
@@ -131,11 +113,36 @@ public class NeighbourhoodsLoaderTests : PipelineTest
     }
 
     [Fact]
-    public async Task Refuses_a_file_that_is_clearly_incomplete()
+    public async Task Reads_only_the_current_datastore_through_the_api()
+    {
+        var serving = Serving(158);
+        await new NeighbourhoodsLoader(ConnectionString, serving.Factory, Log).LoadAsync(default);
+
+        // One page, the refresh stamps, then the first and last row checks.
+        Assert.Equal(["package_show", "datastore_search", "resource_show", "datastore_search", "datastore_search"], serving.Requests.Select(u => u.Segments[^1]));
+        Assert.All(serving.Requests, u => Assert.StartsWith(FakeDatastore.ApiPrefix, u.AbsolutePath, StringComparison.Ordinal));
+        Assert.DoesNotContain(serving.Requests, u => u.ToString().Contains("/download/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Refuses_a_table_that_is_clearly_incomplete()
     {
         var loader = new NeighbourhoodsLoader(ConnectionString, Serving(3).Factory, Log);
-        await Assert.ThrowsAsync<InvalidDataException>(() => loader.LoadAsync(default));
+        var e = await Assert.ThrowsAsync<InvalidDataException>(() => loader.LoadAsync(default));
+        Assert.Contains("got 3", e.Message, StringComparison.Ordinal);
         Assert.Equal(0L, await CountAsync("neighbourhoods"));
+    }
+
+    [Fact]
+    public async Task A_short_read_keeps_the_existing_rows()
+    {
+        await new NeighbourhoodsLoader(ConnectionString, Serving(158).Factory, Log).LoadAsync(default);
+        var table = Table(158, "Renamed");
+        table.Total = 160;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => new NeighbourhoodsLoader(ConnectionString, new ServingHttp(table).Factory, Log).LoadAsync(default));
+        Assert.Equal(158L, await CountAsync("neighbourhoods"));
+        Assert.Equal("Downtown Yonge East", await ScalarAsync<string>("SELECT name FROM neighbourhoods WHERE city_code = '001'"));
     }
 
     [Fact]
@@ -155,13 +162,21 @@ public class NeighbourhoodsLoaderTests : PipelineTest
             "SELECT e.neighbourhood_name || '|' || n.name FROM events e JOIN venues v ON v.id = e.venue_id JOIN neighbourhoods n ON n.id = v.neighbourhood_id"));
     }
 
-    /// <summary>A real <see cref="SharedHttp"/> over a handler that serves fixed bodies by URL.</summary>
-    private sealed class ServingHttp(Dictionary<string, string> bodies)
+    /// <summary>A real <see cref="SharedHttp"/> over a handler that serves one fake datastore table.</summary>
+    private sealed class ServingHttp
     {
-        public ISourceHttpFactory Factory { get; } = new SharedHttp(
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, new HttpOptions(1000, RetryDelay: _ => TimeSpan.Zero),
-            new FakeHandler((req, _) => Task.FromResult(bodies.TryGetValue(req.RequestUri!.ToString(), out var body)
-                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) }
-                : new HttpResponseMessage(HttpStatusCode.NotFound))));
+        public ServingHttp(FakeDatastore table) =>
+            Factory = new SharedHttp(
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, new HttpOptions(1000, RetryDelay: _ => TimeSpan.Zero),
+                new FakeHandler((req, _) =>
+                {
+                    lock (Requests) Requests.Add(req.RequestUri!);
+                    return Task.FromResult(table.Respond(req.RequestUri!) is { } body
+                        ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) }
+                        : new HttpResponseMessage(HttpStatusCode.NotFound));
+                }));
+
+        public ISourceHttpFactory Factory { get; }
+        public List<Uri> Requests { get; } = [];
     }
 }

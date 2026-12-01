@@ -110,6 +110,9 @@ internal sealed class FakeHttp : ISourceHttpFactory
 
         public Task<SourceResponse> GetAsync(Uri url, FetchOptions? options = null, CancellationToken ct = default) =>
             throw new NotSupportedException("FakeHttp serves no URLs");
+
+        public string? StoredMarker(string name) => stored.GetValueOrDefault(SourceHttpSession.MarkerKey(name))?.ETag;
+        public void SetMarker(string name, string value) => owner.NextState[SourceHttpSession.MarkerKey(name)] = new HttpValidators(value, null);
     }
 }
 

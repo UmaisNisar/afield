@@ -133,9 +133,10 @@ function Save({ event, onImage }: { event: CardEvent; onImage?: boolean }) {
 
 const where = (c: { venue: string | null; neighbourhood: string | null }) => c.venue ?? c.neighbourhood;
 
-function Line({ children, className }: { children: ReactNode; className?: string }) {
+/** `confidence`: the line states a price fact (a "Free" reason), so it carries its state (DESIGN_SYSTEM §8). */
+function Line({ children, className, confidence }: { children: ReactNode; className?: string; confidence?: "verified" }) {
   return (
-    <span className={`${styles.line} ${className ?? ""}`} data-meta-row="">
+    <span className={`${styles.line} ${className ?? ""}`} data-meta-row="" data-confidence={confidence}>
       {children}
     </span>
   );
@@ -176,6 +177,7 @@ export function FeatureItem({ item }: { item: FeedItem }) {
         href={href(c.id, c.slug)}
         title={c.title}
         eyebrow={explanationText(item, now) ?? undefined}
+      eyebrowConfidence={item.explanation?.term === "price" ? "verified" : undefined}
         meta={
           <>
             <Line>{dotted(when, where(c))}</Line>
@@ -228,7 +230,9 @@ export function StandardItem({ item }: { item: FeedItem }) {
           <>
             {item.explanation ? (
               reason ? (
-                <Line className={styles.reason}>{reason}</Line>
+                <Line className={styles.reason} confidence={item.explanation.term === "price" ? "verified" : undefined}>
+                  {reason}
+                </Line>
               ) : (
                 <Line>
                   <span aria-hidden="true">{" "}</span>

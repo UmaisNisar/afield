@@ -1,7 +1,7 @@
 using System.Text.Json;
-using Afield.Domain;
 using Afield.Ingest.Http;
 using Afield.Ingest.Pipeline;
+using Afield.Sources.Common;
 using Dapper;
 using Microsoft.Extensions.Logging;
 
@@ -9,15 +9,19 @@ namespace Afield.Ingest.Reference;
 
 /// <summary>
 /// <c>reference neighbourhoods</c>: the City's 158 social-planning neighbourhoods (CKAN
-/// <c>neighbourhoods</c>, the EPSG:4326 GeoJSON resource). Properties used, checked against the
-/// live file on 2026-11-30: <c>AREA_SHORT_CODE</c> ("174") → <c>city_code</c>, <c>AREA_NAME</c>
-/// → <c>name</c>; geometry is MultiPolygon. Colloquial <c>display_name</c> overlays are not loaded here.
+/// <c>neighbourhoods</c>, datastore resource <c>Neighbourhoods</c>, not "Neighbourhoods - historical
+/// 140"), read through <c>/api/3/action/datastore_search</c> because the portal's robots.txt disallows
+/// its <c>/download/</c> URLs and allows <c>/api/</c>. Fields used, checked against the live datastore on
+/// 2026-12-01: <c>AREA_SHORT_CODE</c> ("174") → <c>city_code</c>, <c>AREA_NAME</c> → <c>name</c>,
+/// <c>geometry</c> (GeoJSON text, Polygon or MultiPolygon, EPSG:4326) → <c>geom</c>. Colloquial
+/// <c>display_name</c> overlays are not loaded here.
 /// </summary>
 internal sealed class NeighbourhoodsLoader(string connectionString, ISourceHttpFactory http, ILogger log)
 {
     public const string SessionKey = "reference-neighbourhoods";
-    public static readonly Uri PackageShow =
-        new("https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/package_show?id=neighbourhoods");
+    public const string PackageId = "neighbourhoods";
+    public const string ResourceName = "Neighbourhoods";
+    private static readonly string[] Fields = ["AREA_SHORT_CODE", "AREA_NAME", "geometry"];
 
     public static async Task<bool> IsEmptyAsync(string connectionString, CancellationToken ct)
     {
@@ -29,21 +33,18 @@ internal sealed class NeighbourhoodsLoader(string connectionString, ISourceHttpF
     public async Task<int> LoadAsync(CancellationToken ct)
     {
         var session = http.Open(SessionKey, "open_data", new Dictionary<string, HttpValidators>());
-        var resource = await FindGeoJsonAsync(session, ct);
+        var resource = await CkanDatastore.ResolveAsync(session, PackageId, ResourceName, ct);
 
         var rows = new List<(string Code, string Name, string Geometry)>();
-        await using (var response = await session.GetAsync(resource, new FetchOptions(Timeout: TimeSpan.FromMinutes(2), Accept: "application/geo+json, application/json"), ct))
-        using (var doc = await JsonDocument.ParseAsync(response.Content, cancellationToken: ct))
+        foreach (var record in await CkanDatastore.ReadAllAsync(session, resource, Fields, ct))
         {
-            foreach (var feature in doc.RootElement.GetProperty("features").EnumerateArray())
-            {
-                var props = feature.GetProperty("properties");
-                var code = props.GetProperty("AREA_SHORT_CODE").ToString().Trim();
-                var name = props.GetProperty("AREA_NAME").GetString()?.Trim();
-                if (code.Length == 0 || string.IsNullOrEmpty(name))
-                    throw new InvalidDataException("A neighbourhood feature has no AREA_SHORT_CODE or AREA_NAME.");
-                rows.Add((code, name, feature.GetProperty("geometry").GetRawText()));
-            }
+            var code = Text(record, "AREA_SHORT_CODE");
+            var name = Text(record, "AREA_NAME");
+            if (code is null || name is null)
+                throw new InvalidDataException("A neighbourhood row has no AREA_SHORT_CODE or AREA_NAME.");
+            if (Text(record, "geometry") is not { } geometry || !geometry.StartsWith('{'))
+                throw new InvalidDataException($"Neighbourhood {code} has no GeoJSON geometry.");
+            rows.Add((code, name, geometry));
         }
         if (rows.Count < 100)
             throw new InvalidDataException($"Expected the City's 158 neighbourhoods, got {rows.Count}; not loading.");
@@ -63,21 +64,8 @@ internal sealed class NeighbourhoodsLoader(string connectionString, ISourceHttpF
         return rows.Count;
     }
 
-    private static async Task<Uri> FindGeoJsonAsync(ISourceHttp session, CancellationToken ct)
-    {
-        await using var response = await session.GetAsync(PackageShow, ct: ct);
-        using var doc = await JsonDocument.ParseAsync(response.Content, cancellationToken: ct);
-        foreach (var r in doc.RootElement.GetProperty("result").GetProperty("resources").EnumerateArray())
-        {
-            var name = r.GetProperty("name").GetString() ?? "";
-            var format = r.TryGetProperty("format", out var f) ? f.GetString() : null;
-            if (string.Equals(format, "GeoJSON", StringComparison.OrdinalIgnoreCase)
-                && name.Contains("4326", StringComparison.Ordinal)
-                && !name.Contains("historical", StringComparison.OrdinalIgnoreCase)
-                && Uri.TryCreate(r.GetProperty("url").GetString(), UriKind.Absolute, out var url)
-                && url.Scheme == Uri.UriSchemeHttps)
-                return url;
-        }
-        throw new InvalidDataException("CKAN package 'neighbourhoods' has no current EPSG:4326 GeoJSON resource.");
-    }
+    /// <summary>A string, or a number's raw text (a code that turns numeric must not fail the load), trimmed; null when empty.</summary>
+    private static string? Text(JsonElement record, string name) =>
+        record.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number
+            && v.ToString().Trim() is { Length: > 0 } text ? text : null;
 }

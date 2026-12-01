@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Afield.Ingest.Http;
 
-/// <summary>An <see cref="ISourceHttp"/> for one source run, plus the validators to save if it succeeds.</summary>
+/// <summary>An <see cref="ISourceHttp"/> for one source run, plus the validators (and change markers) to save if it succeeds.</summary>
 internal interface ISourceHttpSession : ISourceHttp
 {
     /// <summary>The stored validators with this run's new ones merged in. Saved only on an ok run.</summary>
@@ -85,6 +85,20 @@ internal sealed class SourceHttpSession(
                 foreach (var (k, v) in _fresh) merged[k] = v;
             return merged;
         }
+    }
+
+    /// <summary>
+    /// Markers live in the validators map under <c>marker:&lt;name&gt;</c> (a URL state key never starts
+    /// that way), value in the <c>etag</c> slot, so they are saved by exactly the same ok-run-only rule.
+    /// </summary>
+    internal static string MarkerKey(string name) => "marker:" + name;
+
+    public string? StoredMarker(string name) => stored.TryGetValue(MarkerKey(name), out var v) ? v.ETag : null;
+
+    public void SetMarker(string name, string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        lock (_fresh) _fresh[MarkerKey(name)] = new HttpValidators(value, null);
     }
 
     public async Task<SourceResponse> GetAsync(Uri url, FetchOptions? options = null, CancellationToken ct = default)
@@ -176,7 +190,7 @@ internal sealed class SourceHttpSession(
                 (reason, error) = ($"network error ({e.HttpRequestError})", e);
             }
 
-            if (attempt >= settings.MaxAttempts)
+            if (attempt >= (opts.MaxAttempts ?? settings.MaxAttempts))
             {
                 log.LogWarning("GET {Url} failed after {Attempts} attempts: {Reason}", logUrl, attempt, reason);
                 throw new SourceHttpException($"GET {logUrl} failed after {attempt} attempts: {reason}.", status, error);

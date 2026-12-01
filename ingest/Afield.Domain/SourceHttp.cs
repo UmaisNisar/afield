@@ -15,12 +15,23 @@ public interface ISourceHttp
     /// when the whole source run succeeds, so a failed run can never hide data behind a 304.
     /// </summary>
     Task<SourceResponse> GetAsync(Uri url, FetchOptions? options = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// The change marker set under <paramref name="name"/> in this source's last <b>successful</b> run,
+    /// or null. For feeds with no ETag / Last-Modified (CKAN datastore): the connector compares it with
+    /// the feed's own "last updated" value and throws <see cref="SourceUnchangedException"/> when equal.
+    /// </summary>
+    string? StoredMarker(string name);
+
+    /// <summary>Records this run's marker. Persisted with the validators, so only when the whole source run succeeds.</summary>
+    void SetMarker(string name, string value);
 }
 
 /// <param name="Conditional">Send stored validators and allow a 304.</param>
 /// <param name="Timeout">Whole-request timeout including the body; null = the layer's default (60 s).</param>
 /// <param name="Accept">Accept header; null = <c>application/json</c>.</param>
-public sealed record FetchOptions(bool Conditional = false, TimeSpan? Timeout = null, string? Accept = null);
+/// <param name="MaxAttempts">Total tries for this request; null = the layer's default. 1 = never retried.</param>
+public sealed record FetchOptions(bool Conditional = false, TimeSpan? Timeout = null, string? Accept = null, int? MaxAttempts = null);
 
 /// <summary>
 /// A response. Dispose it: <see cref="Content"/> is the live network stream (not buffered), so a

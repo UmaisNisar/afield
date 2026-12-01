@@ -35,6 +35,14 @@ public class SharedHttpTests
         Assert.Equal(3, handler.Requests.Count);
     }
 
+    [Fact]
+    public async Task A_request_can_ask_for_a_single_attempt()
+    {
+        var handler = new FakeHandler(HttpStatusCode.BadGateway, HttpStatusCode.OK);
+        await Assert.ThrowsAsync<SourceHttpException>(() => Session(handler).GetAsync(Feed, new FetchOptions(MaxAttempts: 1)));
+        Assert.Single(handler.Requests);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.TooManyRequests)]
@@ -102,6 +110,19 @@ public class SharedHttpTests
 
         var state = Assert.Single(session.StateToSave);
         Assert.Equal((Feed.ToString(), "\"v2\""), (state.Key, state.Value.ETag));
+    }
+
+    [Fact]
+    public void Change_markers_are_saved_with_the_validators_and_read_back_next_run()
+    {
+        var session = Session(new FakeHandler(HttpStatusCode.OK));
+        Assert.Null(session.StoredMarker("pkg/table"));
+        session.SetMarker("pkg/table", "id@2026-11-26T20:05:03");
+        Assert.Null(session.StoredMarker("pkg/table")); // only a saved (ok) run's marker counts
+
+        var saved = HttpState.Parse(HttpState.Serialize(session.StateToSave));
+        Assert.Equal("id@2026-11-26T20:05:03", saved["marker:pkg/table"].ETag);
+        Assert.Equal("id@2026-11-26T20:05:03", Session(new FakeHandler(HttpStatusCode.OK), stored: saved).StoredMarker("pkg/table"));
     }
 
     [Fact]

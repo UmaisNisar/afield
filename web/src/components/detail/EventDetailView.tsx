@@ -16,8 +16,11 @@ import { WhenSection } from "./WhenSection";
 import styles from "./Detail.module.css";
 
 /*
- * Event detail, top to bottom per UX_DESIGN §3.2 (M4 adds Getting there: the walk estimate,
- * walking directions and "Show on map"; transit, parking and nearby come later). Every block renders only the facts we hold: a missing field is simply absent.
+ * Event detail, top to bottom per UX_DESIGN §3.2 (Getting there: the walk estimate, walking and
+ * transit directions, "Show on map", the nearest TTC stops and Green P lots; nearby comes later).
+ * Source free text (names, descriptions, credits) is marked data-prose: it is not a travel, parking
+ * or price fact we state, so the confidence audit (e2e/confidence.ts) skips it. Every block
+ * renders only the facts we hold: a missing field is simply absent.
  * Server-rendered; the client islands (hero controls, When, About, the link) work offline once
  * the page is in the service worker's cache.
  */
@@ -103,7 +106,11 @@ export function EventDetailView({ event, renderedAt }: { event: EventDetail; ren
           price: event.price,
         }}
       />
-      {credit ? <p className={`column ${styles.credit}`}>{credit}</p> : null}
+      {credit ? (
+        <p className={`column ${styles.credit}`} data-prose="">
+          {credit}
+        </p>
+      ) : null}
 
       <div className={`column ${styles.body}`}>
         <header className={styles.header}>
@@ -124,7 +131,7 @@ export function EventDetailView({ event, renderedAt }: { event: EventDetail; ren
         />
 
         {event.venue || event.venueAddress || event.neighbourhood ? (
-          <section className={styles.section} aria-labelledby="where-h">
+          <section className={styles.section} aria-labelledby="where-h" data-prose="">
             <h2 id="where-h" className={styles.sectionLabel}>
               Where
             </h2>
@@ -143,7 +150,9 @@ export function EventDetailView({ event, renderedAt }: { event: EventDetail; ren
           </section>
         ) : null}
 
-        {event.lat !== null && event.lng !== null ? <GettingThere eventId={event.id} lat={event.lat} lng={event.lng} /> : null}
+        {event.lat !== null && event.lng !== null ? (
+          <GettingThere eventId={event.id} lat={event.lat} lng={event.lng} transit={event.transit} parking={event.parking} />
+        ) : null}
 
         <section className={styles.section} aria-labelledby="price-h">
           <h2 id="price-h" className={styles.sectionLabel}>
@@ -197,7 +206,7 @@ export function EventDetailView({ event, renderedAt }: { event: EventDetail; ren
         ) : null}
 
         {event.sources.length > 0 || event.verifiedAt ? (
-          <footer className={styles.sources}>
+          <footer className={styles.sources} data-prose="">
             {event.sources.length > 0 ? (
               <p>
                 From{" "}

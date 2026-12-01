@@ -42,7 +42,7 @@ export function AboutSection({ description, summary, summaryProvenance }: AboutS
   if (!description && !shownSummary) return null;
 
   return (
-    <section className={styles.section} aria-labelledby={`${id}-h`}>
+    <section className={styles.section} aria-labelledby={`${id}-h`} data-prose="">
       <h2 id={`${id}-h`} className={styles.sectionLabel}>
         About
       </h2>

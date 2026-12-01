@@ -10,7 +10,9 @@ export function composeFeed(input: RankingInput): Feed {
   return {
     eligible: detailed.eligible,
     thin: detailed.thin,
-    blocks: detailed.blocks.map(({ id, kind, title, presentation, items }) => ({ id, kind, title, presentation, items })),
+    blocks: detailed.blocks.map(({ id, kind, title, presentation, items, cluster }) =>
+      cluster ? { id, kind, title, presentation, items, cluster } : { id, kind, title, presentation, items },
+    ),
   };
 }
 
