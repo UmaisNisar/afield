@@ -32,3 +32,6 @@ data/
 Thumbs.db
 .vs/
 .idea/
+
+# MapLibre worker, copied from node_modules by web/scripts/copy-map-worker.mjs
+web/public/map/vendor/

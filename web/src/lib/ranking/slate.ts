@@ -1,7 +1,7 @@
 import type { Candidate, Horizon, Slot } from "@/lib/contracts";
 import { rankingConfig, type ThemeDefinition } from "./config";
 import { explain } from "./explain";
-import { applyFilters } from "./filters";
+import { applyFilters, isFree } from "./filters";
 import { confidence, nextSlot, scoreCandidate, type ScoreBreakdown, type ScoreContext } from "./score";
 import { jitterFor } from "./seed";
 import type { BlockKind, Bucket, Feed, FeedBlock, FeedItem, Presentation, RankingInput, ScoreTerm } from "./types";
@@ -177,18 +177,21 @@ interface Built {
 
 const NO_DEBUG: BlockDebug = { poolCategories: 0, poolSources: 0, categoryLimit: null, sourceLimit: null };
 
-export function composeFeedDetailed(input: RankingInput): DetailedFeed {
+/**
+ * Eligible = passes the filters (the walk filter only with an origin), not dismissed (even with
+ * personalisation off), has a slot left in the window. Scored and sorted best first; ties by id,
+ * so the same input always gives the same order.
+ */
+export function scoreEligible(input: RankingInput): { scored: Scored[]; c: number } {
   const { now, signals, personalisation, seed } = input;
-  const horizon = input.window.horizon;
-  const nowMs = now.getTime();
+  const origin = input.origin ?? null;
   const windowEnd = Date.parse(input.window.end);
   const c = confidence(signals, personalisation);
-  const ctx: ScoreContext = { horizon, now, windowEnd, signals, personalisation, c };
+  const ctx: ScoreContext = { horizon: input.window.horizon, now, windowEnd, signals, personalisation, c, origin };
 
-  // Eligible: passes filters, not dismissed (even with personalisation off), has a slot left.
   const seen = new Set<string>();
   const scored: Scored[] = [];
-  for (const candidate of applyFilters(input.candidates, input.filters)) {
+  for (const candidate of applyFilters(input.candidates, input.filters, origin)) {
     if (signals.dismissed.has(candidate.id) || seen.has(candidate.id)) continue;
     const slot = nextSlot(candidate, now, windowEnd);
     if (!slot) continue;
@@ -198,6 +201,27 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
     scored.push({ candidate, slot, breakdown, score });
   }
   scored.sort((a, b) => b.score - a.score || (a.candidate.id < b.candidate.id ? -1 : 1));
+  return { scored, c };
+}
+
+/**
+ * A flat list for the map's sheet and its VoiceOver list (plan D8): every eligible candidate,
+ * score-ordered, each with its grounded explanation. No blocks, no caps, no dedup beyond the ids.
+ */
+export function rankList(input: RankingInput): FeedItem[] {
+  const { scored, c } = scoreEligible(input);
+  return scored.map((s) => {
+    const bucket: Bucket = c > 0 && s.breakdown.affinity >= rankingConfig.buckets.familiarMinAffinity ? "familiar" : "quality";
+    const explanation = explain({ candidate: s.candidate, slot: s.slot, bucket, breakdown: s.breakdown }, { now: input.now, c });
+    return { candidate: s.candidate, slot: s.slot, score: s.score, bucket, explanation };
+  });
+}
+
+export function composeFeedDetailed(input: RankingInput): DetailedFeed {
+  const { now } = input;
+  const horizon = input.window.horizon;
+  const nowMs = now.getTime();
+  const { scored, c } = scoreEligible(input);
 
   // Something that started over an hour ago (Today's negative timing) only goes to More.
   const placeable = scored.filter((s) => s.breakdown.terms.timing >= 0);
@@ -227,6 +251,21 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
       const tickets =
         items.length <= cfg.ticketsMax && items.every((s) => Date.parse(s.slot.start) - nowMs <= cfg.ticketsWithinMin * MIN_MS);
       startingSoon = { id: "starting-soon", kind: "starting-soon", title: "Starting soon", presentation: tickets ? "tickets" : "rows", items, debug };
+    }
+  }
+
+  // 2b. Free & nearby (Today, Week; only with an origin): a stated "free" (never unknown) within a
+  //     20-minute estimated walk, closest first. Under three, the block isn't shown.
+  let freeNearby: Built | null = null;
+  if (horizon !== "month" && input.origin) {
+    const cfg = S.freeNearby;
+    const pool = placeable.filter(
+      (s) => isFree(s.candidate.price) && s.breakdown.walkMin !== null && s.breakdown.walkMin <= cfg.maxWalkMin,
+    );
+    const { items, debug } = fillBlock(pool, { target: cfg.target, min: cfg.min, ...caps }, state);
+    if (items.length > 0) {
+      items.sort((a, b) => (a.breakdown.walkMin ?? 0) - (b.breakdown.walkMin ?? 0) || b.score - a.score);
+      freeNearby = { id: "free-nearby", kind: "free-nearby", title: "Free & nearby", presentation: "rows", items, debug };
     }
   }
 
@@ -308,7 +347,7 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
   {
     const cfg = S.wildcard;
     const shown = new Map<string, number>();
-    for (const b of [feature, startingSoon, endingSoon, ...themes, library, planAhead]) {
+    for (const b of [feature, startingSoon, freeNearby, endingSoon, ...themes, library, planAhead]) {
       for (const s of b?.items ?? []) shown.set(s.candidate.category, (shown.get(s.candidate.category) ?? 0) + 1);
     }
     const top = new Set(
@@ -341,7 +380,7 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
     if (items.length > 0) more = { id: "more", kind: "more", title: MORE_TITLE[horizon], presentation: "list", items, debug: NO_DEBUG };
   }
 
-  const ordered = [feature, startingSoon, themes[0], endingSoon, themes[1], library, planAhead, themes[2], ...themes.slice(3), wildcard, more].filter(
+  const ordered = [feature, startingSoon, freeNearby, themes[0], endingSoon, themes[1], library, planAhead, themes[2], ...themes.slice(3), wildcard, more].filter(
     (b): b is Built => b !== null && b !== undefined,
   );
 

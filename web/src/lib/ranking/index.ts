@@ -14,7 +14,8 @@ export function composeFeed(input: RankingInput): Feed {
   };
 }
 
-export { applyFilters, isFree, isUnder25, matchesFilters } from "./filters";
+export { rankList } from "./slate";
+export { applyFilters, isFree, isUnder25, matchesFilters, withinWalk } from "./filters";
 export { explanationText } from "./explain";
 export { feedKey, windowEnded } from "./feed-key";
 export { nextSlot } from "./score";

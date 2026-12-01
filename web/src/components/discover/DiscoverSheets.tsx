@@ -156,13 +156,15 @@ export interface MoreSheetProps {
   onClose(): void;
   onRefresh(): void;
   onPrivacy(): void;
+  /** Opens the LocationSheet: use my location, or pick a "Start from" point. */
+  onLocation(): void;
   refreshing: boolean;
   /** Shown whenever the weather line is (its source's required credit). */
   weatherCredit: string | null;
 }
 
 /** Discover's ⋯: settings is not a destination (UX_DESIGN §2). */
-export function MoreSheet({ open, onClose, onRefresh, onPrivacy, refreshing, weatherCredit }: MoreSheetProps) {
+export function MoreSheet({ open, onClose, onRefresh, onPrivacy, onLocation, refreshing, weatherCredit }: MoreSheetProps) {
   return (
     <Sheet open={open} onClose={onClose} title="More">
       <ul className={styles.menu}>
@@ -172,6 +174,15 @@ export function MoreSheet({ open, onClose, onRefresh, onPrivacy, refreshing, wea
             <span className={styles.menuText}>
               <span>Refresh</span>
               <span className={styles.menuHint}>Fetch the latest listings and reshuffle</span>
+            </span>
+          </button>
+        </li>
+        <li>
+          <button type="button" className={styles.menuItem} onClick={onLocation} aria-haspopup="dialog">
+            <Icon name="locate" size={20} />
+            <span className={styles.menuText}>
+              <span>Starting point</span>
+              <span className={styles.menuHint}>Where walk times are measured from</span>
             </span>
           </button>
         </li>

@@ -22,6 +22,7 @@ import { SearchRow } from "@/components/feed/EventCards";
 import { FeedActionsContext, useFeedActionsValue, type CardEvent } from "@/components/feed/FeedActions";
 import { FeedBlocks, FeedSkeleton, RowsSkeleton } from "@/components/feed/FeedBlocks";
 import { UndoToast } from "@/components/feed/UndoToast";
+import { LocationSheet, type LocationReason } from "@/components/location/LocationSheet";
 import { PrivacySheet } from "@/components/privacy/PrivacySheet";
 import { useCandidates } from "@/lib/client/candidates";
 import { useImpressions } from "@/lib/client/impressions";
@@ -43,6 +44,8 @@ import {
 } from "@/lib/discovery-context";
 import { categoryLabel } from "@/lib/format/labels";
 import { formatClock, formatSlot } from "@/lib/format/time";
+import type { LatLng } from "@/lib/geo/distance";
+import { useOrigin, type Origin } from "@/lib/geo/origin";
 import {
   composeFeed,
   feedKey,
@@ -51,6 +54,7 @@ import {
   matchesFilters,
   nextSlot,
   windowEnded,
+  withinWalk,
   type Feed,
   type FeedFilters,
 } from "@/lib/ranking";
@@ -71,7 +75,14 @@ const STALE_MS = 24 * HOUR_MS;
 const HORIZON_PHRASE: Record<Horizon, string> = { today: "today", week: "this week", month: "this month" };
 const NEXT_HORIZON: Record<Horizon, Horizon | null> = { today: "week", week: "month", month: null };
 
-type SheetKind = "more" | "category" | "neighbourhood" | "card" | "privacy";
+type SheetKind = "more" | "category" | "neighbourhood" | "card" | "privacy" | "location";
+
+/**
+ * A silent fix from an earlier session (permission already granted) usually lands well within
+ * this. The first feed waits for it so it isn't ranked without the origin and then reshuffled;
+ * past this, it ranks without and re-ranks once, when the fix arrives.
+ */
+const ORIGIN_GRACE_MS = 2500;
 
 const subscribeNever = () => () => {};
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -88,28 +99,32 @@ function ago(iso: string, now: Date): string {
   return hours < 72 ? `${hours} h ago` : `${Math.floor(hours / 24)} days ago`;
 }
 
-/** Filters that exist on a search result (price, category, neighbourhood). */
-function searchMatches(r: SearchResult, f: FeedFilters): boolean {
+/** Filters that exist on a search result (price, category, neighbourhood, walk when it has coordinates). */
+function searchMatches(r: SearchResult, f: FeedFilters, origin: LatLng | null): boolean {
   if (f.free && !isFree(r.price)) return false;
   if (f.under25 && !isUnder25(r.price)) return false;
   if (f.categories.length > 0 && !f.categories.includes(r.category)) return false;
   if (f.neighbourhood !== null && r.neighbourhood !== f.neighbourhood) return false;
-  return true;
+  return withinWalk(r.lat !== null && r.lng !== null ? { lat: r.lat, lng: r.lng } : null, f, origin);
 }
 
-function countCategories(pool: readonly Candidate[], filters: FeedFilters): Map<Category, number> {
+function countCategories(pool: readonly Candidate[], filters: FeedFilters, origin: LatLng | null): Map<Category, number> {
   const counts = new Map<Category, number>();
   const f: FeedFilters = { ...filters, categories: [] };
-  for (const c of pool) if (matchesFilters(c, f)) counts.set(c.category, (counts.get(c.category) ?? 0) + 1);
+  for (const c of pool) if (matchesFilters(c, f, origin)) counts.set(c.category, (counts.get(c.category) ?? 0) + 1);
   return counts;
 }
 
 /** Neighbourhoods present in the pool, most events first. */
-function countNeighbourhoods(pool: readonly Candidate[], filters: FeedFilters): Array<{ name: string; count: number }> {
+function countNeighbourhoods(
+  pool: readonly Candidate[],
+  filters: FeedFilters,
+  origin: LatLng | null,
+): Array<{ name: string; count: number }> {
   const counts = new Map<string, number>();
   const f: FeedFilters = { ...filters, neighbourhood: null };
   for (const c of pool) {
-    if (c.neighbourhood && matchesFilters(c, f)) counts.set(c.neighbourhood, (counts.get(c.neighbourhood) ?? 0) + 1);
+    if (c.neighbourhood && matchesFilters(c, f, origin)) counts.set(c.neighbourhood, (counts.get(c.neighbourhood) ?? 0) + 1);
   }
   return [...counts]
     .map(([name, count]) => ({ name, count }))
@@ -205,8 +220,27 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
   const weather = useWeather();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
 
+  // Where walks are measured from. The feed ranks (and labels distances) with a settled origin
+  // and re-ranks only when its key changes: never while a fix is being taken, and there is no
+  // GPS watch, so nothing reshuffles while someone reads.
+  const location = useOrigin();
+  const [settledOrigin, setSettledOrigin] = useState<{ origin: Origin | null } | null>(null);
+  const [graceOver, setGraceOver] = useState(false);
+  const firstLocating = location.ready && location.status === "locating" && settledOrigin === null;
+  useEffect(() => {
+    if (!firstLocating) return;
+    const id = window.setTimeout(() => setGraceOver(true), ORIGIN_GRACE_MS);
+    return () => window.clearTimeout(id);
+  }, [firstLocating]);
+  const canSettle = location.ready && (location.status !== "locating" || (settledOrigin === null && graceOver));
+  if (canSettle && (settledOrigin === null || (settledOrigin.origin?.key ?? null) !== (location.origin?.key ?? null))) {
+    setSettledOrigin({ origin: location.origin });
+  }
+  const origin = settledOrigin?.origin ?? null;
+  const originPoint = origin?.point ?? null;
+
   // Rank only once everything on the device has loaded, or the first feed reshuffles.
-  const deviceReady = privacy.ready && device.ready && signalsReady && saves.ready;
+  const deviceReady = privacy.ready && device.ready && signalsReady && saves.ready && settledOrigin !== null;
   const data = candidates.data;
   // The payload's window has ended (e.g. offline at 06:00 with last night's Today): it describes
   // nothing that is still on, so it is never ranked into a false "nothing on" state.
@@ -220,6 +254,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
           seed: device.seed,
           personalisation: privacy.personalisation,
           now,
+          origin: origin?.key ?? null,
         })
       : null;
 
@@ -238,6 +273,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
         saved: new Set(saves.saved.map((s) => s.id)),
         seed: device.seed,
         personalisation: privacy.personalisation,
+        origin: originPoint,
       }),
     });
   }
@@ -253,8 +289,8 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
     );
   }, [data, expired, summary.dismissed, hidden, now]);
   // Cheap (one pass over at most a few thousand candidates), so not memoised.
-  const categoryCounts = countCategories(pool, filters);
-  const neighbourhoods = countNeighbourhoods(pool, filters);
+  const categoryCounts = countCategories(pool, filters, originPoint);
+  const neighbourhoods = countNeighbourhoods(pool, filters, originPoint);
 
   /* ------------------------------------------------------------ horizon and filters */
 
@@ -276,6 +312,29 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
     update(next);
     recordFilterUse();
   };
+
+  /* ------------------------------------------------------------ location */
+
+  const [locationReason, setLocationReason] = useState<LocationReason>("walk");
+  const openLocation = (reason: LocationReason) => {
+    setLocationReason(reason);
+    setSheet("location");
+  };
+  const walkOn = context.filters.includes("walk");
+  // The walk filter narrows only with an origin, so the chip reads as on only then.
+  const walkActive = walkOn && origin !== null;
+
+  // "Near me": with an origin it is a plain toggle. Without one, the first tap asks where from
+  // (the location pre-prompt or a start point) and doesn't filter until there is an answer.
+  const onWalkChip = () => {
+    if (origin) changeFilters(toggleFilter(context, "walk"));
+    else openLocation("walk");
+  };
+  const onLocationReady = () => {
+    if (locationReason === "walk" && !walkOn) changeFilters(toggleFilter(context, "walk"));
+  };
+  const originLabel =
+    origin?.source === "start" ? `from ${origin.label}` : !origin && location.status === "outside" ? "Browsing Toronto" : null;
 
   /* ------------------------------------------------------------ search */
 
@@ -327,7 +386,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
     }
   };
 
-  const results = search.results.filter((r) => searchMatches(r, filters));
+  const results = search.results.filter((r) => searchMatches(r, filters, originPoint));
 
   /* ------------------------------------------------------------ card actions */
 
@@ -375,13 +434,15 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
     openMenu,
     dismiss,
     track,
+    origin,
   });
 
   /* ------------------------------------------------------------ render */
 
   const title = contextualTitle(context.horizon, now);
   const phrase = HORIZON_PHRASE[context.horizon];
-  const filtered = hasFilters(context);
+  // Without an origin "f=walk" narrows nothing (and its chip reads as off), so it isn't a filter here.
+  const filtered = hasFilters(context, origin !== null);
   const nextHorizon = NEXT_HORIZON[context.horizon];
   const showOffline = candidates.offline && data !== null;
   const stale = data?.dataAsOf && now.getTime() - Date.parse(data.dataAsOf) > STALE_MS ? data.dataAsOf : null;
@@ -612,6 +673,18 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
                     {weather.text}
                   </span>
                 ) : null}
+                {originLabel && !showOffline ? (
+                  <button
+                    type="button"
+                    className={styles.origin}
+                    data-testid="origin-label"
+                    aria-haspopup="dialog"
+                    aria-label={`Walk times ${originLabel === "Browsing Toronto" ? "hidden: browsing Toronto" : originLabel}. Change starting point`}
+                    onClick={() => openLocation("locate")}
+                  >
+                    {originLabel}
+                  </button>
+                ) : null}
                 <div className={styles.actions}>
                   <CircleButton ref={searchButtonRef} icon="search" label="Search" onClick={openSearch} />
                   <CircleButton
@@ -634,6 +707,14 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
           <div role="group" aria-label="Filters" className={styles.chips}>
             <Chip pressed={context.filters.includes("free")} onClick={() => changeFilters(toggleFilter(context, "free"))}>
               Free
+            </Chip>
+            <Chip
+              pressed={walkActive}
+              aria-haspopup={origin ? undefined : "dialog"}
+              aria-describedby={`${PANEL_ID}-walk-hint`}
+              onClick={onWalkChip}
+            >
+              Near me
             </Chip>
             <Chip
               pressed={context.filters.includes("under25")}
@@ -695,6 +776,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
         onClose={() => setSheet(null)}
         onRefresh={refresh}
         onPrivacy={() => setSheet("privacy")}
+        onLocation={() => openLocation("locate")}
         refreshing={candidates.state === "loading"}
         weatherCredit={weather?.attribution ?? null}
       />
@@ -725,6 +807,17 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
         }}
       />
       <PrivacySheet open={sheet === "privacy"} onClose={() => setSheet(null)} />
+      <LocationSheet
+        open={sheet === "location"}
+        onClose={() => setSheet(null)}
+        reason={locationReason}
+        onReady={onLocationReady}
+      />
+      <span id={`${PANEL_ID}-walk-hint`} hidden>
+        {origin
+          ? `Within a ${context.walkThreshold}-minute walk from ${origin.source === "start" ? origin.label : "where you are"}`
+          : "Asks where you’re starting from first"}
+      </span>
       <UndoToast
         id={undo?.id ?? null}
         message={undo ? `Hidden: ${undo.event.title}` : ""}

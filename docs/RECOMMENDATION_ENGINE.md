@@ -62,6 +62,19 @@ bucket allocation, adjacency graph, subcategory/time/price/distance profiles and
 Library-only theme carousels are skipped (the "At the library" block holds them), and a theme or
 block caps one source at 50 % when alternatives exist.
 
+**What M4 adds** (2026-11-30): with an origin (a GPS fix or a chosen start point, see
+`MAP_AND_LOCATION.md` §2), `proximity = exp(−walk_min / 25) × 0.8` from the walk estimate. Without
+one, `centrality = 0.2 × exp(−km from Union Station / 8)` (2 km → 0.78, 8 km → 0.37, 20 km →
+0.08 before the weight): a weak nudge towards where transit converges, never used as an
+explanation. The feed re-ranks only when the origin's key changes (no GPS watch, so nothing
+reshuffles while reading). New: the walkable filter (`f=walk`, `w` = 10/20/30 min, ignored
+without an origin), the "Free & nearby" block (Today and Week, needs an origin, stated-free only,
+≤ 20 min walk, ≥ 3 items, rows closest first), the explanation facts "≈ 8 min walk" / "Around the
+corner" (≤ 3 min), and `rankList` (flat, filtered, score-ordered, explained) for the map's list. A walk is **never** a card's reason:
+it always renders as the estimated walk label ("≈ 8 min walk", estimated style), because a reason
+line can't carry the confidence styling (hard rule 1). The table below still lists the old
+proximity phrasing as a later option.
+
 ## 3. Profile dimensions
 
 All are bounded and coarse. None infer sensitive attributes (no religion, health, ethnicity or

@@ -269,3 +269,20 @@ test("⋯ opens More: Refresh reshuffles quietly, Privacy opens the privacy shee
   await expect(page.getByRole("dialog", { name: "Privacy" })).toBeVisible();
   await expect(more).toBeHidden();
 });
+
+test("no sideways page scroll on a phone, at 320, 375 and 390 px, on every horizon and Saved", async ({ browser }) => {
+  test.setTimeout(120_000);
+  for (const width of [320, 375, 390]) {
+    // isMobile: a too-wide page makes mobile Chromium widen the layout viewport, like iOS Safari.
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    for (const path of ["/", "/?h=week", "/?h=month", "/saved"]) {
+      await page.goto(path);
+      if (path !== "/saved") await expect(page.locator("#discover-feed [data-block]").first()).toBeVisible({ timeout: 15_000 });
+      const wide = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+      expect(wide, `${width} px ${path}`).toEqual({ scroll: width, inner: width });
+    }
+    await ctx.close();
+  }
+});
+

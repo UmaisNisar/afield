@@ -48,7 +48,14 @@
 
 .stack {
   display: grid;
+  /* minmax(0, …): card meta lines never wrap (they ellipsise), and an auto column would grow to
+     their full width and push the page sideways on a phone. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-6);
+}
+
+.stack > li {
+  min-width: 0;
 }
 
 /* Horizontal scroll-snap carousel, full-bleed to the screen edges, cards at 72 % of that width. */

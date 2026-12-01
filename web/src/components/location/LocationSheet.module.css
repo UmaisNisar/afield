@@ -1,0 +1,177 @@
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+.lead {
+  color: var(--ink);
+}
+
+.locate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.prePrompt {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  color: var(--ink-2);
+}
+
+.locateButton {
+  align-self: flex-start;
+  min-width: 15rem; /* the widest label ("Update my location") fits, so the button never resizes */
+}
+
+/*
+ * Fixed height for the longest message (denied, four lines at 390 px). Every state renders in the
+ * same box, so the picker below never moves; a longer message scrolls inside it.
+ */
+.status {
+  height: calc(4 * var(--t-meta-line));
+  overflow-y: auto;
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  color: var(--ink-2);
+}
+
+.strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.inline {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--rule);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--hit);
+}
+
+.heading {
+  font-size: var(--t-card-size);
+  line-height: var(--t-card-line);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.clear {
+  min-height: var(--hit);
+  padding: 0 var(--s-2);
+  margin-right: calc(-1 * var(--s-2));
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: var(--hit);
+  padding-left: var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--paper-sunk);
+  color: var(--ink-2);
+}
+
+.field:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.field > svg {
+  flex: none;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--s-3) 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--t-card-size); /* ≥ 16 px so iOS doesn't zoom */
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.input:focus,
+.input:focus-visible {
+  outline: none;
+}
+
+.options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 48px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.option:active {
+  background: var(--press-overlay);
+}
+
+.radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink); /* selected states use ink, never the accent */
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.current {
+  flex: none;
+  display: inline-flex;
+  color: var(--ink);
+}
+
+.note {
+  margin-top: var(--s-2);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  color: var(--ink-3);
+}

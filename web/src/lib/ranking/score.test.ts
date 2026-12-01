@@ -142,7 +142,9 @@ describe("scoreCandidate", () => {
     expect(b.terms.novelty).toBeCloseTo(0.3);
     expect(b.terms.timing).toBeCloseTo(0.8);
     expect(b.terms.relevance).toBe(0);
-    expect(b.total).toBeCloseTo(0.72 + 0.2 + 0.3 + 0.8);
+    expect(b.terms.proximity).toBe(0); // no origin
+    expect(b.terms.centrality).toBeGreaterThan(0);
+    expect(b.total).toBeCloseTo(0.72 + 0.2 + 0.3 + 0.8 + b.terms.centrality);
   });
 
   it("relevance is c × affinity, and zero at cold start", () => {
