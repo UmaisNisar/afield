@@ -120,6 +120,12 @@ test("the audit fails on a mis-stated or unqualified fact", async ({ page, reque
   const d = await pickDetail(request, (x) => (x.parking?.length ?? 0) > 0);
   await page.goto(path(d));
   await expect(getting(page)).toBeVisible();
+  // Plant only once this section has settled on the client. Until the device state loads, React
+  // can still replace the section's DOM, dropping a planted fact before the audit runs: it failed
+  // on CI (PR #4, 2026-12-01), and a 6x CPU-throttled probe dropped it 3 times out of 3 without this
+  // wait. The walk row renders only after that load ("Set where..." or the walk line), so wait for it.
+  await settle(page);
+  await page.locator("[data-testid='detail-walk-set'], [data-testid='detail-walk']").first().waitFor();
   await page.evaluate(() => {
     const p = document.createElement("p");
     p.innerHTML = '<span data-confidence="verified">≈ 5 min walk</span>';
