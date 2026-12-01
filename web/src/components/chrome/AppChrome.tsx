@@ -74,6 +74,11 @@ function Capsule({ search }: { search: string }) {
 
 /** Reads the live query string; needs Suspense so static pages can prerender the plain capsule. */
 function CapsuleWithContext() {
+  // Marks the document once the live capsule has replaced the static fallback (tests wait on it
+  // before measuring the chrome, so they never measure a node that is about to be swapped).
+  useEffect(() => {
+    document.documentElement.dataset.chrome = "ready";
+  }, []);
   return <Capsule search={useSearchParams().toString()} />;
 }
 

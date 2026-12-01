@@ -105,7 +105,7 @@ afield/
 | Styling | CSS custom properties (tokens) + CSS Modules, no UI kit | The brief requires a custom design. Tailwind is optional later, but tokens come first. |
 | Sheets and gestures | **Changed in M1:** our own `Sheet` built on the native `<dialog>` element (inert background, Escape, focus return, swipe down on the handle). No `vaul` dependency. The map's 3-detent sheet will be a separate component in M4. | Fewer dependencies and native accessibility. iOS Safari's close animation is instant (no `allow-discrete` support); the open animation runs. |
 | Map | MapLibre GL JS v5 + OpenFreeMap vector tiles, with a warm style JSON in the repo and the tile URL in config | Keyless, unlimited, commercial OK. Fallback: Protomaps Toronto PMTiles on GitHub Pages. |
-| DB driver (web) | `@neondatabase/serverless` (HTTP) | Works in Vercel functions without pooling problems |
+| DB driver (web) | **Changed in M3:** `pg` (node-postgres), server-only, against Neon's **pooled** host as the `afield_web` login | One driver for local Postgres (integration tests, e2e on a real-data fixture) and Neon; `@neondatabase/serverless` needs a WebSocket proxy to talk to a plain local Postgres. The pooler (PgBouncer) absorbs per-invocation connections; responses are CDN-cached so Neon sees few queries. |
 | Ingestion data access | Npgsql + Dapper, raw SQL upserts | Bulk upserts and PostGIS SQL are clearer than an ORM here |
 | Migrations | Plain SQL files applied by a ~50-line runner in `Afield.Ingest` (tracks a `schema_migrations` table) | One source of truth that both halves can read |
 | Geometry | PostGIS `geography(Point,4326)`, `ST_DWithin`, `ST_Covers` (geography has no `ST_Contains`) | |
@@ -120,7 +120,7 @@ afield/
 
 | Route | Returns | Cache |
 |---|---|---|
-| `GET /api/candidates?h=today\|week\|month&f=…` | ≤ 400 compact events `{id, t, cat, sub[], start, end, lat, lng, nbhd, price, img, q, u, setting, …}` with non-personal base scores | CDN 10 min (`s-maxage=600, stale-while-revalidate=3600`) |
+| `GET /api/candidates?h=today\|week\|month` | Every eligible event in the horizon window, one entry per event with its slots in the window (shape: `Candidate` in `web/src/lib/contracts.ts`). **Changed in M3:** no `f=` and no 400 cap: filters run on the device, so one payload per horizon is shared by everyone and filters work offline | CDN 10 min (`s-maxage=600, stale-while-revalidate=3600`) |
 | `GET /api/e/{id}` | Full detail: description, venue, occurrences, parking nearby, transit station, source attribution | CDN 30 min |
 | `POST /api/events/by-ids` | Status refresh for saved ids (≤ 200 ids) | No cache. The body holds only ids. |
 | `GET /api/search?q=` | Title, venue and neighbourhood matches (tsvector + trigram) | CDN 5 min per query |
@@ -130,8 +130,12 @@ afield/
 Map queries reuse `/api/candidates` (the whole of Toronto is small), filtering the viewport
 client-side. If Month candidates grow past ~1,500, add `bbox=` and server-side clustering.
 
-Validation: every query parameter is parsed with a schema (zod), and unknown values are rejected
-with a 400 and a generic message.
+Validation: every query parameter and body is parsed by a small hand-written validator (M3: four
+tiny shapes didn't justify zod), and unknown values are rejected with a 400 and a generic message.
+
+**Horizon windows (M3).** A Toronto *going-out day* ends at 05:00, so late-night events belong to
+"tonight". Today = now → the next 05:00; This week = seven going-out days; This month = thirty.
+One module (`web/src/lib/time/horizon.ts`) serves the server query and the device, DST-safe.
 
 ## 5. Ingestion runtime
 
@@ -168,12 +172,13 @@ with a 400 and a generic message.
   or CLI join `neon_superuser`, so they can't be least-privilege). `afield_owner` is used only by
   the manual `db-migrate` workflow. Secrets live in Actions secrets and
   Vercel env vars, never in the repo.
-- **Input validation:** zod on every route. Ingested HTML is sanitised to plain text, and source
+- **Input validation:** a hand-written validator on every route (§4). Ingested HTML is sanitised to plain text, and source
   URLs are validated as `https:` before rendering as links.
 - **Content Security Policy:** self, plus OpenFreeMap tiles, allowlisted image hosts
   (Ticketmaster CDN, Wikimedia), and the ECCC API (server-side only).
 - **No user data on the server** (`PRIVACY.md`), so there's no auth surface in the MVP.
-  Rate-limit `POST /api/events/by-ids` per IP at the platform edge.
+  `POST /api/events/by-ids` is bounded (≤ 200 ids, ≤ 16 KB body, one indexed query, `no-store`).
+  **Not done yet:** a per-IP edge rate limit on it (Vercel firewall rule); M8 launch checklist.
 
 ## 7. Images (constrained by rights, see `DESIGN_SYSTEM.md` §7)
 
@@ -197,6 +202,16 @@ an event photo. The design treats the poster as a first-class card face, not an 
 | Candidate payload (gz) | ≤ 60 KB per horizon |
 | Ranking on device | ≤ 15 ms for 400 candidates |
 | Interaction to next paint | ≤ 200 ms |
+
+**Measured at M3 (2026-11-30)**, production build, default headless Chromium at 390×844, 4× CPU
+slowdown and a 9 Mbit/s, 150 ms-latency network, real data:
+
+| Metric | Budget | Measured | Status |
+|---|---|---|---|
+| LCP, Discover cold (Today / Week / Month) | ≤ 2.5 s | 1.5 / 1.6–1.8 / 1.85 s (LCP element: the Feature card) | Met |
+| JS on Discover (gz) | ≤ 150 KB | ~166 KB of Discover's own code (~177–184 KB transferred incl. the prefetched Saved route) | **Exception.** All growth is our own code (feed, ranking, stores), no libraries. Lazy-loading the sheets saves only 4–6 KB and breaks their first offline open. Revisit in M8 (route-level splitting, prefetch policy). |
+| Candidate payload (gz) | ≤ 60 KB per horizon | Today 12.7 KB, Week 62.3 KB, Month 141.5 KB (Neon, 1,365 events) | **Week at the line, Month an exception:** month is 79 % library programs; capping it would break device-side filters. Month is fetched only when chosen, CDN- and SW-cached. |
+| Ranking on device | ≤ 15 ms / 400 | ~7–11 ms for 1,500 candidates | Met |
 
 ## 9. Costs and triggers
 

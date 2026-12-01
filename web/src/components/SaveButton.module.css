@@ -34,3 +34,9 @@
     animation: none;
   }
 }
+
+/* Over a scrim (Feature): white glyph; saved stays white-filled, the accent would fail contrast. */
+.onImage,
+.onImage[aria-pressed="true"] {
+  color: #fff;
+}

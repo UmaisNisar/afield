@@ -252,7 +252,8 @@ capped at 400 per horizon and ranked on the device.
 
 ## 8. Read model (the contract with the web tier)
 
-The web tier never touches tables. It reads four views (created in `0004`) through a login role
+The web tier never touches tables. It reads four views (created in `0004`, extended additively in
+`0005` for M3) through a login role
 that is a member of `afield_read`, which has SELECT on these views and on no table. The views run
 with their owner's rights (`security_invoker = false`). **The column lists below are frozen:**
 changing one is a new migration plus the contract tests in both suites
@@ -269,8 +270,13 @@ only when `image->>'status' = 'ok'`, otherwise NULL; `lat`/`lng` are double prec
 `occurrence_id bigint, event_id uuid, slug, title, summary, summary_provenance, category,
 subcategories text[], kind, starts_at, ends_at, effective_ends_at, all_day boolean, hours, lat,
 lng, venue_name, neighbourhood_name, price_status, price_min numeric, price_max numeric, currency
-char(3), image jsonb, quality numeric, uniqueness numeric, attributes jsonb (all of them, for
-on-device ranking), duplicate_group uuid`.
+char(3), image jsonb, quality numeric, uniqueness numeric, attributes jsonb (all of them; the web
+server keeps only `source`/`venue` provenance before anything reaches a device), duplicate_group uuid,
+source_keys text[], last_verified_at, final_ends_at` (the last three added in `0005`).
+- `source_keys`: sorted distinct keys of the event's source records (source diversity in ranking).
+- `final_ends_at`: the latest `effective_ends_at` over **all** the event's occurrences, not just the
+  35 days the view shows, so "Ends Sunday" / "Last chance" are grounded (a monthly series must not
+  look like it ends at day 35).
 `duplicate_group` is set when the event is in a `possible_duplicate` link (either side): the least
 event id among it and its direct partners. It is pairwise, not transitive, so the web should keep
 two rows with the same group out of one block. NULL when unlinked.
@@ -283,7 +289,7 @@ jsonb, sources jsonb, last_verified_at, quality`.
 - `fact_attributes`: only attributes whose `p` is `source` or `venue` (hard rule 5).
 - `occurrences`: `[{starts_at, ends_at, all_day, hours}]`, occurrences that haven't ended, by
   start, at most 60. `[]` when nothing is upcoming.
-- `sources`: `[{name, attribution, url}]`, one per linked source record (`url` is the record's
+- `sources`: `[{key, name, attribution, url}]` (`key` added in `0005`), one per linked source record (`url` is the record's
   `source_url`), most reliable source first.
 
 **`v_event_status`**: every live event, including cancelled and unlisted, for refreshing saves.
@@ -294,5 +300,16 @@ is the source's end (NULL = unknown). Both NULL means nothing upcoming: move the
 **`v_search`**: `scheduled` live events with an occurrence that hasn't ended, with no quality
 threshold (low-quality rows are findable only here).
 `event_id, slug, title, category, venue_name, neighbourhood_name, search tsvector, next_starts_at,
-quality`. Filter with `search @@ websearch_to_tsquery('english', $1)` so the GIN index on
+quality, next_ends_at, next_all_day, kind, price_status, price_min, price_max, currency, lat, lng,
+source_keys` (everything after `quality` added in `0005`). Since `0005` the search vector also
+covers `description` (weight D, after title A, venue and subcategories B, neighbourhood C). Filter with `search @@ websearch_to_tsquery('english', $1)` so the GIN index on
 `events.search` is used.
+
+**Rolling back `0005`** (manual; the comment inside the migration is incomplete, and an applied
+migration can't be edited because the runner checks checksums): `DROP VIEW v_search;
+DROP VIEW v_feed_candidates;` then re-run 0004's `CREATE VIEW` statements for `v_feed_candidates`,
+`v_event_detail` (as `CREATE OR REPLACE`) and `v_search`; drop and re-add `events.search` without the
+description term and recreate `events_search_idx`; re-apply 0004 §6's `REVOKE ALL … FROM
+afield_write` and `GRANT SELECT … TO afield_read`; `DELETE FROM schema_migrations WHERE version = 5`.
+The web tier of M3 needs `0005`, so roll back only together with the web.
+

@@ -1,29 +1,24 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
-import { ButtonLink } from "@/components/Button";
-import { EmptyState } from "@/components/EmptyState";
-import { parseDiscoveryContext, withContext } from "@/lib/discovery-context";
+import { Suspense, useRef } from "react";
+import { SavedList } from "@/components/saved/SavedList";
 import styles from "./saved.module.css";
 
-function BackToDiscover() {
-  return <ButtonLink href={withContext("/", parseDiscoveryContext(useSearchParams()))}>Back to Discover</ButtonLink>;
-}
-
+/**
+ * Saved. Prerendered as a static shell (the service worker precaches it); the list itself comes
+ * from the device after hydration, so it works offline.
+ */
 export function SavedScreen() {
+  const heading = useRef<HTMLHeadingElement>(null);
   return (
     <main className={`column ${styles.screen}`}>
-      <h1 className={`hero-title ${styles.title}`}>Saved</h1>
+      <h1 ref={heading} tabIndex={-1} className={`hero-title ${styles.title}`}>
+        Saved
+      </h1>
       <div className={styles.body}>
-        <EmptyState
-          title="Nothing saved yet"
-          action={
-            <Suspense fallback={<ButtonLink href="/">Back to Discover</ButtonLink>}>
-              <BackToDiscover />
-            </Suspense>
-          }
-        />
+        <Suspense fallback={null}>
+          <SavedList headingRef={heading} />
+        </Suspense>
       </div>
     </main>
   );

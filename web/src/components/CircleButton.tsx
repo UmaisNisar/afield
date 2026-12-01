@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 import { Icon, type IconName } from "./Icon";
 import styles from "./CircleButton.module.css";
 
@@ -8,6 +8,7 @@ export interface CircleButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonE
   label: string;
   /** Glass only when it floats over images or the map (DESIGN_SYSTEM §5). Flat on paper otherwise. */
   glass?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /** A 44 pt round icon button. */

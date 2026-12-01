@@ -35,7 +35,7 @@ tuned by offline replay (§7).
 
 | Signal | Weight | Notes |
 |---|---|---|
-| Impression (≥ 50 % visible ≥ 1 s) | +0.02 | Above 3 impressions with no engagement: −0.05 each ("seen it, not interested") |
+| Impression (≥ 50 % visible ≥ 1 s) | ~~+0.02~~ **0 for affinity (M3)** | **Changed in M3:** impressions drive only novelty and the repetition penalty (≥ 3 unengaged), never category affinity or evidence. Scrolling past 77 % library listings must not read as interest in them, and "Why am I seeing this" must not claim the user saved what they only scrolled past. |
 | Detail view < 5 s | +0.05 | Bounce |
 | Detail view ≥ 15 s or scrolled to Getting there | +0.30 | Meaningful |
 | Map marker → card | +0.10 | |
@@ -54,6 +54,13 @@ tuned by offline replay (§7).
 - *Long-term* profile: half-life 90 days. Someone who reliably saves jazz.
 - Effective affinity = `0.35·short + 0.65·long`, and the short-term share rises when the
   long-term profile has little evidence.
+
+**What M3 implements** (`web/src/lib/ranking`): category affinity only (two half-lives,
+`c = min(1, evidence/25)`), dismiss (hide + venue dampening), novelty and repetition from impressions,
+timing, quality, uniqueness and urgency. Proximity and weather are 0 (no location until M4). The
+bucket allocation, adjacency graph, subcategory/time/price/distance profiles and the bandit are M6.
+Library-only theme carousels are skipped (the "At the library" block holds them), and a theme or
+block caps one source at 50 % when alternatives exist.
 
 ## 3. Profile dimensions
 

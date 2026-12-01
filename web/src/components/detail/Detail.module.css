@@ -1,0 +1,388 @@
+/* Event detail (UX_DESIGN §3.2). Content is flat paper; glass only on the circles over the media. */
+.screen {
+  padding-bottom: var(--chrome-clearance);
+}
+
+/* Full-bleed on phones, capped to the column on wider screens. */
+.hero {
+  position: relative;
+  width: 100%;
+  max-width: calc(var(--column-max) + 2 * var(--gutter));
+  margin-inline: auto;
+}
+
+.media {
+  position: relative;
+  aspect-ratio: 3 / 2; /* reserved box: the image or poster never changes the layout */
+  overflow: hidden;
+  background: var(--paper-sunk);
+  container-type: inline-size;
+}
+
+.media > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.controls {
+  position: absolute;
+  top: calc(var(--safe-top) + var(--s-4));
+  left: calc(var(--safe-left) + var(--s-4));
+  right: calc(var(--safe-right) + var(--s-4));
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.controls > *,
+.controlGroup > * {
+  pointer-events: auto;
+}
+
+.controlGroup {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.circle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: var(--elev-1);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+
+.circle:active {
+  transform: scale(var(--press-scale));
+}
+
+.credit {
+  margin-top: var(--s-2);
+  font-size: var(--t-micro-size);
+  line-height: var(--t-micro-line);
+  color: var(--ink-3);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  padding-top: var(--s-5);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.category {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--t-feature-size);
+  line-height: var(--t-feature-line);
+  font-weight: 600;
+  font-variation-settings: var(--t-feature-axes);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* A quiet inline status: an ink rule, never an alarm colour. */
+.banner {
+  padding: var(--s-3) var(--s-4);
+  border-left: 3px solid var(--ink);
+  background: var(--paper-sunk);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  color: var(--ink-2);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+}
+
+.bannerTitle {
+  font-size: var(--t-card-size);
+  line-height: var(--t-card-line);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--rule);
+}
+
+.sectionLabel {
+  margin-bottom: var(--s-1);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.muted {
+  color: var(--ink-3);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+}
+
+.slots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--hit);
+  border-bottom: 1px solid var(--rule);
+}
+
+.slot:last-child {
+  border-bottom: 0;
+}
+
+.slotText {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.relative {
+  display: inline-block;
+  margin-left: var(--s-2);
+  padding: 0 var(--s-2);
+  border-radius: var(--r-xs);
+  background: var(--marquee); /* fill only: ink text on it (7.8:1) */
+  color: var(--ink);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.slotAction {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  margin-right: calc(-1 * var(--s-3));
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.slotAction:active {
+  background: var(--press-overlay);
+}
+
+.textButton {
+  align-self: flex-start;
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  margin-top: var(--s-2);
+}
+
+.secondary,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--hit);
+  padding: 0 var(--s-5);
+  border-radius: var(--r-pill);
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform var(--d-fast) var(--ease-out);
+}
+
+.secondary {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.primary {
+  width: 100%;
+  min-height: 52px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.secondary:active,
+.primary:active {
+  transform: scale(var(--press-scale));
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sources .textLink {
+  display: inline;
+  min-height: 0;
+  padding-block: 12px; /* keeps a 44 px hit area on an inline link */
+}
+
+.paragraph {
+  color: var(--ink-2);
+}
+
+.paragraph + .paragraph {
+  margin-top: var(--s-3);
+}
+
+.description {
+  position: relative;
+  white-space: pre-line;
+}
+
+/* About 6 lines; a fade hints that there's more. */
+.trimmed {
+  max-height: calc(6 * var(--t-body-line));
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+
+.summary {
+  margin-bottom: var(--s-3);
+}
+
+.summaryLabel {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 600;
+  font-style: italic;
+  color: var(--ink-3);
+}
+
+.facts {
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  gap: var(--s-3);
+  padding-block: var(--s-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.fact:last-child {
+  border-bottom: 0;
+}
+
+.fact dt {
+  color: var(--ink-3);
+}
+
+.fact dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+.cta {
+  padding-top: var(--s-2);
+}
+
+.sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--rule);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  color: var(--ink-3);
+}
+
+/* Loading skeleton: the same boxes as the final layout. */
+.skeletonBar {
+  display: block;
+  height: var(--t-body-line);
+  border-radius: var(--r-xs);
+  background: var(--paper-sunk);
+}
+
+.skeletonTitle {
+  height: calc(2 * var(--t-feature-line));
+  border-radius: var(--r-sm);
+  background: var(--paper-sunk);
+}
+
+/* Not-found and error pages */
+.message {
+  padding-top: calc(var(--safe-top) + var(--s-2) + var(--hit));
+  padding-bottom: var(--chrome-clearance);
+}
+
+.messageTitle {
+  height: var(--t-hero-line);
+  margin-top: var(--s-2);
+}
+
+.messageBody {
+  margin-top: var(--block-gap);
+}
+
+@media (max-width: 359.98px) {
+  .fact {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .circle:active,
+  .secondary:active,
+  .primary:active {
+    transform: none;
+  }
+}

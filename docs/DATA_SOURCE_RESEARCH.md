@@ -78,7 +78,7 @@ block scripted access (AGO, TIFF), but only thinly.
 |---|---|
 | lat/lng | **None.** 109 branch names. Coordinates need a join to dataset `library-branch-general-information` (GeoJSON, EPSG:4326). Whether the branch names match exactly is UNVERIFIED. |
 | Image | 100%, but only 78 distinct URLs (generic category icons on `tpl.bibliocommons.com`). |
-| Price | None. Library programs are usually free (UNVERIFIED per row). |
+| Price | None. Library programs are usually free (UNVERIFIED per row). **Checked 2026-11-30 (M3):** the feed has no price, fee or cost field; tpl.ca describes many program families as free (kids & families, Digital Innovation Hubs, exhibits) but publishes no "all programs are free" statement. Decision: TPL prices stay `unknown` ("Price not listed"), never shown as Free. |
 | Description | **None.** Title only. |
 | Categories | `EventTypes`: Crafts & Hobbies, Arts & Entertainment, Culture, Storytimes, Science & Engineering, Coding & Robotics, Book Clubs, Author Talks & Lectures, Exhibits, and more. `Audiences` skews to children (about 48% of rows are preschool or school-age). |
 | Deep link | `https://tpl.bibliocommons.com/events/{EventID}` returned HTTP 200 when tested. |

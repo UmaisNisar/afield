@@ -5,7 +5,20 @@ import type { ReactNode } from "react";
  * Lucide (ISC licence, https://lucide.dev) so the app ships no icon package. The ✦ is our own
  * glyph on the same grid. Icons are decorative: the button around them carries the label.
  */
-export type IconName = "compass" | "map" | "heart" | "search" | "more" | "locate" | "close" | "sparkle";
+export type IconName =
+  | "compass"
+  | "map"
+  | "heart"
+  | "search"
+  | "more"
+  | "locate"
+  | "close"
+  | "sparkle"
+  | "chevron-down"
+  | "check"
+  | "refresh"
+  | "eye-off"
+  | "shield";
 
 const PATHS: Record<IconName, ReactNode> = {
   compass: (
@@ -50,9 +63,30 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   sparkle: <path d="M12 2.5 13.9 10.1 21.5 12 13.9 13.9 12 21.5 10.1 13.9 2.5 12 10.1 10.1Z" />,
+  "chevron-down": <path d="m6 9 6 6 6-6" />,
+  check: <path d="M20 6 9 17l-5-5" />,
+  refresh: (
+    <>
+      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+      <path d="M8 16H3v5" />
+    </>
+  ),
+  "eye-off": (
+    <>
+      <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+      <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+      <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+      <path d="m2 2 20 20" />
+    </>
+  ),
+  shield: (
+    <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  ),
 };
 
-export function Icon({ name, size = 24, filled = false }: { name: IconName; size?: 20 | 24; filled?: boolean }) {
+export function Icon({ name, size = 24, filled = false }: { name: IconName; size?: 16 | 20 | 24; filled?: boolean }) {
   return (
     <svg
       width={size}

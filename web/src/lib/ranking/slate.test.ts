@@ -1,0 +1,323 @@
+import { describe, expect, it } from "vitest";
+import type { Candidate, Category, SignalEvent } from "@/lib/contracts";
+import { horizonWindow, effectiveEnd } from "@/lib/time/horizon";
+import { makeCandidate, scaledCandidates, weekInput, weekNow, weekReal } from "./__fixtures__/make";
+import { rankingConfig } from "./config";
+import { assertGrounded } from "./__fixtures__/grounding";
+import { matchesFilters } from "./filters";
+import { composeFeed, dailySeed } from "./index";
+import { EMPTY_SIGNALS, summariseSignals } from "./signals";
+import { capCount, composeFeedDetailed, type DetailedFeed } from "./slate";
+import { NO_FILTERS, type BlockKind, type FeedFilters, type RankingInput, type SignalSummary } from "./types";
+
+const TPL = "tpl-events";
+const S = rankingConfig.slate;
+
+const TARGET: Partial<Record<BlockKind, number>> = {
+  "starting-soon": S.startingSoon.target,
+  theme: S.theme.target,
+  library: S.library.target,
+  "ending-soon": S.endingSoon.target,
+  "plan-ahead": S.planAhead.target,
+  wildcard: S.wildcard.target,
+};
+
+function count<T>(items: readonly T[], key: (t: T) => readonly string[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const it of items) for (const k of key(it)) m.set(k, (m.get(k) ?? 0) + 1);
+  return m;
+}
+
+/** Every slate rule, checked against what composeFeed actually produced. */
+function checkFeed(feed: DetailedFeed, input: RankingInput): void {
+  const nowMs = input.now.getTime();
+  const windowEnd = Date.parse(input.window.end);
+  const eligible = input.candidates.filter(
+    (c) =>
+      matchesFilters(c, input.filters) &&
+      !input.signals.dismissed.has(c.id) &&
+      c.slots.some((s) => effectiveEnd(s) > nowMs && Date.parse(s.start) < windowEnd),
+  );
+  expect(feed.eligible).toBe(eligible.length);
+  expect(feed.thin).toBe(eligible.length < 5);
+
+  const all = feed.blocks.flatMap((b) => b.items);
+  const ids = all.map((i) => i.candidate.id);
+  expect(new Set(ids).size).toBe(ids.length); // at most once in the whole feed
+  const groups = all.map((i) => i.candidate.duplicateGroup).filter((g): g is string => g !== null);
+  expect(new Set(groups).size).toBe(groups.length); // one per duplicate group
+  // Nothing eligible is lost, except a second member of a used duplicate group.
+  const placed = new Set(ids);
+  for (const c of eligible) if (!placed.has(c.id)) expect(c.duplicateGroup !== null && groups.includes(c.duplicateGroup)).toBe(true);
+
+  for (const block of feed.blocks) {
+    expect(block.items.length).toBeGreaterThan(0);
+    // A theme never consists only of library programs (that's what "At the library" is for).
+    if (block.kind === "theme") {
+      expect(block.items.every((i) => i.candidate.sources.length === 1 && i.candidate.sources[0] === TPL)).toBe(false);
+    }
+    block.items.forEach((item, index) => {
+      const c = item.candidate;
+      expect(input.signals.dismissed.has(c.id)).toBe(false);
+      expect(matchesFilters(c, input.filters)).toBe(true);
+      // The placement's slot is the first one in the window that hasn't ended.
+      expect(item.slot).toEqual(c.slots.find((s) => effectiveEnd(s) > nowMs && Date.parse(s.start) < windowEnd));
+      const explainable =
+        block.kind === "feature" || block.kind === "wildcard" || (block.presentation === "carousel" && index % 4 === 0);
+      if (!explainable) expect(item.explanation).toBeNull();
+      if (item.explanation) assertGrounded(item, input.now, feed.c);
+    });
+    if (block.kind === "more") continue;
+
+    const target = TARGET[block.kind];
+    if (target) expect(block.items.length).toBeLessThanOrEqual(target);
+    const venueCap = block.kind === "library" ? S.library.venueCap : S.venueCapPerBlock;
+    for (const n of count(block.items, (i) => (i.candidate.venue ? [i.candidate.venue] : [])).values()) expect(n).toBeLessThanOrEqual(venueCap);
+
+    // Share caps: applied wherever the pool had an alternative, counted against the block's full size.
+    const cats = count(block.items, (i) => [i.candidate.category]);
+    const srcs = count(block.items, (i) => i.candidate.sources);
+    const catRule = block.kind !== "theme" && block.kind !== "feature" && block.debug.poolCategories > 1;
+    const srcRule = block.kind !== "library" && block.kind !== "feature" && block.debug.poolSources > 1;
+    if (catRule && target) expect(block.debug.categoryLimit).toBe(block.kind === "wildcard" ? 1 : capCount(target, 0.4));
+    if (srcRule && target) expect(block.debug.sourceLimit).toBe(capCount(target, 0.5));
+    if (block.debug.categoryLimit !== null) for (const n of cats.values()) expect(n).toBeLessThanOrEqual(block.debug.categoryLimit);
+    if (block.debug.sourceLimit !== null) for (const n of srcs.values()) expect(n).toBeLessThanOrEqual(block.debug.sourceLimit);
+    // A full block meets the percentages literally (where ⌊share·target⌋ ≥ 1; the wildcard's 2 is distinct instead).
+    if (target && block.items.length === target) {
+      if (catRule && target * 0.4 >= 1) for (const n of cats.values()) expect(n / target).toBeLessThanOrEqual(0.4);
+      if (srcRule && target * 0.5 >= 1) for (const n of srcs.values()) expect(n / target).toBeLessThanOrEqual(0.5);
+    }
+
+    if (block.kind === "feature") {
+      expect(block.items).toHaveLength(1);
+      expect(block.items[0]!.candidate.duplicateGroup).toBeNull();
+    }
+    if (block.kind === "library") expect(block.items.every((i) => i.candidate.sources.includes(TPL))).toBe(true);
+    if (block.kind === "wildcard") {
+      expect(block.items.every((i) => i.candidate.quality >= 0.6 && i.bucket === "wildcard")).toBe(true);
+      expect(cats.size).toBe(block.items.length);
+    }
+    if (block.kind === "theme" || block.kind === "library" || block.kind === "plan-ahead" || block.kind === "ending-soon") {
+      expect(block.items.length).toBeGreaterThanOrEqual(3);
+    }
+    if (block.kind === "ending-soon") {
+      for (const i of block.items) expect(i.candidate.kind !== "single" && Date.parse(i.candidate.finalEnd) <= windowEnd).toBe(true);
+    }
+    if (block.kind === "plan-ahead") {
+      for (const i of block.items) expect(Date.parse(i.slot.start) - nowMs).toBeGreaterThanOrEqual(3 * 24 * 3600_000);
+    }
+  }
+}
+
+// Synthetic duplicate pairs over the real data: each pair = two City events in one group.
+const city = weekReal.candidates.filter((c) => !c.sources.includes(TPL));
+const withDuplicates: Candidate[] = weekReal.candidates.map((c) => {
+  const i = city.indexOf(c);
+  return i >= 0 && i < 40 ? { ...c, duplicateGroup: `dup-${Math.floor(i / 2)}` } : c;
+});
+
+const FILTERS: [string, FeedFilters][] = [
+  ["none", NO_FILTERS],
+  ["free", { ...NO_FILTERS, free: true }],
+  ["under $25", { ...NO_FILTERS, under25: true }],
+  ["music + stage", { ...NO_FILTERS, categories: ["music-nightlife", "stage-screen"] }],
+  ["learn-make only", { ...NO_FILTERS, categories: ["learn-make"] }],
+  ["Annex", { ...NO_FILTERS, neighbourhood: "Annex" }],
+  ["free + arts", { ...NO_FILTERS, free: true, categories: ["arts-exhibitions"] }],
+];
+const morning = new Date("2026-11-30T15:30:00Z");
+const evening = new Date("2026-11-30T23:30:00Z");
+const HORIZONS: [string, Partial<RankingInput>][] = [
+  ["week", {}],
+  ["today 10:30", { now: morning, window: horizonWindow("today", morning) }],
+  ["today 18:30", { now: evening, window: horizonWindow("today", evening) }],
+  ["month", { window: { ...weekReal.window, horizon: "month" } }],
+];
+
+describe("slate constraints (property checks over the real week)", () => {
+  for (const [hName, h] of HORIZONS) {
+    for (const [fName, filters] of FILTERS) {
+      it(`${hName}, filters ${fName}, 3 seeds`, () => {
+        for (const seed of [1, 7, 20261130]) {
+          const input = weekInput({ ...h, filters, seed, candidates: withDuplicates });
+          checkFeed(composeFeedDetailed(input), input);
+        }
+      });
+    }
+  }
+
+  it("dismissed events never appear, even with personalisation off", () => {
+    const cold = composeFeed(weekInput());
+    const top = cold.blocks.filter((b) => b.kind !== "more").flatMap((b) => b.items.map((i) => i.candidate));
+    const log: SignalEvent[] = top.slice(0, 10).map((c) => ({ type: "dismiss", at: weekNow.getTime(), eventId: c.id, category: c.category, venue: c.venue }));
+    for (const personalisation of [true, false]) {
+      const input = weekInput({ signals: summariseSignals(log, weekNow), personalisation });
+      const feed = composeFeedDetailed(input);
+      checkFeed(feed, input);
+      expect(feed.eligible).toBe(weekReal.candidates.length - 10);
+    }
+  });
+
+  it("is thin below 5 eligible events, and empty without error at 0", () => {
+    const thin = composeFeed(weekInput({ filters: { ...NO_FILTERS, neighbourhood: "Annex", free: true } }));
+    expect(thin.eligible).toBeLessThan(5);
+    expect(thin.thin).toBe(true);
+    const none = composeFeed(weekInput({ candidates: [] }));
+    expect(none).toEqual({ blocks: [], eligible: 0, thin: true });
+  });
+
+  it("Starting soon is Today only, and uses tickets for one or two items within 2 h", () => {
+    expect(composeFeed(weekInput()).blocks.some((b) => b.kind === "starting-soon")).toBe(false);
+    const feed = composeFeed(weekInput({ now: evening, window: horizonWindow("today", evening) }));
+    const soon = feed.blocks.find((b) => b.kind === "starting-soon");
+    expect(soon).toBeDefined();
+    const within2h = soon!.items.every((i) => Date.parse(i.slot.start) - evening.getTime() <= 120 * 60_000);
+    expect(soon!.presentation).toBe(soon!.items.length <= 2 && within2h ? "tickets" : "rows");
+  });
+
+  it("Starting soon never holds an all-day slot that hasn't begun", () => {
+    const late = new Date("2026-12-01T04:00:00Z"); // Mon 23:00 EST
+    const exhibition = makeCandidate({
+      id: "allday-tomorrow",
+      slots: [{ start: "2026-12-01T05:00:00Z", end: null, allDay: true }],
+      finalEnd: "2026-12-02T05:00:00Z",
+    });
+    // Three late gigs (one becomes the Feature); different venues so the venue cap doesn't bite.
+    const gigs = [0, 1, 2].map((i) =>
+      makeCandidate({ venue: `Club ${i}`, slots: [{ start: "2026-12-01T05:00:00Z", end: "2026-12-01T06:00:00Z", allDay: false }] }),
+    );
+    const feed = composeFeed(weekInput({ now: late, window: horizonWindow("today", late), candidates: [exhibition, ...gigs] }));
+    const soon = feed.blocks.find((b) => b.kind === "starting-soon");
+    expect(soon?.items.length).toBe(2);
+    expect(soon!.items.some((i) => i.candidate.id === exhibition.id)).toBe(false);
+    expect(feed.blocks.flatMap((b) => b.items).some((i) => i.candidate.id === exhibition.id)).toBe(true);
+  });
+});
+
+describe("wildcard", () => {
+  // 15 recent saves: c = 0.6, and a strong liking for whatever category they were in.
+  const likes = (category: Category): SignalSummary =>
+    summariseSignals(
+      Array.from({ length: 15 }, (_, i) => ({ type: "save" as const, at: weekNow.getTime() - i * 3600_000, eventId: `p${i}`, category, venue: null })),
+      weekNow,
+    );
+  const wildcardOf = (feed: DetailedFeed) => feed.blocks.find((b) => b.kind === "wildcard");
+
+  it("with c ≥ 0.5 leaves out the categories the person likes, and says 'outside your usual'", () => {
+    const cold = wildcardOf(composeFeedDetailed(weekInput()));
+    expect(cold?.title).toBe("Something different");
+    // Like the category the cold-start wildcard would lead with: it must leave the wildcard.
+    const liked = cold!.items[0]!.candidate.category;
+    const feed = composeFeedDetailed(weekInput({ signals: likes(liked) }));
+    expect(feed.c).toBeGreaterThanOrEqual(0.5);
+    const wild = wildcardOf(feed);
+    expect(wild?.title).toBe("A little outside your usual");
+    expect(wild!.items.length).toBeGreaterThan(0);
+    for (const i of wild!.items) expect(i.candidate.category).not.toBe(liked);
+  });
+
+  it("below c = 0.5 it is 'Something different' and may include any category", () => {
+    const few = summariseSignals([{ type: "save", at: weekNow.getTime(), eventId: "p", category: "family", venue: null }], weekNow);
+    const feed = composeFeedDetailed(weekInput({ signals: few }));
+    expect(feed.c).toBeLessThan(0.5);
+    expect(wildcardOf(feed)?.title).toBe("Something different");
+  });
+});
+
+describe("determinism", () => {
+  it("same seed + same input ⇒ identical feed; another seed may reorder", () => {
+    const a = composeFeed(weekInput({ seed: 42 }));
+    const b = composeFeed(weekInput({ seed: 42, candidates: [...weekReal.candidates].reverse() }));
+    expect(b).toEqual(a);
+    const order = (f: ReturnType<typeof composeFeed>) => f.blocks.flatMap((x) => x.items.map((i) => i.candidate.id)).join();
+    const seeds = [1, 2, 3, 4, 5].map((seed) => order(composeFeed(weekInput({ seed }))));
+    expect(new Set(seeds).size).toBeGreaterThan(1);
+  });
+
+  it("dailySeed is stable within a going-out day and rolls at 05:00 Toronto", () => {
+    const s = (iso: string) => dailySeed("device-salt", new Date(iso));
+    expect(s("2026-11-30T15:00:00Z")).toBe(s("2026-12-01T09:59:00Z")); // Mon 10:00 → Tue 04:59 EST
+    expect(s("2026-12-01T10:00:00Z")).not.toBe(s("2026-12-01T09:59:00Z")); // Tue 05:00
+    expect(dailySeed("other-salt", new Date("2026-11-30T15:00:00Z"))).not.toBe(s("2026-11-30T15:00:00Z"));
+  });
+});
+
+describe("evaluation on the real week (cold start)", () => {
+  const seeds = [1, 2, 3, 99, 2026];
+  it.each(seeds)("seed %i: diverse, library-fair and capped", (seed) => {
+    const input = weekInput({ seed });
+    const feed = composeFeedDetailed(input);
+    checkFeed(feed, input);
+    const curated = feed.blocks.filter((b) => b.kind !== "more");
+    const present = new Set(weekReal.candidates.map((c) => c.category));
+    const shown = new Set(curated.flatMap((b) => b.items.map((i) => i.candidate.category)));
+    expect(present.size).toBe(8);
+    expect(shown.size).toBeGreaterThanOrEqual(5);
+
+    const nonLibrary = curated.filter((b) => b.kind !== "library");
+    for (const b of nonLibrary) {
+      const tpl = b.items.filter((i) => i.candidate.sources.includes(TPL)).length;
+      expect(tpl / b.items.length).toBeLessThanOrEqual(0.5);
+    }
+    const library = feed.blocks.find((b) => b.kind === "library");
+    expect(library?.items.length).toBeGreaterThanOrEqual(3);
+    expect(feed.blocks.filter((b) => b.kind === "theme").length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("a persona who saved 15 music events", () => {
+  const music = (n: number): SignalEvent[] =>
+    Array.from({ length: n }, (_, i) => ({
+      type: "save",
+      at: weekNow.getTime() - i * 3600_000,
+      eventId: `past-music-${i}`, // past events, not in this week's payload
+      category: "music-nightlife",
+      venue: null,
+    }));
+  /** Σ 1/(1+position) over music cards in reading order: higher = music sits earlier. */
+  const musicWeight = (feed: ReturnType<typeof composeFeed>) =>
+    feed.blocks
+      .flatMap((b) => b.items)
+      .reduce((sum, item, pos) => sum + (item.candidate.category === "music-nightlife" ? 1 / (1 + pos) : 0), 0);
+
+  it("moves music up without breaking the category cap", () => {
+    const signals = summariseSignals(music(15), weekNow);
+    const input = weekInput({ signals });
+    const feed = composeFeedDetailed(input);
+    expect(feed.c).toBeCloseTo(0.6);
+    checkFeed(feed, input);
+    expect(musicWeight(feed)).toBeGreaterThan(musicWeight(composeFeed(weekInput())));
+    expect(feed.blocks[0]!.items[0]!.candidate.category).toBe("music-nightlife");
+    const relevance = feed.blocks.flatMap((b) => b.items).filter((i) => i.explanation?.term === "relevance");
+    for (const i of relevance) expect(i.candidate.category).toBe("music-nightlife");
+  });
+
+  it("with c < 0.5 (5 saves) never claims relevance", () => {
+    const feed = composeFeedDetailed(weekInput({ signals: summariseSignals(music(5), weekNow) }));
+    expect(feed.c).toBeLessThan(0.5);
+    expect(feed.blocks.flatMap((b) => b.items).some((i) => i.explanation?.term === "relevance")).toBe(false);
+  });
+
+  it("personalisation off ranks exactly as cold start", () => {
+    const off = composeFeed(weekInput({ signals: summariseSignals(music(15), weekNow), personalisation: false }));
+    expect(off).toEqual(composeFeed(weekInput({ signals: EMPTY_SIGNALS })));
+  });
+});
+
+describe("performance", () => {
+  it("composes 1,500 candidates in well under 100 ms", () => {
+    const input = weekInput({ candidates: scaledCandidates(1500) });
+    composeFeed(input); // warm up
+    const times: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const t0 = performance.now();
+      composeFeed({ ...input, seed: i });
+      times.push(performance.now() - t0);
+    }
+    times.sort((a, b) => a - b);
+    const median = times[2]!;
+    console.info(`composeFeed(1500) median ${median.toFixed(1)} ms, all ${times.map((t) => t.toFixed(1)).join(" / ")}`);
+    expect(median).toBeLessThan(100);
+  });
+});

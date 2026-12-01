@@ -1,0 +1,5 @@
+# CLI deploys upload this folder. Never send local env files (database URLs, CLI tokens):
+# runtime secrets come from Vercel's own environment variables.
+.env*
+test-results
+playwright-report

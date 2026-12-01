@@ -1,0 +1,88 @@
+/* Saved (UX_DESIGN §3.4): one flat list, hairline rows, no containers. */
+.refresh {
+  min-height: var(--t-meta-line); /* reserved even when empty: the list never moves */
+  margin-bottom: var(--s-2);
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  color: var(--ink-3);
+}
+
+.none {
+  margin-top: var(--s-4);
+  color: var(--ink-2);
+}
+
+.day + .day {
+  margin-top: var(--s-6);
+}
+
+.day {
+  margin-top: var(--s-4);
+}
+
+.dayHeading {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A quiet inline status under the meta line ("Cancelled", "Time changed to 8 pm"). */
+.status {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.past {
+  margin-top: var(--s-8);
+}
+
+.pastSummary {
+  display: flex;
+  align-items: center;
+  min-height: var(--hit);
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.skeleton {
+  margin-top: calc(var(--t-meta-line) + var(--s-2) + var(--s-4) + var(--t-meta-line));
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding-block: var(--s-3);
+  border-bottom: 1px solid var(--rule);
+}
+
+.skeletonThumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-sm);
+  background: var(--paper-sunk);
+}
+
+.skeletonLines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.skeletonBar {
+  display: block;
+  height: var(--t-meta-line);
+  border-radius: var(--r-xs);
+  background: var(--paper-sunk);
+}
