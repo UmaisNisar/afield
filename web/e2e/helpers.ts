@@ -45,3 +45,22 @@ export function feedIds(page: Page): Promise<string[]> {
 }
 
 export const chip = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+/** Empty the on-device signal log (IndexedDB `afield` → `signals`). Call on a page that records none. */
+export function clearSignals(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("afield");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains("signals")) return resolve();
+          const tx = db.transaction("signals", "readwrite");
+          tx.objectStore("signals").clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+}

@@ -2,7 +2,7 @@
  * Input and output of the on-device ranker (RECOMMENDATION_ENGINE.md). Part of the M3 contract:
  * the UI renders `Feed`, the ranking library produces it. Pure data, no DOM.
  */
-import type { Candidate, Category, HorizonWindow, SignalEvent, Slot } from "@/lib/contracts";
+import type { Candidate, Category, HorizonWindow, PriceBand, SignalEvent, SlateBucket, Slot, TimeBucket } from "@/lib/contracts";
 import type { LatLng } from "@/lib/geo/distance";
 
 /** Client-side filters over a horizon's candidates (the URL's DiscoveryContext). */
@@ -38,6 +38,40 @@ export interface SignalSummary {
   categoryAffinity: Readonly<Record<Category, number>>;
   /** Weighted interaction total; confidence c = min(1, evidence / 25). */
   evidence: number;
+
+  /* M6 profile dimensions (plan D1): same weights × two half-lives as categories, −1…+1. */
+  /** Sparse: the 24 strongest subcategories only. Absent = 0. */
+  subcategoryAffinity: ReadonlyMap<string, number>;
+  /** Per stated price band. Unknown prices carry no band and teach nothing. */
+  priceAffinity: Readonly<Record<PriceBand, number>>;
+  /** Time of day × weekday/weekend of the slot the person engaged with. */
+  timeAffinity: Readonly<Record<TimeBucket, number>>;
+  /** Sparse: the 10 strongest City neighbourhoods (of venues, never of the person). Absent = 0. */
+  neighbourhoodAffinity: ReadonlyMap<string, number>;
+  /** Σ |weight| × long decay of the signals that carried each dimension: its own evidence. */
+  dimensionEvidence: Readonly<Record<ProfileDimension, number>>;
+  /** Net saves (not later unsaved), long-decayed, per value: what may be called "you save". */
+  saved: SavedTallies;
+  /** Per-bucket bandit counts (plan D5), long-decayed. */
+  bandit: Readonly<Record<SlateBucket, BucketCounts>>;
+}
+
+export type ProfileDimension = "category" | "subcategory" | "price" | "time" | "neighbourhood";
+
+export interface SavedTallies {
+  category: Readonly<Record<Category, number>>;
+  price: Readonly<Record<PriceBand, number>>;
+  time: Readonly<Record<TimeBucket, number>>;
+  neighbourhood: ReadonlyMap<string, number>;
+}
+
+/**
+ * A trial is a session (signals split at 30-minute gaps) in which a card from the bucket was seen;
+ * a success is a session in which one was saved, linked out from or given directions to.
+ */
+export interface BucketCounts {
+  trials: number;
+  successes: number;
 }
 
 export interface RankingInput {
@@ -72,15 +106,18 @@ export type ScoreTerm =
   /** exp(−walk/25) from the origin; 0 without one. */
   | "proximity"
   /** Closeness to downtown, only without an origin (RECOMMENDATION_ENGINE §4). Never explained. */
-  | "centrality";
+  | "centrality"
+  /** M6: price_fit × 0.3·c, the profile's lean for the stated price band. */
+  | "price";
 
 /** A grounded, one-line reason. Its facts come from the same fields the score used. */
 export interface Explanation {
-  term: "timing" | "urgency" | "uniqueness" | "price" | "relevance" | "wildcard";
+  /** "adjacent" (M6): "Close to the … you save" or "A little outside your usual". */
+  term: "timing" | "urgency" | "uniqueness" | "price" | "relevance" | "wildcard" | "adjacent";
   text: string;
 }
 
-export type Bucket = "familiar" | "adjacent" | "wildcard" | "quality";
+export type Bucket = SlateBucket;
 
 export interface FeedItem {
   candidate: Candidate;

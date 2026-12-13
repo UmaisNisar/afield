@@ -3,12 +3,28 @@
  * snapshot (title, venue, slot, price) so Saved works offline and after the event is gone.
  * Only the ids ever leave the device, in the status refresh.
  */
-import type { EventStatus, EventStatusEntry, SavedEvent, Slot } from "@/lib/contracts";
+import type { EventStatus, EventStatusEntry, SavedEvent, SignalEvent, Slot } from "@/lib/contracts";
+import { signalFields } from "@/lib/ranking/profile";
 import { observable } from "./external";
 import { announce, getDb, onStoreChange } from "./idb";
-import { recordSignal, retractSignal } from "./signals-core";
+import { flushSignals, loadSignals, recordSignal, retractSignal, savedFieldsOf } from "./signals-core";
 
 export type SaveSnapshot = Omit<SavedEvent, "savedAt" | "status" | "checkedAt">;
+
+/** The M6 fields a save or unsave signal carries (lib/ranking/profile `signalFields`). */
+export type SaveSignalFields = Pick<SignalEvent, "subcategories" | "priceBand" | "timeBucket" | "neighbourhood" | "bucket">;
+
+/**
+ * The caller's fields when it has the event in hand (a card, the detail page). Otherwise (the
+ * Saved list) the fields of the save being withdrawn, or what the saved copy itself states: its
+ * price, neighbourhood and slot, with no subcategories (a save doesn't keep them).
+ */
+async function fieldsFor(saved: SavedEvent, given: SaveSignalFields | undefined): Promise<SaveSignalFields> {
+  if (given) return given;
+  await loadSignals();
+  await flushSignals(); // a save made moments ago may still be queued
+  return savedFieldsOf(saved.id) ?? signalFields({ subcategories: [], price: saved.price, neighbourhood: saved.neighbourhood }, saved.next);
+}
 
 export interface SavesState {
   ready: boolean;
@@ -80,11 +96,14 @@ async function persist(saved: SavedEvent): Promise<void> {
   announce(["saves"]);
 }
 
-/** Saves (true) or unsaves (false). Every hook sees the change as soon as it is written. */
-export async function toggle(snapshot: SaveSnapshot): Promise<boolean> {
+/**
+ * Saves (true) or unsaves (false). Every hook sees the change as soon as it is written. `fields`:
+ * the signal's M6 fields, from `signalFields(candidate, slot, bucket)` where the caller has them.
+ */
+export async function toggle(snapshot: SaveSnapshot, fields?: SaveSignalFields): Promise<boolean> {
   await loadSaves();
   if (byId.has(snapshot.id)) {
-    await remove(snapshot.id);
+    await remove(snapshot.id, fields);
     return false;
   }
   // Field by field: nothing beyond the SavedEvent shape is kept.
@@ -106,13 +125,13 @@ export async function toggle(snapshot: SaveSnapshot): Promise<boolean> {
   byId.set(saved.id, saved);
   await persist(saved);
   publish();
-  recordSignal({ type: "save", eventId: saved.id, category: saved.category, venue: saved.venue });
+  recordSignal({ type: "save", eventId: saved.id, category: saved.category, venue: saved.venue, ...(await fieldsFor(saved, fields)) });
   warmEventCache(saved);
   return true;
 }
 
 /** Removes a save and returns it (for the undo toast), or null if it wasn't saved. */
-export async function remove(id: string): Promise<SavedEvent | null> {
+export async function remove(id: string, fields?: SaveSignalFields): Promise<SavedEvent | null> {
   await loadSaves();
   const saved = byId.get(id);
   if (!saved) return null;
@@ -120,7 +139,7 @@ export async function remove(id: string): Promise<SavedEvent | null> {
   await (await getDb()).deleteKeys("saves", [id]);
   publish();
   announce(["saves"]);
-  recordSignal({ type: "unsave", eventId: saved.id, category: saved.category, venue: saved.venue });
+  recordSignal({ type: "unsave", eventId: saved.id, category: saved.category, venue: saved.venue, ...(await fieldsFor(saved, fields)) });
   return saved;
 }
 
@@ -131,7 +150,7 @@ export async function restore(saved: SavedEvent): Promise<void> {
   await persist(saved);
   publish();
   if (!(await retractSignal("unsave", saved.id, UNDO_WINDOW_MS))) {
-    recordSignal({ type: "save", eventId: saved.id, category: saved.category, venue: saved.venue });
+    recordSignal({ type: "save", eventId: saved.id, category: saved.category, venue: saved.venue, ...(await fieldsFor(saved, undefined)) });
   }
 }
 

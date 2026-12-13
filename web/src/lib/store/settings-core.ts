@@ -5,6 +5,7 @@
  * never leaves the device), "saves.lastRefresh" (written by saves.ts).
  */
 import { observable } from "./external";
+import { forgetSurprise } from "@/lib/client/surprise-session";
 import { STORES, announce, getDb, onStoreChange } from "./idb";
 
 export interface PrivacyState {
@@ -70,9 +71,14 @@ export async function setPersonalisation(on: boolean): Promise<void> {
   announce(["settings"]);
 }
 
-/** Wipes the interaction log (the profile is folded from it). Saves and settings stay. */
+/**
+ * Wipes the interaction log. The profile, the bandit's counts and "Why am I seeing this" are all
+ * folded from it, so nothing learned survives. Also forgets what the Surprise sheet has shown this
+ * session and drops the set it dealt. Saves and settings stay.
+ */
 export async function resetPersonalisation(): Promise<void> {
   await (await getDb()).clear(["signals"]);
+  forgetSurprise();
   announce(["signals"], true);
 }
 

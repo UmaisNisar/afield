@@ -2,6 +2,34 @@
 
 Quirks and gotchas, newest first. Each line: the fact, then where it came from.
 
+## Personalisation (learned in M6, 2026-12-01)
+- **A threshold of 1 on a decayed count never holds for one event.** A save decays below 1 within
+  milliseconds (90-day half-life), so "≥ 1 decayed save" needs two saves. `describe.savedMin` and
+  `adjacency.savedMin` use 0.5 (one current save from the last 90 days).
+- **Affinity isn't only from what the text names.** A family leans positive from saves later
+  removed (+1.0 − 0.6), page opens (+0.05) and map taps (+0.1) too, so "Why am I seeing this" says
+  "saving" only for current saves, and otherwise "from what you've saved, opened or tapped".
+- **A bandit arm with no data must not be drawn from Beta(1,1)** and blended at another arm's
+  weight: the feed swung 15–80 % familiar with no evidence. Each arm is shrunk by its own trials.
+- **An e2e that loads the feed twice and compares must clear the signal log in between.** On a
+  slow run, cards stay visible ≥ 1 s, impressions are recorded, novelty drops and the second feed
+  legitimately differs (set and order). Reproduced on main with a 2.5 s dwell (3/3). `location.spec.ts`
+  goes via `/saved` (no cards), calls `clearSignals`, then reloads. Under heavy machine load, other
+  tests (axe on Discover, the map pin test) can hit their timeouts: re-run before suspecting code.
+- **The slate's structure alone shows ≥ 4 families**, so the spec's echo-chamber check can't fail.
+  `replay.test.ts` also checks the first 40 of More, which MMR and the wildcard allocation shape.
+- **The medium sheet leaves ~375 px of body at 390 × 844** (480 px minus the handle/header and the
+  body's padding). Three fixed 104 px Surprise cards plus a status line fit; a Shuffle button
+  below them didn't (it sat under the fold), so it lives in the Sheet header's `action` slot.
+- **Playwright's `click()` scrolls a sheet's inner scroll container** to reach the button, so
+  `getBoundingClientRect` reports a shift that isn't one. Geometry checks inside a sheet compare
+  `offsetTop`/`offsetLeft` (`surprise.spec.ts`).
+- **Surprise e2e needs test-only Week events**: its rules depend on the hour (Close by: a start
+  within 4 h; after 22:00 only nightlife). The spec opens the sheet from `/saved`, which embeds no
+  listing, so Week is fetched through `page.route` (with service workers blocked).
+- **Python `open(p, 'w')` on Windows writes CRLF.** The repo's blobs and this worktree are LF
+  (`core.autocrlf=true` hides it in most diffs, but not all). Write with `newline=''` or bytes.
+
 ## Travel reference data (learned in M5, 2026-11-30)
 - **CKAN robots.txt disallows `/dataset/*/resource/*/download/*` for every agent and allows
   `/api/`.** Datasets with a datastore copy can be read through `/api/3/action/datastore_search`

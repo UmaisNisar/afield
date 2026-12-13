@@ -3,11 +3,11 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/Button";
 import { Sheet } from "@/components/Sheet";
-import { categoryLabel } from "@/lib/format/labels";
 import { useOrigin, type LocationStatus } from "@/lib/geo/origin";
 import { usePrivacy } from "@/lib/store/settings";
+import { describeProfile } from "@/lib/ranking/describe";
 import { useSignalSummary, useSignalsReady } from "@/lib/store/signals";
-import { joinWords, topCategories } from "./explain";
+import { whyText } from "./explain";
 import styles from "./PrivacySheet.module.css";
 
 const LICENCE_URL = "https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/";
@@ -20,8 +20,11 @@ function WhyAmISeeingThis({ personalisation }: { personalisation: boolean }) {
   if (!personalisation) {
     return <p className={styles.text}>Personalisation is off, so the feed is ranked by timing and quality, the same for everyone.</p>;
   }
-  const top = topCategories(summary.categoryAffinity, summary.evidence);
-  if (!top) {
+  // Counted (lib/ranking/signals): saves, time spent on an event's page, links and directions
+  // followed. Impressions are not, so this never claims an interest from scrolling alone.
+  const description = describeProfile(summary, personalisation);
+  const text = description ? whyText(description) : null;
+  if (!text) {
     return (
       <p className={styles.text}>
         There isn’t enough to go on yet, so the feed is ranked by timing and quality. As you save events, spend time on
@@ -29,13 +32,9 @@ function WhyAmISeeingThis({ personalisation }: { personalisation: boolean }) {
       </p>
     );
   }
-  // Counted (lib/ranking/signals): saves, time spent on an event's page, and links followed.
-  // Impressions are not, so this never claims an interest from scrolling alone.
   return (
-    <p className={styles.text}>
-      You’ve saved, spent time on or followed links to {joinWords(top.map((c) => categoryLabel(c).toLowerCase()))}{" "}
-      events, so those rank a little higher. Timing and quality still come first, and some picks are deliberately
-      different.
+    <p className={styles.text} data-testid="privacy-why">
+      {text}
     </p>
   );
 }
@@ -139,8 +138,10 @@ export function PrivacySheet({ open, onClose }: PrivacySheetProps) {
               their event ids are sent.
             </li>
             <li>
-              Which events you see, open, save, hide or follow to their source, for 180 days, and that you used search
-              or filters (never what you typed). This orders the feed on your device and is never sent anywhere.
+              Which events you see, open, save, hide, follow to their source or get directions to, with each event’s
+              category, subcategories, price band, time of day and neighbourhood and the part of the feed it was shown
+              in, for 180 days, and that you used search or filters (never what you typed). This orders the feed on your
+              device and is never sent anywhere.
             </li>
             <li>Your personalisation setting and a random number that reshuffles the feed each day.</li>
             <li>Whether location is on, and a starting point if you picked one. Never your position.</li>

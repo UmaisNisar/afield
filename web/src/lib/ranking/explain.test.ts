@@ -4,13 +4,14 @@ import { makeCandidate, weekInput } from "./__fixtures__/make";
 import { explain, explanationText, timingFact, uniquenessFact, urgencyFact, type ExplainInput } from "./explain";
 import { composeFeed } from "./index";
 import type { ScoreBreakdown } from "./score";
+import { summariseSignals } from "./signals";
 import type { Explanation, FeedItem, ScoreTerm } from "./types";
 
 const now = new Date("2026-11-30T20:00:00Z"); // Mon 15:00 EST
 const at = (min: number) => new Date(now.getTime() + min * 60_000).toISOString();
 
 function breakdown(terms: Partial<Record<ScoreTerm, number>>, affinity = 0, walkMin: number | null = null): ScoreBreakdown {
-  const all = { timing: 0, quality: 0, uniqueness: 0, novelty: 0, urgency: 0, relevance: 0, repetition: 0, dampening: 0, proximity: 0, centrality: 0, ...terms };
+  const all = { timing: 0, quality: 0, uniqueness: 0, novelty: 0, urgency: 0, relevance: 0, repetition: 0, dampening: 0, proximity: 0, centrality: 0, price: 0, ...terms };
   return { terms: all, total: Object.values(all).reduce((a, b) => a + b, 0), affinity, walkMin };
 }
 
@@ -123,5 +124,40 @@ describe("explanationText (render time)", () => {
     expect(explanationText(it_, now)).toBe("Ends tomorrow");
     expect(explanationText(it_, new Date("2026-12-01T15:00:00Z"))).toBe("Last chance");
     expect(explanationText(it_, new Date("2026-12-02T04:00:00Z"))).toBeNull();
+  });
+});
+
+describe("M6: the adjacent reason", () => {
+  const profile = (saves: number) =>
+    summariseSignals(
+      [
+        // Long views make music liked on their own; saves are what may be called "you save".
+        ...Array.from({ length: 12 }, (_, i) => ({ type: "view_long" as const, at: now.getTime(), eventId: `v${i}`, category: "music-nightlife" as const, venue: null })),
+        ...Array.from({ length: saves }, (_, i) => ({ type: "save" as const, at: now.getTime(), eventId: `s${i}`, category: "music-nightlife" as const, venue: null })),
+      ],
+      now,
+    );
+  const stage = makeCandidate({ category: "stage-screen", kind: "series", slotCount: 3, slots: [{ start: at(600), end: at(700), allDay: false }] });
+  const adjacent = (): ExplainInput => ({ candidate: stage, slot: stage.slots[0]!, bucket: "adjacent", breakdown: breakdown({ quality: 0.7 }) });
+
+  it("names the neighbour family only when the profile really saves it", () => {
+    expect(explain(adjacent(), { now, c: 1, profile: profile(2) })).toEqual({ term: "adjacent", text: "Close to the music and nightlife you save" });
+    // Liked from long views only: no claim about saving.
+    expect(profile(0).categoryAffinity["music-nightlife"]).toBeGreaterThanOrEqual(0.3);
+    expect(explain(adjacent(), { now, c: 1, profile: profile(0) })).toEqual({ term: "adjacent", text: "A little outside your usual" });
+  });
+
+  it("says nothing about 'your usual' below c = 0.5, without a profile, or off the adjacent bucket", () => {
+    expect(explain(adjacent(), { now, c: 0.4, profile: profile(2) })?.term).not.toBe("adjacent");
+    expect(explain(adjacent(), { now, c: 1 })?.term).not.toBe("adjacent");
+    expect(explain({ ...adjacent(), bucket: "familiar" }, { now, c: 1, profile: profile(2) })?.term).not.toBe("adjacent");
+  });
+
+  it("a grounded block fact still comes first, and the text survives re-rendering", () => {
+    const urgent = makeCandidate({ category: "stage-screen", kind: "series", slotCount: 2, finalEnd: "2026-12-01T03:00:00Z" });
+    const first = explain({ ...adjacent(), candidate: urgent }, { now, c: 1, profile: profile(2), prefer: "urgency" });
+    expect(first?.term).toBe("urgency");
+    const e = explain(adjacent(), { now, c: 1, profile: profile(2) })!;
+    expect(explanationText({ candidate: stage, slot: stage.slots[0]!, score: 1, bucket: "adjacent", explanation: e }, now)).toBe(e.text);
   });
 });

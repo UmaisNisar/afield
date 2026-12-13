@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedEvent, SignalEvent, Slot } from "@/lib/contracts";
-import type { SaveSnapshot } from "./saves-core";
+import type { SaveSignalFields, SaveSnapshot } from "./saves-core";
 
 /** A fresh copy of every store module, as a new page (or tab) would load them. */
 async function freshModules() {
@@ -255,6 +255,87 @@ describe("signals", () => {
     expect(JSON.stringify(stored)).not.toContain("secret");
     expect(Object.keys(stored[0] as object).sort()).toEqual(["at", "category", "eventId", "type", "venue"]);
   });
+
+  it("M6: keeps valid profile fields and the directions / map_select types, and a new page reloads them", async () => {
+    const { signals } = await freshModules();
+    signals.recordSignal({
+      type: "directions",
+      eventId: "e1",
+      category: "music-nightlife",
+      venue: "Massey Hall",
+      subcategories: ["music", "jazz"],
+      priceBand: "under25",
+      timeBucket: "weekend-evening",
+      neighbourhood: "Kensington-Chinatown",
+      bucket: "familiar",
+    });
+    signals.recordSignal({ type: "map_select", eventId: "e2", category: "family", venue: null, priceBand: null, timeBucket: null, neighbourhood: null });
+    await signals.flushSignals();
+
+    const next = await reopen();
+    await next.signals.loadSignals();
+    const log = next.signals.signalLog.get().log;
+    expect(log.map((e) => ({ ...e, at: 0 }))).toEqual([
+      {
+        at: 0,
+        type: "directions",
+        eventId: "e1",
+        category: "music-nightlife",
+        venue: "Massey Hall",
+        subcategories: ["music", "jazz"],
+        priceBand: "under25",
+        timeBucket: "weekend-evening",
+        neighbourhood: "Kensington-Chinatown",
+        bucket: "familiar",
+      },
+      { at: 0, type: "map_select", eventId: "e2", category: "family", venue: null, priceBand: null, timeBucket: null, neighbourhood: null },
+    ]);
+  });
+
+  it("M6: drops unknown values and bounds lists and lengths; search and filter never carry them", async () => {
+    const { idb, signals } = await freshModules();
+    const bad = {
+      type: "view",
+      eventId: "e1",
+      category: "family",
+      venue: null,
+      subcategories: ["a", 7, "", "a", "b", "c", "d", "e", "f", "g", "x".repeat(100)],
+      priceBand: "cheap",
+      timeBucket: "noon",
+      neighbourhood: "N".repeat(300),
+      bucket: "favourite",
+      lat: 43.65,
+    };
+    signals.recordSignal(bad as unknown as Omit<SignalEvent, "at">);
+    signals.recordSignal({ type: "search", eventId: null, category: null, venue: null, subcategories: ["music"], neighbourhood: "Annex", bucket: "wildcard" });
+    await signals.flushSignals();
+    const [view, search] = await (await idb.getDb()).getAll<SignalEvent>("signals");
+    expect(view).toMatchObject({ subcategories: ["a", "b", "c", "d", "e", "f"], neighbourhood: "N".repeat(100) });
+    expect(Object.keys(view as object).sort()).toEqual(["at", "category", "eventId", "neighbourhood", "subcategories", "type", "venue"]);
+    expect(Object.keys(search as object).sort()).toEqual(["at", "category", "eventId", "type", "venue"]);
+  });
+});
+
+describe("M6 save signals", () => {
+  const fields: SaveSignalFields = { subcategories: ["music"], priceBand: "free", timeBucket: "weekday-evening", neighbourhood: "Downtown", bucket: "adjacent" };
+
+  it("a save carries the card's fields; an unsave from the Saved list mirrors them without the bucket", async () => {
+    const { saves, signals } = await freshModules();
+    await saves.toggle(snapshot("a"), fields);
+    await saves.remove("a");
+    await signals.flushSignals();
+    const [save, unsave] = signals.signalLog.get().log;
+    expect(save).toMatchObject({ type: "save", ...fields });
+    expect(unsave).toMatchObject({ type: "unsave", subcategories: ["music"], priceBand: "free", timeBucket: "weekday-evening", neighbourhood: "Downtown" });
+    expect(unsave).not.toHaveProperty("bucket");
+  });
+
+  it("without a card, a save states only what its saved copy holds", async () => {
+    const { saves, signals } = await freshModules();
+    await saves.toggle(snapshot("b", { neighbourhood: "Annex", price: { status: "paid", min: 20, max: 20, currency: "CAD" } }));
+    await signals.flushSignals();
+    expect(signals.signalLog.get().log[0]).toMatchObject({ type: "save", subcategories: [], priceBand: "under25", neighbourhood: "Annex" });
+  });
 });
 
 describe("privacy controls", () => {
@@ -281,6 +362,20 @@ describe("privacy controls", () => {
     expect(saves.savesState.get().saved.map((s) => s.id)).toEqual(["a"]);
     expect(await db.get("settings", "deviceSalt")).toBe(salt);
     expect(await db.get("snapshots", "candidates:today")).toBeDefined();
+  });
+
+  it("Reset personalisation also drops the Surprise set and forgets what it showed", async () => {
+    const { settings } = await seedEverything();
+    const surprise = await import("@/lib/client/surprise-session");
+    const removed: string[] = [];
+    vi.stubGlobal("sessionStorage", { removeItem: (key: string) => removed.push(key), getItem: () => null, setItem: () => {} });
+    const before = surprise.surpriseResets.get();
+    let notified = 0;
+    surprise.surpriseResets.subscribe(() => (notified += 1));
+    await settings.resetPersonalisation();
+    expect(surprise.surpriseResets.get()).toBe(before + 1); // a set dealt before this is redrawn on the next open
+    expect(notified).toBe(1);
+    expect(removed).toContain(surprise.SURPRISE_SHOWN_KEY);
   });
 
   it("Delete everything wipes saves, signals, settings, snapshots, Cache Storage and sessionStorage", async () => {

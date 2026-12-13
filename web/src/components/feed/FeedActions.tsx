@@ -4,6 +4,8 @@ import { createContext, useContext, useMemo } from "react";
 import type { Category, Horizon, Slot } from "@/lib/contracts";
 import type { WalkEstimate } from "@/lib/geo/distance";
 import { walkFrom, type Origin } from "@/lib/geo/origin";
+import type { ImpressionMeta } from "@/lib/client/impressions";
+import type { SignalFields } from "@/lib/ranking/profile";
 import type { SaveSnapshot } from "@/lib/store/saves";
 
 /** What a card needs to know about an event to save it, dismiss it, or record an impression. */
@@ -13,6 +15,8 @@ export interface CardEvent {
   category: Category;
   venue: string | null;
   snapshot: SaveSnapshot;
+  /** M6: what its signals record (`signalFields(candidate, slot, bucket)`). */
+  fields: SignalFields;
 }
 
 export interface FeedActions {
@@ -23,7 +27,7 @@ export interface FeedActions {
   /** Event detail link that carries the DiscoveryContext along (/e/{id}/{slug}?h=week…). */
   href(id: string, slug: string): string;
   isSaved(id: string): boolean;
-  toggleSave(snapshot: SaveSnapshot): void;
+  toggleSave(snapshot: SaveSnapshot, fields?: SignalFields): void;
   /** Long-press, right-click or the context-menu key: the card's action sheet. */
   openMenu(event: CardEvent): void;
   /** The accessible "Not for me" button: dismiss straight away (with undo). */
@@ -91,10 +95,10 @@ export interface FeedActionsInput {
   /** The serialised DiscoveryContext ("" for the default), appended to detail links. */
   contextQuery: string;
   isSaved(id: string): boolean;
-  toggleSave(snapshot: SaveSnapshot): Promise<unknown>;
+  toggleSave(snapshot: SaveSnapshot, fields?: SignalFields): Promise<unknown>;
   openMenu(event: CardEvent): void;
   dismiss(event: CardEvent): void;
-  track(el: Element | null, meta: { eventId: string; category: Category; venue: string | null }): void;
+  track(el: Element | null, meta: ImpressionMeta): void;
   /** Where walks are measured from (the one the feed was ranked with), or null. */
   origin: Origin | null;
 }
@@ -117,11 +121,11 @@ export function useFeedActionsValue({
       horizon,
       href: (id: string, slug: string) => (contextQuery ? `${eventPath(id, slug)}?${contextQuery}` : eventPath(id, slug)),
       isSaved,
-      toggleSave: (snapshot: SaveSnapshot) => void toggleSave(snapshot),
+      toggleSave: (snapshot: SaveSnapshot, fields?: SignalFields) => void toggleSave(snapshot, fields),
       openMenu: (event: CardEvent) => openMenu(event),
       dismiss,
       observe: (event: CardEvent) => (el: Element | null) =>
-        track(el, { eventId: event.id, category: event.category, venue: event.venue }),
+        track(el, { eventId: event.id, category: event.category, venue: event.venue, fields: event.fields }),
       walk: (place: Place | null) =>
         place && typeof place.lat === "number" && typeof place.lng === "number" ? walkFrom(origin, { lat: place.lat, lng: place.lng }) : null,
     }),

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 import { SaveButton } from "@/components/SaveButton";
 import { Toast, type ToastMessage } from "@/components/saved/Toast";
-import type { SaveSnapshot } from "@/lib/store/saves";
+import type { SaveSignalFields, SaveSnapshot } from "@/lib/store/saves";
 import { useSaves } from "@/lib/store/saves";
 import { parseDiscoveryContext, withContext } from "@/lib/discovery-context";
 import { DetailIcon } from "./DetailIcon";
@@ -48,12 +48,14 @@ function BackWithContext() {
 
 export interface DetailHeroProps {
   snapshot: SaveSnapshot;
+  /** M6: the fields a save or unsave from here records (no bucket: the page wasn't ranked). */
+  fields: SaveSignalFields;
   /** The image or poster, already in its reserved 3:2 box. */
   media: ReactNode;
 }
 
 /** The 3:2 media with glass back, save and share circles floating over it (UX_DESIGN §3.2). */
-export function DetailHero({ snapshot, media }: DetailHeroProps) {
+export function DetailHero({ snapshot, fields, media }: DetailHeroProps) {
   const { ready, isSaved, toggle } = useSaves();
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const say = (text: string) => setToast({ id: Date.now(), text });
@@ -92,7 +94,7 @@ export function DetailHero({ snapshot, media }: DetailHeroProps) {
             title={snapshot.title}
             saved={ready && isSaved(snapshot.id)}
             glass
-            onSavedChange={() => void toggle(snapshot)}
+            onSavedChange={() => void toggle(snapshot, fields)}
           />
         </div>
       </div>

@@ -24,4 +24,9 @@ export { nextSlot } from "./score";
 export { EMPTY_SIGNALS, summariseSignals } from "./signals";
 export { dailySeed } from "./seed";
 export { rankingConfig } from "./config";
+// M6
+export { signalFields, priceBand, timeBucket, bucketFor, neighbours, type SignalFields } from "./profile";
+export { surprise, SURPRISE_KINDS, type SurpriseKind, type SurpriseSlot, type SurpriseOptions } from "./surprise";
+export { describeProfile, type ProfileDescription, type Described } from "./describe";
+export { allocate, type Allocation } from "./bandit";
 export * from "./types";

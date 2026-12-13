@@ -101,3 +101,134 @@ describe("summariseSignals", () => {
     expect(summariseSignals(ctx, now)).toEqual(summariseSignals(base, now));
   });
 });
+
+describe("summariseSignals: M6 profile dimensions", () => {
+  const rich = (type: SignalEvent["type"], daysAgo = 0, extra: Partial<SignalEvent> = {}): SignalEvent =>
+    sig(type, daysAgo, { subcategories: ["music", "jazz"], priceBand: "free", timeBucket: "weekday-evening", neighbourhood: "Annex", ...extra });
+
+  it("a pre-M6 entry (category only) folds into category and evidence and nothing else", () => {
+    const s = summariseSignals([sig("save")], now);
+    expect(s.categoryAffinity["music-nightlife"]).toBeCloseTo(squash(1));
+    expect(s.subcategoryAffinity.size).toBe(0);
+    expect(s.neighbourhoodAffinity.size).toBe(0);
+    expect(s.priceAffinity).toEqual(EMPTY_SIGNALS.priceAffinity);
+    expect(s.timeAffinity).toEqual(EMPTY_SIGNALS.timeAffinity);
+    expect(s.dimensionEvidence).toEqual({ category: 1, subcategory: 0, price: 0, time: 0, neighbourhood: 0 });
+    expect(s.bandit).toEqual(EMPTY_SIGNALS.bandit);
+  });
+
+  it("folds every dimension with the same weights and two half-lives as categories", () => {
+    const s = summariseSignals([rich("save", 7), rich("link_out")], now);
+    const expected = squash(0.35 * (0.5 + 1.2) + 0.65 * (Math.pow(0.5, 7 / 90) + 1.2));
+    expect(s.categoryAffinity["music-nightlife"]).toBeCloseTo(expected);
+    expect(s.subcategoryAffinity.get("music")).toBeCloseTo(expected);
+    expect(s.subcategoryAffinity.get("jazz")).toBeCloseTo(expected);
+    expect(s.priceAffinity.free).toBeCloseTo(expected);
+    expect(s.timeAffinity["weekday-evening"]).toBeCloseTo(expected);
+    expect(s.neighbourhoodAffinity.get("Annex")).toBeCloseTo(expected);
+    expect(s.priceAffinity.over60).toBe(0);
+  });
+
+  it("weighs directions +1.00 and map select +0.10, and a dismissal pushes each dimension negative", () => {
+    expect(summariseSignals([rich("directions")], now).evidence).toBeCloseTo(1);
+    expect(summariseSignals([rich("map_select")], now).neighbourhoodAffinity.get("Annex")).toBeCloseTo(squash(0.1));
+    const no = summariseSignals([rich("dismiss")], now);
+    expect(no.priceAffinity.free).toBeCloseTo(squash(-1));
+    expect(no.subcategoryAffinity.get("jazz")).toBeCloseTo(squash(-1));
+  });
+
+  it("impressions never reach any dimension, however many", () => {
+    const s = summariseSignals(Array.from({ length: 300 }, (_, i) => rich("impression", 0, { eventId: `i${i}`, bucket: "wildcard" })), now);
+    expect(s.evidence).toBe(0);
+    expect(s.subcategoryAffinity.size + s.neighbourhoodAffinity.size).toBe(0);
+    expect(s.priceAffinity).toEqual(EMPTY_SIGNALS.priceAffinity);
+    expect(s.timeAffinity).toEqual(EMPTY_SIGNALS.timeAffinity);
+    expect(s.dimensionEvidence).toEqual(EMPTY_SIGNALS.dimensionEvidence);
+  });
+
+  it("keeps only the 24 strongest subcategories and the 10 strongest neighbourhoods", () => {
+    const log = Array.from({ length: 40 }, (_, i) =>
+      rich("save", 0, { eventId: `e${i}`, subcategories: [`sub-${String(i).padStart(2, "0")}`], neighbourhood: `Hood ${i}` }),
+    );
+    log.push(rich("save", 0, { eventId: "x", subcategories: ["sub-39"], neighbourhood: "Hood 39" })); // the strongest
+    const s = summariseSignals(log, now);
+    expect(s.subcategoryAffinity.size).toBe(24);
+    expect(s.neighbourhoodAffinity.size).toBe(10);
+    expect(s.subcategoryAffinity.has("sub-39")).toBe(true);
+    expect(s.neighbourhoodAffinity.has("Hood 39")).toBe(true);
+  });
+
+  it("tallies standing saves per value: an unsave withdraws one; long views never count as saves", () => {
+    const s = summariseSignals([rich("save", 1), rich("unsave"), rich("save", 0, { eventId: "e2" }), rich("view_long", 0, { eventId: "e3", neighbourhood: "Junction" })], now);
+    expect(s.saved.category["music-nightlife"]).toBeCloseTo(1);
+    expect(s.saved.price.free).toBeCloseTo(1);
+    expect(s.saved.time["weekday-evening"]).toBeCloseTo(1);
+    expect(s.saved.neighbourhood.get("Annex")).toBeCloseTo(1);
+    expect(s.saved.neighbourhood.has("Junction")).toBe(false);
+  });
+
+  it("ignores malformed optional fields instead of folding them", () => {
+    const bad = sig("save", 0, { priceBand: "cheap" as never, timeBucket: "noon" as never, subcategories: [""], neighbourhood: "" });
+    const s = summariseSignals([bad], now);
+    expect(s.dimensionEvidence).toEqual({ category: 1, subcategory: 0, price: 0, time: 0, neighbourhood: 0 });
+  });
+});
+
+describe("bandit counts (plan D5)", () => {
+  const MIN = 60_000;
+  const at = (min: number, type: SignalEvent["type"], bucket?: SignalEvent["bucket"], eventId = "e1"): SignalEvent => ({
+    type,
+    at: now.getTime() - 3 * DAY + min * MIN,
+    eventId,
+    category: "music-nightlife",
+    venue: null,
+    ...(bucket ? { bucket } : {}),
+  });
+  const decay3 = Math.pow(0.5, 3 / 90);
+
+  it("one trial per session and bucket seen, one success per session with a save, link out or directions", () => {
+    const log = [
+      at(0, "impression", "familiar"),
+      at(1, "impression", "familiar", "e2"),
+      at(2, "impression", "wildcard", "e3"),
+      at(3, "save", "familiar"),
+      at(4, "link_out", "familiar", "e2"),
+      at(20, "view_long", "wildcard", "e3"), // engagement, but not a bandit success
+    ];
+    const b = summariseSignals(log, now).bandit;
+    expect(b.familiar.trials).toBeCloseTo(decay3);
+    expect(b.familiar.successes).toBeCloseTo(decay3);
+    expect(b.wildcard.trials).toBeCloseTo(decay3);
+    expect(b.wildcard.successes).toBe(0);
+    expect(b.adjacent.trials).toBe(0);
+  });
+
+  it("splits sessions at gaps over 30 minutes; a chain of shorter gaps stays one session", () => {
+    const chain = [at(0, "impression", "adjacent"), at(25, "impression", "adjacent", "e2"), at(50, "directions", "adjacent", "e2")];
+    expect(summariseSignals(chain, now).bandit.adjacent.trials).toBeCloseTo(decay3);
+    const split = [at(0, "impression", "adjacent"), at(31, "impression", "adjacent", "e2"), at(32, "directions", "adjacent", "e2")];
+    const b = summariseSignals(split, now).bandit.adjacent;
+    expect(b.trials).toBeCloseTo(2 * decay3, 2);
+    expect(b.successes).toBeCloseTo(decay3, 2);
+  });
+
+  it("entries without a bucket (pre-M6, Saved, search results) count for nothing", () => {
+    expect(summariseSignals([at(0, "impression"), at(1, "save")], now).bandit).toEqual(EMPTY_SIGNALS.bandit);
+  });
+
+  it("a success on the event's page (no bucket) counts for the bucket that event was shown in, that session only", () => {
+    const log = [
+      at(0, "impression", "wildcard", "e1"),
+      at(1, "impression", "familiar", "e2"),
+      at(2, "view", undefined, "e1"),
+      at(3, "link_out", undefined, "e1"), // from the detail page
+      at(4, "directions", undefined, "e9"), // never shown this session: nothing
+    ];
+    const b = summariseSignals(log, now).bandit;
+    expect(b.wildcard.successes).toBeCloseTo(decay3);
+    expect(b.familiar.successes).toBe(0);
+    // The next session: the earlier impression no longer grounds it.
+    const later = summariseSignals([at(0, "impression", "adjacent", "e1"), at(40, "save", undefined, "e1")], now).bandit;
+    expect(later.adjacent.successes).toBe(0);
+  });
+});

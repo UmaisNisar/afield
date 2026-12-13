@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { Candidate, CandidatesResponse } from "../src/lib/contracts";
 import { coarsen, walkMinutes, type LatLng } from "../src/lib/geo/distance";
-import { box, capsule, chip, feedIds, feedOrThin, feedReady, settle } from "./helpers";
+import { box, capsule, chip, clearSignals, feedIds, feedOrThin, feedReady, settle } from "./helpers";
 
 /*
  * Location (MAP_AND_LOCATION §2–3, PRIVACY): asked only on a tap, coarsened, memory only, never
@@ -125,6 +125,11 @@ test("an inert f=walk (no origin) neither filters nor reads as a filter", async 
   await expect(chip(page, "Near me")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("thin-state")).toHaveCount(0);
   const inert = await feedIds(page);
+  // On a slow run the first load records impressions (cards visible ≥ 1 s); they lower novelty and
+  // legitimately change the second feed. Leave the feed (Saved is empty: no cards, no impressions),
+  // then clear the log so both loads rank from the same, empty signal state.
+  await page.goto("/saved");
+  await clearSignals(page);
   await page.goto("/?h=week");
   await feedReady(page);
   expect(await feedIds(page)).toEqual(inert);

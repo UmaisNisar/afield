@@ -4,20 +4,10 @@
 aggregates legally usable Toronto event data, ranks it on the device, and helps people leave the
 house.
 
-**Status:** M1 and M2 are merged to `main`; ingestion runs every 6 h into Neon (City + TPL;
-Ticketmaster waits for its key). M3 (core discovery: real-data Discover with ranked, diverse blocks,
-cards, detail, Saved, search, filters, on-device signals) is built on branch `m3/discovery`,
-uncommitted, awaiting owner approval. It is deployed to https://afield-pink.vercel.app, and Neon has
-migration 0005 plus the `afield_web` login. Plan and decisions: `.claude/plans/m3-core-discovery.md`.
-M4 (map + location: MapLibre map with clusters and a 3-detent sheet, walk estimates, "Near me",
-"Free & nearby", start points) is built on branch `m4/map` **on top of the uncommitted M3 tree**
-(an exact M3 copy is in `.git/m3-snapshot/` so the two can be committed separately), deployed,
-awaiting owner approval. Plan: `.claude/plans/m4-map.md`.
-M5 (travel: Green P parking, nearest TTC station/stop, transit directions, neighbourhood cluster card;
-migration 0006 + two reference loaders) is built on branch `m5/travel` on top of M3+M4, uncommitted,
-verified locally only. `.git/m4-snapshot/` holds M3+M4 (M5 = working tree minus it). **Production
-stays on M4**: M5 needs 0006 and the reference loads on Neon first (owner's go; `docs/runbooks/NEON_SETUP.md` §6).
-Plan: `.claude/plans/m5-travel.md`.
+**Status:** M1–M6 are merged to `main`. Production (https://afield-pink.vercel.app) runs M6
+(personalisation: richer profile, bandit, Surprise me, "Why am I seeing this") on Neon schema 6;
+ingestion runs every 6 h (City + TPL; Ticketmaster waits for its key). Plan:
+`.claude/plans/m6-personalisation.md`.
 
 ## Commands
 

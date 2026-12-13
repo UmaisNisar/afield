@@ -1,9 +1,11 @@
-import type { Candidate, Horizon, Slot } from "@/lib/contracts";
+import type { Candidate, Horizon, SlateBucket, Slot } from "@/lib/contracts";
+import { allocate, bucketSchedule, type Allocation } from "./bandit";
 import { rankingConfig, type ThemeDefinition } from "./config";
 import { clusterTitle, clusterWhen, findCluster } from "./cluster";
 import { explain } from "./explain";
 import { applyFilters, isFree } from "./filters";
 import { confidence, nextSlot, scoreCandidate, type ScoreBreakdown, type ScoreContext } from "./score";
+import { bucketFor } from "./profile";
 import { jitterFor } from "./seed";
 import type { BlockKind, Bucket, ClusterSummary, Feed, FeedBlock, FeedItem, Presentation, RankingInput, ScoreTerm } from "./types";
 
@@ -34,6 +36,8 @@ export interface Scored {
   breakdown: ScoreBreakdown;
   /** Base score + seeded jitter: what ranking sorts by. */
   score: number;
+  /** M6 plan D4: familiar / adjacent / wildcard / quality ("quality" for everything at c = 0). */
+  bucket: SlateBucket;
 }
 
 interface FeedState {
@@ -49,6 +53,11 @@ interface FillRules {
   sourceShare: number | null;
   /** One item per category regardless of the pool (wildcard). */
   distinctCategories?: boolean;
+  /**
+   * M6: at most this many familiar-bucket items while other items can still be placed; once they
+   * run out the block fills on without it, so the allocation never shortens a block.
+   */
+  familiarLimit?: number;
   rank?: (s: Scored) => number;
 }
 
@@ -127,12 +136,15 @@ function fillBlock(pool: readonly Scored[], rules: FillRules, state: FeedState):
   const srcCount = new Map<string, number>();
   const groups = new Set<string>();
   const picked: Scored[] = [];
+  let familiarLimit = rules.familiarLimit ?? Infinity;
+  let familiar = 0;
 
   while (picked.length < rules.target) {
     let best = -1;
     let bestVal = -Infinity;
     for (let i = 0; i < avail.length; i++) {
       if (taken[i]) continue;
+      if (avail[i]!.bucket === "familiar" && familiar >= familiarLimit) continue;
       const c = avail[i]!.candidate;
       if (c.venue !== null && (venueCount.get(c.venue) ?? 0) >= rules.venueCap) continue;
       if (c.duplicateGroup !== null && groups.has(c.duplicateGroup)) continue;
@@ -144,11 +156,16 @@ function fillBlock(pool: readonly Scored[], rules: FillRules, state: FeedState):
         best = i;
       }
     }
+    if (best < 0 && Number.isFinite(familiarLimit)) {
+      familiarLimit = Infinity; // nothing else fits: fill on with familiar items
+      continue;
+    }
     if (best < 0) break;
     taken[best] = 1;
     const chosen = avail[best]!;
     const c = chosen.candidate;
     picked.push(chosen);
+    if (chosen.bucket === "familiar") familiar += 1;
     if (c.venue !== null) venueCount.set(c.venue, (venueCount.get(c.venue) ?? 0) + 1);
     if (c.duplicateGroup !== null) groups.add(c.duplicateGroup);
     catCount.set(c.category, (catCount.get(c.category) ?? 0) + 1);
@@ -189,6 +206,7 @@ const NO_DEBUG: BlockDebug = { poolCategories: 0, poolSources: 0, categoryLimit:
  */
 export function scoreEligible(input: RankingInput): { scored: Scored[]; c: number } {
   const { now, signals, personalisation, seed } = input;
+  const affinity = signals.categoryAffinity;
   const origin = input.origin ?? null;
   const windowEnd = Date.parse(input.window.end);
   const c = confidence(signals, personalisation);
@@ -203,7 +221,8 @@ export function scoreEligible(input: RankingInput): { scored: Scored[]; c: numbe
     seen.add(candidate.id);
     const breakdown = scoreCandidate(candidate, slot, ctx);
     const score = breakdown.total + jitterFor(seed, candidate.id, rankingConfig.score.jitter);
-    scored.push({ candidate, slot, breakdown, score });
+    const bucket = bucketFor(candidate.category, candidate.quality, affinity, c);
+    scored.push({ candidate, slot, breakdown, score, bucket });
   }
   scored.sort((a, b) => b.score - a.score || (a.candidate.id < b.candidate.id ? -1 : 1));
   return { scored, c };
@@ -216,9 +235,11 @@ export function scoreEligible(input: RankingInput): { scored: Scored[]; c: numbe
 export function rankList(input: RankingInput): FeedItem[] {
   const { scored, c } = scoreEligible(input);
   return scored.map((s) => {
-    const bucket: Bucket = c > 0 && s.breakdown.affinity >= rankingConfig.buckets.familiarMinAffinity ? "familiar" : "quality";
-    const explanation = explain({ candidate: s.candidate, slot: s.slot, bucket, breakdown: s.breakdown }, { now: input.now, c });
-    return { candidate: s.candidate, slot: s.slot, score: s.score, bucket, explanation };
+    const explanation = explain(
+      { candidate: s.candidate, slot: s.slot, bucket: explainBucket(s.bucket, false), breakdown: s.breakdown },
+      { now: input.now, c },
+    );
+    return { candidate: s.candidate, slot: s.slot, score: s.score, bucket: s.bucket, explanation };
   });
 }
 
@@ -227,6 +248,8 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
   const horizon = input.window.horizon;
   const nowMs = now.getTime();
   const { scored, c } = scoreEligible(input);
+  // M6 plan D5: the bandit's allocation, only once something is known (c = 0 stays the cold start).
+  const allocation = c > 0 ? allocate(input.signals.bandit, c, input.seed).allocation : null;
 
   // Something that started over an hour ago (Today's negative timing) only goes to More.
   const placeable = scored.filter((s) => s.breakdown.terms.timing >= 0);
@@ -328,7 +351,10 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
     for (const { theme } of strength) {
       if (themes.length >= S.themesPerHorizon[horizon]) break;
       const pool = placeable.filter((s) => matchesTheme(s.candidate, theme));
-      const rules = { target: S.theme.target, min: S.theme.min, venueCap: S.venueCapPerBlock, categoryShare: null, sourceShare: S.sourceShare };
+      const rules: FillRules = { target: S.theme.target, min: S.theme.min, venueCap: S.venueCapPerBlock, categoryShare: null, sourceShare: S.sourceShare };
+      // The familiar share of a theme follows the allocation once c ≥ 0.5. Below it the theme fills
+      // by score: a shrunken familiar limit would push the liked family out of its own theme.
+      if (allocation && c >= rankingConfig.bandit.fullFamiliarFromC) rules.familiarLimit = Math.round(allocation.familiar * S.theme.target);
       const { items, debug } = fillBlock(pool, rules, state);
       // A theme made only of library programs repeats "At the library" and brings the 77 % TPL
       // skew back outside it (plan D5). Skip it; its events stay in the library block and More.
@@ -410,7 +436,7 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
   // 8. More: everything else, ranked; MMR on the head so the top of the list is varied.
   let more: Built | null = null;
   {
-    const items = composeMore(scored, state);
+    const items = composeMore(scored, state, allocation);
     if (items.length > 0) more = { id: "more", kind: "more", title: MORE_TITLE[horizon], presentation: "list", items, debug: NO_DEBUG };
   }
 
@@ -423,7 +449,7 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
     kind: b.kind,
     title: b.title,
     presentation: b.presentation,
-    items: b.items.map((s, i) => toItem(s, b, i, c, now)),
+    items: b.items.map((s, i) => toItem(s, b, i, c, now, input)),
     debug: b.debug,
     ...(b.cluster ? { cluster: b.cluster } : {}),
   }));
@@ -431,7 +457,12 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
   return { blocks, eligible: scored.length, thin: scored.length < S.thinBelow, c };
 }
 
-function composeMore(scored: readonly Scored[], state: FeedState): Scored[] {
+/**
+ * More: everything not placed above. The head (first 40) is an MMR re-rank; with an allocation
+ * (c > 0) each head position is first given a bucket by the allocation's schedule and filled with
+ * that bucket's best MMR item (any bucket when it has none left).
+ */
+function composeMore(scored: readonly Scored[], state: FeedState, allocation: Allocation | null): Scored[] {
   const avail = scored.filter((s) => isAvailable(s, state));
   const out: Scored[] = [];
   const groups = new Set<string>();
@@ -445,19 +476,50 @@ function composeMore(scored: readonly Scored[], state: FeedState): Scored[] {
     if (s.candidate.duplicateGroup !== null) groups.add(s.candidate.duplicateGroup);
   };
 
+  // "quality" positions are filled by score from any bucket (what c < 0.5 hands over to quality).
+  let schedule: SlateBucket[] = [];
+  if (allocation) {
+    const available: Record<SlateBucket, number> = { familiar: 0, adjacent: 0, wildcard: 0, quality: avail.length };
+    for (const s of avail) if (s.bucket !== "quality") available[s.bucket] += 1;
+    schedule = bucketSchedule(allocation, Math.min(S.moreMmrDepth, avail.length), available);
+  }
+  // The wildcard clamp holds for what the head really shows: when another bucket runs dry, its
+  // positions go to the rest, but never push wildcards past 35 % while anything else is left.
+  const wildMax = rankingConfig.bandit.wildcardMax;
+  let wild = 0;
+
   for (let step = 0; step < S.moreMmrDepth; step++) {
+    const want = schedule[step];
+    const wildOk = !allocation || wild + 1 <= Math.ceil(wildMax * (step + 1) - 1e-9);
     let best = -1;
     let bestVal = -Infinity;
+    let alt = -1;
+    let altVal = -Infinity;
+    let last = -1;
+    let lastVal = -Infinity;
     for (let i = 0; i < avail.length; i++) {
       if (!usable(i)) continue;
       const val = avail[i]!.score - S.mmrLambda * maxSim[i]!;
+      if (val > lastVal) {
+        lastVal = val;
+        last = i;
+      }
+      const b = avail[i]!.bucket;
+      if (b === "wildcard" && !wildOk) continue;
+      if (val > altVal) {
+        altVal = val;
+        alt = i;
+      }
+      if (want !== undefined && want !== "quality" && b !== want) continue;
       if (val > bestVal) {
         bestVal = val;
         best = i;
       }
     }
+    if (best < 0) best = alt >= 0 ? alt : last;
     if (best < 0) break;
     take(best);
+    if (avail[best]!.bucket === "wildcard") wild += 1;
     const c = avail[best]!.candidate;
     for (let j = 0; j < avail.length; j++) if (!taken[j]) maxSim[j] = Math.max(maxSim[j]!, similarity(avail[j]!.candidate, c));
   }
@@ -475,15 +537,33 @@ const BLOCK_PREFERS: Partial<Record<BlockKind, ScoreTerm>> = {
   "plan-ahead": "uniqueness",
 };
 
-function toItem(s: Scored, block: Built, index: number, c: number, now: Date): FeedItem {
-  let bucket: Bucket = "quality";
-  if (block.kind === "wildcard") bucket = "wildcard";
-  else if (c > 0 && s.breakdown.affinity >= rankingConfig.buckets.familiarMinAffinity) bucket = "familiar";
+/** Blocks whose make-up the allocation shapes: an adjacent card there may say why it is there. */
+const ALLOCATED: ReadonlySet<BlockKind> = new Set(["theme", "more"]);
+
+/**
+ * The bucket explain() sees. A wildcard-bucket card outside the wildcard block was placed by its
+ * score, not as a wildcard: it gets the ordinary reasons, never "Something different". An adjacent
+ * card's reason is only offered where the allocation placed it.
+ */
+function explainBucket(bucket: Bucket, allocated: boolean): Bucket {
+  if (bucket === "wildcard") return "quality";
+  if (bucket === "adjacent" && !allocated) return "quality";
+  return bucket;
+}
+
+function toItem(s: Scored, block: Built, index: number, c: number, now: Date, input: RankingInput): FeedItem {
+  const bucket: Bucket = block.kind === "wildcard" ? "wildcard" : s.bucket;
 
   const explained =
     EXPLAINED_EVERY_CARD.has(block.kind) ||
     (block.presentation === "carousel" && index % rankingConfig.explain.carouselEvery === 0);
-  const explanation = explained ? explain({ candidate: s.candidate, slot: s.slot, bucket, breakdown: s.breakdown }, { now, c, prefer: BLOCK_PREFERS[block.kind] }) : null;
+  const forExplain = block.kind === "wildcard" ? "wildcard" : explainBucket(s.bucket, ALLOCATED.has(block.kind));
+  const explanation = explained
+    ? explain(
+        { candidate: s.candidate, slot: s.slot, bucket: forExplain, breakdown: s.breakdown },
+        { now, c, prefer: BLOCK_PREFERS[block.kind], profile: input.signals },
+      )
+    : null;
 
   return { candidate: s.candidate, slot: s.slot, score: s.score, bucket, explanation };
 }

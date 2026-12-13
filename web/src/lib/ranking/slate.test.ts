@@ -4,7 +4,11 @@ import { haversineM, walkMinutes, type LatLng } from "@/lib/geo/distance";
 import { horizonWindow, effectiveEnd, nextDayBoundary } from "@/lib/time/horizon";
 import { makeCandidate, scaledCandidates, weekInput, weekNow, weekReal } from "./__fixtures__/make";
 import { rankingConfig } from "./config";
-import { assertGrounded } from "./__fixtures__/grounding";
+import { assertAdjacentGrounded, assertGrounded } from "./__fixtures__/grounding";
+import { PERSONAS, replay } from "./__fixtures__/replay";
+import { allocate } from "./bandit";
+import { bucketFor } from "./profile";
+import { surprise } from "./surprise";
 import { matchesFilters } from "./filters";
 import { composeFeed, dailySeed } from "./index";
 import { EMPTY_SIGNALS, summariseSignals } from "./signals";
@@ -470,5 +474,119 @@ describe("performance", () => {
     const median = times[2]!;
     console.info(`composeFeed(1500) median ${median.toFixed(1)} ms, all ${times.map((t) => t.toFixed(1)).join(" / ")}`);
     expect(median).toBeLessThan(100);
+  });
+});
+
+describe("M6: buckets and allocation on the slate", () => {
+  // A learned profile from the replay harness (music + free, 60 sessions): real M6 signal fields.
+  const learned = replay(PERSONAS[0]!, 60, 1).signals;
+
+  it.each([1, 2, 3, 99])("seed %i: every hard constraint holds with a learned profile, and buckets follow plan D4", (seed) => {
+    const input = weekInput({ signals: learned, seed });
+    const feed = composeFeedDetailed(input);
+    expect(feed.c).toBeGreaterThanOrEqual(0.5);
+    checkFeed(feed, input);
+    for (const b of feed.blocks) {
+      for (const item of b.items) {
+        const tagged = bucketFor(item.candidate.category, item.candidate.quality, learned.categoryAffinity, feed.c);
+        expect(item.bucket).toBe(b.kind === "wildcard" ? "wildcard" : tagged);
+        assertAdjacentGrounded(item, learned);
+        // "Something different" only in the wildcard block; elsewhere a wildcard-bucket card gets ordinary reasons.
+        if (item.explanation?.term === "wildcard") expect(b.kind).toBe("wildcard");
+        if (item.explanation?.term === "adjacent") expect(["theme", "more"]).toContain(b.kind);
+      }
+    }
+  });
+
+  it("the head of More follows the allocation's shares", () => {
+    const input = weekInput({ signals: learned, seed: 5 });
+    const feed = composeFeedDetailed(input);
+    const more = feed.blocks.find((b) => b.kind === "more")!.items;
+    const head = more.slice(0, S.moreMmrDepth);
+    const { allocation } = allocate(learned.bandit, feed.c, 5);
+    for (const b of ["familiar", "adjacent", "wildcard"] as const) {
+      const n = head.filter((i) => i.bucket === b).length;
+      const want = allocation[b] * head.length;
+      const available = more.filter((i) => i.bucket === b).length;
+      // A bucket that runs dry gives every card it has; the others take its positions.
+      if (available < want) expect(n).toBe(available);
+      else expect(n).toBeGreaterThanOrEqual(want - 1.5);
+    }
+    expect(head.filter((i) => i.bucket === "wildcard").length).toBeLessThanOrEqual(Math.ceil(rankingConfig.bandit.wildcardMax * head.length));
+  });
+
+  describe("theme blocks: the familiar share follows the allocation, but never shortens the block", () => {
+    const sat = (h: number) => ({ start: `2026-12-05T${String(15 + h).padStart(2, "0")}:00:00Z`, end: `2026-12-05T${String(17 + h).padStart(2, "0")}:00:00Z`, allDay: false });
+    // Spread 2 km apart so no "afternoon of it" cluster forms; distinct venues; one source.
+    const ev = (i: number, category: Category, subcategories: string[] = []) =>
+      makeCandidate({ id: `t${i}`, category, subcategories, lat: 43.6 + i * 0.02, venue: `V${i}`, neighbourhood: `N${i}`, slots: [sat(i % 4)] });
+    const musicFan = summariseSignals(
+      Array.from({ length: 30 }, (_, i) => ({ type: "save" as const, at: weekNow.getTime(), eventId: `m${i}`, category: "music-nightlife" as const, venue: null })),
+      weekNow,
+    );
+    const theme = (candidates: Candidate[], signals: SignalSummary) =>
+      composeFeedDetailed(weekInput({ candidates, signals })).blocks.find((b) => b.id === "theme:live-music")!;
+
+    it("c = 1, prior 60 %: 5 of 8 familiar, the rest adjacent music-tagged community events", () => {
+      const pool = [...Array.from({ length: 9 }, (_, i) => ev(i, "music-nightlife")), ...[20, 21, 22].map((i) => ev(i, "community-culture", ["music"]))];
+      const block = theme(pool, musicFan);
+      expect(block.items).toHaveLength(8);
+      expect(block.items.filter((i) => i.bucket === "familiar")).toHaveLength(Math.round(0.6 * 8));
+      expect(block.items.filter((i) => i.bucket === "adjacent")).toHaveLength(3);
+      // Cold start has no allocation: the same pool gives the best 8 by score, all quality.
+      expect(theme(pool, EMPTY_SIGNALS).items.every((i) => i.bucket === "quality")).toBe(true);
+    });
+
+    it("below c = 0.5 it fills by score: two music saves don't push music out of Live music (review repro, real week)", () => {
+      const block = (signals: SignalSummary) => composeFeedDetailed(weekInput({ signals })).blocks.find((b) => b.id === "theme:live-music")!;
+      expect(block(EMPTY_SIGNALS).items.every((i) => i.candidate.category === "music-nightlife")).toBe(true);
+      const two = weekInput().candidates.filter((c) => c.category === "music-nightlife").slice(0, 2);
+      const signals = summariseSignals(two.map((c) => ({ type: "save" as const, at: weekNow.getTime(), eventId: c.id, category: c.category, venue: c.venue })), weekNow);
+      expect(composeFeedDetailed(weekInput({ signals })).c).toBeLessThan(rankingConfig.bandit.fullFamiliarFromC);
+      // Before the fix a familiar limit of 1 put a food-markets card in slot 2. Now the theme fills by
+      // score; the block's MMR (λ 0.3, as at cold start) may still let one alternative in further down.
+      const items = block(signals).items.map((i) => i.candidate.category);
+      expect(items.slice(0, 5).every((c) => c === "music-nightlife")).toBe(true);
+      expect(items.filter((c) => c === "music-nightlife").length).toBeGreaterThanOrEqual(7);
+    });
+
+    it("with one alternative it fills on with familiar events instead of ending short", () => {
+      const pool = [...Array.from({ length: 9 }, (_, i) => ev(i, "music-nightlife")), ev(20, "community-culture", ["music"])];
+      const block = theme(pool, musicFan);
+      expect(block.items).toHaveLength(8);
+      expect(block.items.filter((i) => i.bucket === "familiar")).toHaveLength(7);
+    });
+  });
+});
+
+describe("performance with a learned profile (M6)", () => {
+  const learnedRun = replay(PERSONAS[0]!, 60, 1);
+  const signals = learnedRun.signals;
+  const median = (label: string, f: (seed: number) => unknown, runs = 7) => {
+    f(-1); // warm up
+    const times: number[] = [];
+    for (let i = 0; i < runs; i++) {
+      const t0 = performance.now();
+      f(i);
+      times.push(performance.now() - t0);
+    }
+    times.sort((a, b) => a - b);
+    const m = times[Math.floor(runs / 2)]!;
+    console.info(`${label} median ${m.toFixed(1)} ms, all ${times.map((t) => t.toFixed(1)).join(" / ")}`);
+    return m;
+  };
+
+  it("composes 400 real candidates, personalised (relevance, buckets, allocation), within 15 ms", () => {
+    const input = weekInput({ candidates: weekReal.candidates.slice(0, 400), signals });
+    expect(composeFeedDetailed(input).c).toBeGreaterThanOrEqual(0.5);
+    expect(median("composeFeed(400, personalised)", (seed) => composeFeed({ ...input, seed }))).toBeLessThan(15);
+  });
+
+  it("composes 1,500 personalised in well under 100 ms, and Surprise picks in under 15 ms", () => {
+    const big = weekInput({ candidates: scaledCandidates(1500), signals });
+    expect(median("composeFeed(1500, personalised)", (seed) => composeFeed({ ...big, seed }), 5)).toBeLessThan(100);
+    const week = weekInput({ signals });
+    expect(median(`surprise(${week.candidates.length})`, (seed) => surprise({ ...week, seed }))).toBeLessThan(15);
+    expect(median(`summariseSignals(${learnedRun.log.length} entries)`, () => summariseSignals(learnedRun.log, weekNow))).toBeLessThan(15);
   });
 });

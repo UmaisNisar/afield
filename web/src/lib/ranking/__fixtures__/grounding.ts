@@ -1,8 +1,10 @@
 import { expect } from "vitest";
 import { endsDayLabel, formatClock, relativeStart } from "@/lib/format/time";
 import { nextDayBoundary } from "@/lib/time/horizon";
+import { CATEGORIES } from "@/lib/contracts";
 import { rankingConfig } from "../config";
-import type { FeedItem } from "../types";
+import { neighbours } from "../profile";
+import type { FeedItem, SignalSummary } from "../types";
 
 /** Each explanation's fact must match the candidate it sits on. Shared with slate.test.ts. */
 export function assertGrounded(item: FeedItem, now: Date, c: number): void {
@@ -48,5 +50,29 @@ export function assertGrounded(item: FeedItem, now: Date, c: number): void {
       expect(text).toBe("Something different");
       expect(item.bucket).toBe("wildcard");
       break;
+    case "adjacent": {
+      // M6: only on adjacent-bucket cards, only once c ≥ 0.5. A named family must be a liked,
+      // saved neighbour: assertAdjacentGrounded checks that against the profile.
+      expect(item.bucket).toBe("adjacent");
+      expect(c).toBeGreaterThanOrEqual(0.5);
+      const phrases = Object.values(rankingConfig.adjacency.phrases);
+      if (text !== "A little outside your usual") {
+        const named = /^Close to the (.+) you save$/.exec(text)?.[1];
+        expect(phrases).toContain(named);
+      }
+      break;
+    }
   }
+}
+
+/** M6: "Close to the X you save" names a graph neighbour the profile likes (≥ 0.3) and really saves (≥ 1). */
+export function assertAdjacentGrounded(item: FeedItem, profile: Pick<SignalSummary, "categoryAffinity" | "saved">): void {
+  const e = item.explanation;
+  if (!e || e.term !== "adjacent" || e.text === "A little outside your usual") return;
+  const phrase = /^Close to the (.+) you save$/.exec(e.text)?.[1];
+  const named = CATEGORIES.find((c) => rankingConfig.adjacency.phrases[c] === phrase);
+  expect(named).toBeDefined();
+  expect(neighbours(item.candidate.category)).toContain(named);
+  expect(profile.categoryAffinity[named!]).toBeGreaterThanOrEqual(0.3);
+  expect(profile.saved.category[named!]).toBeGreaterThanOrEqual(1);
 }

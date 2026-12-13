@@ -5,7 +5,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { SavedEvent } from "@/lib/contracts";
 import { loadSaves, refresh, remove, restore, savesState, toggle, type SavesState } from "./saves-core";
 
-export type { SaveSnapshot } from "./saves-core";
+export type { SaveSignalFields, SaveSnapshot } from "./saves-core";
 
 function subscribe(fn: () => void) {
   void loadSaves();

@@ -7,8 +7,21 @@
  *   control, not profiling).
  * - `search` and `filter` carry no event, no venue and never any query text: entries are rebuilt
  *   field by field, so extra properties a caller passes are dropped.
+ * - M6: an event signal may also carry the event's subcategories, price band, time of day and
+ *   venue neighbourhood, and the slate bucket it was shown in. Each is copied only when valid
+ *   (known values, bounded lengths); anything else is dropped. Never the person's location.
  */
-import { CATEGORIES, type Category, type SignalEvent, type SignalType } from "@/lib/contracts";
+import {
+  CATEGORIES,
+  PRICE_BANDS,
+  TIME_BUCKETS,
+  type Category,
+  type PriceBand,
+  type SignalEvent,
+  type SignalType,
+  type SlateBucket,
+  type TimeBucket,
+} from "@/lib/contracts";
 import { observable } from "./external";
 import { announce, getDb, onStoreChange } from "./idb";
 import { personalisationOn } from "./settings-core";
@@ -27,6 +40,8 @@ const SIGNAL_TYPES: readonly SignalType[] = [
   "undismiss",
   "search",
   "filter",
+  "directions",
+  "map_select",
 ];
 /** Recorded even with personalisation off. */
 const CONTROL_SIGNALS: ReadonlySet<SignalType> = new Set(["dismiss", "undismiss"]);
@@ -53,8 +68,31 @@ function publish(): void {
   signalLog.set({ ready: true, log: entries.map((e) => e.event) });
 }
 
+const SLATE_BUCKETS: readonly SlateBucket[] = ["familiar", "adjacent", "wildcard", "quality"];
+/** Bounds for the M6 fields (a signal records at most 6 subcategories of ≤ 64 characters). */
+export const SIGNAL_LIMITS = { subcategories: 6, subcategoryLength: 64, neighbourhoodLength: 100 } as const;
+
 function shortString(value: unknown, max: number): string | null {
   return typeof value === "string" && value.length > 0 ? value.slice(0, max) : null;
+}
+
+const oneOf = <T,>(values: readonly T[], value: unknown): value is T => (values as readonly unknown[]).includes(value);
+
+/** Copies each M6 field that is present and valid; an invalid one is left out (folds as unknown). */
+function profileFields(input: Partial<SignalEvent>): Partial<SignalEvent> {
+  const out: Partial<SignalEvent> = {};
+  if (Array.isArray(input.subcategories)) {
+    const subs = input.subcategories
+      .filter((s): s is string => typeof s === "string" && s.length > 0)
+      .map((s) => s.slice(0, SIGNAL_LIMITS.subcategoryLength));
+    out.subcategories = [...new Set(subs)].slice(0, SIGNAL_LIMITS.subcategories);
+  }
+  if (input.priceBand === null || oneOf<PriceBand>(PRICE_BANDS, input.priceBand)) out.priceBand = input.priceBand;
+  if (input.timeBucket === null || oneOf<TimeBucket>(TIME_BUCKETS, input.timeBucket)) out.timeBucket = input.timeBucket;
+  if (input.neighbourhood === null) out.neighbourhood = null;
+  else if (typeof input.neighbourhood === "string") out.neighbourhood = shortString(input.neighbourhood, SIGNAL_LIMITS.neighbourhoodLength);
+  if (oneOf<SlateBucket>(SLATE_BUCKETS, input.bucket)) out.bucket = input.bucket;
+  return out;
 }
 
 /** Rebuilds a signal from known fields only. null = not a valid signal. */
@@ -62,7 +100,30 @@ export function sanitiseSignal(input: Omit<SignalEvent, "at">, at: number): Sign
   if (!input || !SIGNAL_TYPES.includes(input.type)) return null;
   if (CONTEXT_ONLY.has(input.type)) return { type: input.type, at, eventId: null, category: null, venue: null };
   const category = (CATEGORIES as readonly unknown[]).includes(input.category) ? (input.category as Category) : null;
-  return { type: input.type, at, eventId: shortString(input.eventId, 64), category, venue: shortString(input.venue, 200) };
+  return {
+    type: input.type,
+    at,
+    eventId: shortString(input.eventId, 64),
+    category,
+    venue: shortString(input.venue, 200),
+    ...profileFields(input),
+  };
+}
+
+/**
+ * The M6 fields of the newest standing `save` of `eventId` in the loaded log, without its bucket.
+ * An unsave from the Saved list (which knows no subcategories) mirrors the save it withdraws, so the
+ * profile takes back exactly what the save added. null = no such save in the log.
+ */
+export function savedFieldsOf(eventId: string): Partial<SignalEvent> | null {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = (entries[i] as Entry).event;
+    if (e.eventId !== eventId || e.type !== "save") continue;
+    const fields = profileFields(e);
+    delete fields.bucket;
+    return fields;
+  }
+  return null;
 }
 
 /** Oldest-first keys to drop: past retention, then over the cap. */

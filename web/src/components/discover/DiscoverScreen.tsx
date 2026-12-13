@@ -396,7 +396,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
 
   const dismiss = useCallback((event: CardEvent) => {
     setHidden((prev) => new Set(prev).add(event.id));
-    recordSignal({ type: "dismiss", eventId: event.id, category: event.category, venue: event.venue });
+    recordSignal({ type: "dismiss", eventId: event.id, category: event.category, venue: event.venue, ...event.fields });
     setUndo({ id: `${event.id}:${Date.now()}`, event });
   }, []);
 
@@ -408,7 +408,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
       next.delete(event.id);
       return next;
     });
-    recordSignal({ type: "undismiss", eventId: event.id, category: event.category, venue: event.venue });
+    recordSignal({ type: "undismiss", eventId: event.id, category: event.category, venue: event.venue, ...event.fields });
     setUndo(null);
     requestAnimationFrame(() => {
       document.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(event.id)}"] a`)?.focus();
@@ -800,7 +800,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
         onClose={() => setSheet(null)}
         href={menuTarget ? actions.href(menuTarget.snapshot.id, menuTarget.snapshot.slug) : "/"}
         saved={menuTarget ? saves.isSaved(menuTarget.id) : false}
-        onToggleSave={() => menuTarget && void saves.toggle(menuTarget.snapshot)}
+        onToggleSave={() => menuTarget && void saves.toggle(menuTarget.snapshot, menuTarget.fields)}
         onDismiss={() => {
           setSheet(null);
           if (menuTarget) dismiss(menuTarget);

@@ -2,8 +2,9 @@ import type { Candidate, Slot } from "@/lib/contracts";
 import { endsDayLabel, formatClock, relativeStart } from "@/lib/format/time";
 import { nextDayBoundary } from "@/lib/time/horizon";
 import { rankingConfig } from "./config";
+import { savedNeighbour } from "./profile";
 import type { ScoreBreakdown } from "./score";
-import type { Bucket, Explanation, FeedItem, ScoreTerm } from "./types";
+import type { Bucket, Explanation, FeedItem, ScoreTerm, SignalSummary } from "./types";
 
 /**
  * Grounded one-line reasons (RECOMMENDATION_ENGINE §6). Every text is built from a field of the
@@ -13,6 +14,9 @@ import type { Bucket, Explanation, FeedItem, ScoreTerm } from "./types";
  *   uniqueness  "One date only"                            (kind single, slotCount 1)
  *   relevance   "You might enjoy this"                     (c ≥ 0.5 and a liked category)
  *   wildcard    "Something different"                      (wildcard bucket)
+ *   adjacent    "Close to the music and nightlife you save" (M6: adjacent bucket where the
+ *               allocation placed it, c ≥ 0.5, and that neighbour family really has saves)
+ *               else "A little outside your usual"
  *   price       "Free"                                     (price.status free; fallback)
  * Never popularity, never "rarely in Toronto" (no data proves it). Never the walk: it is an
  * estimate, so it renders only through <ConfidenceText state="estimated"> ("≈ 8 min walk", the
@@ -36,6 +40,8 @@ export interface ExplainContext {
   c: number;
   /** A term to try first (the block's subject), if it has a grounded fact. */
   prefer?: ScoreTerm;
+  /** M6: the folded profile, to ground the adjacent reason. Without it, no adjacent reason. */
+  profile?: Pick<SignalSummary, "categoryAffinity" | "saved">;
 }
 
 export function timingFact(slot: Slot, now: Date): string | null {
@@ -93,9 +99,21 @@ function factFor(term: ScoreTerm, input: ExplainInput, ctx: ExplainContext): Exp
 const EXPLAINABLE: readonly ScoreTerm[] = ["timing", "urgency", "uniqueness", "relevance"];
 
 /**
- * The explanation for one card: the wildcard label, else the block's preferred term, else the
- * strongest of the top two explainable score terms that has a grounded fact, else "Free" when the
- * price says so.
+ * M6: why an adjacent card is here. It names the neighbour family only when the profile really holds
+ * saves there (decayed net saves ≥ 1, affinity ≥ 0.3); otherwise the unnamed form. null below
+ * c = 0.5: too little is known to talk about "your usual".
+ */
+export function adjacentFact(input: ExplainInput, ctx: ExplainContext): Explanation | null {
+  if (input.bucket !== "adjacent" || !ctx.profile || ctx.c < cfg.relevanceMinConfidence) return null;
+  const via = savedNeighbour(input.candidate.category, ctx.profile.categoryAffinity, ctx.profile.saved.category);
+  if (via) return { term: "adjacent", text: `Close to the ${rankingConfig.adjacency.phrases[via]} you save` };
+  return { term: "adjacent", text: "A little outside your usual" };
+}
+
+/**
+ * The explanation for one card: the wildcard label, else the block's preferred term, else (M6) the
+ * adjacent reason, else the strongest of the top two explainable score terms that has a grounded
+ * fact, else "Free" when the price says so.
  */
 export function explain(input: ExplainInput, ctx: ExplainContext): Explanation | null {
   if (input.bucket === "wildcard") return { term: "wildcard", text: "Something different" };
@@ -103,6 +121,8 @@ export function explain(input: ExplainInput, ctx: ExplainContext): Explanation |
     const preferred = factFor(ctx.prefer, input, ctx);
     if (preferred) return preferred;
   }
+  const adjacent = adjacentFact(input, ctx);
+  if (adjacent) return adjacent;
   const ranked = EXPLAINABLE.filter((t) => input.breakdown.terms[t] > 0)
     .sort((a, b) => input.breakdown.terms[b] - input.breakdown.terms[a])
     .slice(0, 2);
@@ -136,5 +156,7 @@ export function explanationText(item: FeedItem, now: Date): string | null {
       return "You might enjoy this";
     case "wildcard":
       return "Something different";
+    case "adjacent":
+      return e.text;
   }
 }

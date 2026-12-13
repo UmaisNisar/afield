@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { Slot } from "@/lib/contracts";
 import { makeCandidate } from "./__fixtures__/make";
 import { EMPTY_SIGNALS, summariseSignals } from "./signals";
+import { rankingConfig } from "./config";
 import {
   confidence,
   nextSlot,
   noveltyScore,
+  priceFit,
+  relevanceParts,
+  relevanceScore,
   repetitionScore,
   scoreCandidate,
   timingScore,
@@ -147,7 +151,9 @@ describe("scoreCandidate", () => {
     expect(b.total).toBeCloseTo(0.72 + 0.2 + 0.3 + 0.8 + b.terms.centrality);
   });
 
-  it("relevance is c × affinity, and zero at cold start", () => {
+  // M6 plan D3 changed this from c × affinity: a category-only (pre-M6) log fills only the
+  // category part of the mix, weighted 0.50; the other parts have no evidence and stay 0.
+  it("relevance is c × (0.50 × category affinity) for a category-only log, and zero at cold start", () => {
     const signals = summariseSignals(
       Array.from({ length: 10 }, (_, i) => ({ type: "save" as const, at: now.getTime(), eventId: `s${i}`, category: "music-nightlife" as const, venue: null })),
       now,
@@ -155,7 +161,7 @@ describe("scoreCandidate", () => {
     const conf = confidence(signals, true);
     expect(conf).toBeCloseTo(0.4);
     const b = scoreCandidate(c, s, ctx({ signals, c: conf }));
-    expect(b.terms.relevance).toBeCloseTo(0.4 * signals.categoryAffinity["music-nightlife"]);
+    expect(b.terms.relevance).toBeCloseTo(0.4 * 0.5 * signals.categoryAffinity["music-nightlife"]);
     expect(b.affinity).toBeGreaterThan(0.9);
   });
 
@@ -184,5 +190,66 @@ describe("nextSlot", () => {
     expect(nextSlot(ended, now, windowEnd)).toBeNull();
     const unknownEnd = makeCandidate({ slots: [slot(-120, null)] }); // counts as start + 3 h
     expect(nextSlot(unknownEnd, now, windowEnd)).toEqual(unknownEnd.slots[0]);
+  });
+});
+
+describe("M6 relevance and price fit (plan D3)", () => {
+  const windowEnd = Date.parse("2026-12-07T10:00:00Z");
+  const evening: Slot = { start: "2026-12-02T00:00:00Z", end: "2026-12-02T02:00:00Z", allDay: false }; // Tue 7 pm
+  const morning: Slot = { start: "2026-12-05T15:00:00Z", end: "2026-12-05T17:00:00Z", allDay: false }; // Sat 10 am
+  const free = { status: "free" as const, min: null, max: null, currency: null };
+  const jazz = makeCandidate({ id: "j", category: "music-nightlife", subcategories: ["jazz", "music"], neighbourhood: "Annex", price: free });
+  const profile = summariseSignals(
+    Array.from({ length: 30 }, (_, i) => ({
+      type: "save" as const,
+      at: now.getTime(),
+      eventId: `p${i}`,
+      category: "music-nightlife" as const,
+      venue: null,
+      subcategories: ["jazz"],
+      priceBand: "free" as const,
+      timeBucket: "weekday-evening" as const,
+      neighbourhood: "Annex",
+    })),
+    now,
+  );
+  const ctx = (c: number): ScoreContext => ({ horizon: "week", now, windowEnd, signals: profile, personalisation: true, c });
+
+  it("mixes category 0.50, subcategory 0.20, time 0.15, neighbourhood 0.15", () => {
+    const a = profile.categoryAffinity["music-nightlife"];
+    const parts = relevanceParts(jazz, evening, profile);
+    // "music" is not in the profile: the subcategory part is the mean over the ones it knows.
+    expect(parts).toEqual({ category: a, subcategory: a, time: a, neighbourhood: a });
+    expect(relevanceScore(parts)).toBeCloseTo(a);
+    const elsewhere = relevanceParts({ ...jazz, neighbourhood: "Rexdale" }, morning, profile);
+    expect(elsewhere.time).toBe(0);
+    expect(elsewhere.neighbourhood).toBe(0);
+    expect(relevanceScore(elsewhere)).toBeCloseTo(0.7 * a);
+    const R = rankingConfig.relevance;
+    expect(R.category + R.subcategory + R.time + R.neighbourhood).toBeCloseTo(1);
+  });
+
+  it("clamps to −1…+1 and does not redistribute the weight of a dimension without evidence", () => {
+    expect(relevanceScore({ category: 1, subcategory: 1, time: 1, neighbourhood: 1 })).toBe(1);
+    expect(relevanceScore({ category: -1, subcategory: -1, time: -1, neighbourhood: -1 })).toBe(-1);
+    expect(relevanceScore({ category: 1, subcategory: 0, time: 0, neighbourhood: 0 })).toBe(0.5);
+  });
+
+  it("scores relevance × c and price fit × 0.3·c; both exactly 0 at c = 0 and with personalisation off", () => {
+    const b = scoreCandidate(jazz, evening, ctx(1));
+    expect(b.terms.relevance).toBeCloseTo(relevanceScore(relevanceParts(jazz, evening, profile)));
+    expect(b.terms.price).toBeCloseTo(0.3 * priceFit(jazz, profile));
+    expect(priceFit(jazz, profile)).toBeCloseTo(profile.priceAffinity.free);
+    expect(scoreCandidate(jazz, evening, ctx(0.5)).terms.price).toBeCloseTo(0.15 * profile.priceAffinity.free);
+    const cold = scoreCandidate(jazz, evening, ctx(0));
+    expect(cold.terms.relevance).toBe(0);
+    expect(cold.terms.price).toBe(0);
+    const off = scoreCandidate(jazz, evening, { ...ctx(0), personalisation: false });
+    expect(off.total).toBe(cold.total);
+  });
+
+  it("an unknown price has no band and no price fit", () => {
+    const unknown = { ...jazz, price: { status: "unknown" as const, min: null, max: null, currency: null } };
+    expect(priceFit(unknown, profile)).toBe(0);
   });
 });

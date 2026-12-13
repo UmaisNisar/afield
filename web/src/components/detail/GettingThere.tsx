@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { ConfidenceText } from "@/components/ConfidenceText";
 import { Icon } from "@/components/Icon";
 import { LocationSheet } from "@/components/location/LocationSheet";
@@ -10,7 +10,9 @@ import { DEFAULT_CONTEXT, parseDiscoveryContext } from "@/lib/discovery-context"
 import { useOrigin, walkFrom } from "@/lib/geo/origin";
 import type { ParkingLot, TransitStop } from "@/lib/contracts";
 import { mapHref } from "@/lib/map/params";
+import { recordSignal } from "@/lib/store/signals";
 import { DetailIcon } from "./DetailIcon";
+import type { EventSignal } from "./DetailSignals";
 import { transitDirectionsUrl, walkingDirectionsUrl } from "./maps";
 import { TravelRows } from "./TravelRows";
 import { useMapsProvider } from "./MapsLink";
@@ -46,9 +48,18 @@ export interface GettingThereProps {
   /** null = not known: that group is hidden (TravelRows). */
   transit: TransitStop[] | null;
   parking: ParkingLot[] | null;
+  /** M6: the first tap on walking or transit directions records "directions" (+1.00) with these fields. */
+  signal: EventSignal;
 }
 
-export function GettingThere({ eventId, lat, lng, transit, parking }: GettingThereProps) {
+export function GettingThere({ eventId, lat, lng, transit, parking, signal }: GettingThereProps) {
+  // Once per view of this event, whichever directions links are tapped (and how often).
+  const directionsFor = useRef<string | null>(null);
+  const directions = () => {
+    if (directionsFor.current === eventId) return;
+    directionsFor.current = eventId;
+    recordSignal({ type: "directions", ...signal });
+  };
   const { ready, origin } = useOrigin();
   const provider = useMapsProvider();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -98,6 +109,7 @@ export function GettingThere({ eventId, lat, lng, transit, parking }: GettingThe
           target="_blank"
           rel="noopener noreferrer"
           className={styles.secondary}
+          onClick={directions}
         >
           <DetailIcon name="pin" />
           Walking directions
@@ -108,6 +120,7 @@ export function GettingThere({ eventId, lat, lng, transit, parking }: GettingThe
           target="_blank"
           rel="noopener noreferrer"
           className={styles.secondary}
+          onClick={directions}
         >
           <DetailIcon name="transit" />
           Transit directions
