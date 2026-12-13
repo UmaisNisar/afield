@@ -2,7 +2,7 @@
  * Input and output of the on-device ranker (RECOMMENDATION_ENGINE.md). Part of the M3 contract:
  * the UI renders `Feed`, the ranking library produces it. Pure data, no DOM.
  */
-import type { Candidate, Category, HorizonWindow, PriceBand, SignalEvent, SlateBucket, Slot, TimeBucket } from "@/lib/contracts";
+import type { Candidate, Category, HorizonWindow, PriceBand, Setting, SignalEvent, SlateBucket, Slot, SocialMode, TimeBucket } from "@/lib/contracts";
 import type { LatLng } from "@/lib/geo/distance";
 
 /** Client-side filters over a horizon's candidates (the URL's DiscoveryContext). */
@@ -54,9 +54,38 @@ export interface SignalSummary {
   saved: SavedTallies;
   /** Per-bucket bandit counts (plan D5), long-decayed. */
   bandit: Readonly<Record<SlateBucket, BucketCounts>>;
+
+  /*
+   * M7 (RECOMMENDATION_ENGINE §3), from the events' ranking features (AI labels included). Ranking
+   * only: describeProfile never names them, since an AI label must not become a claim on screen.
+   */
+  /** Per topic of the fixed vocabulary. Absent = 0. */
+  topicAffinity: ReadonlyMap<string, number>;
+  /**
+   * Per setting, each from its own signals (−1…+1), as for categories. Not one indoor ↔ outdoor
+   * axis: with a mostly indoor supply, that pushed outdoor down for people who save both.
+   */
+  settingAffinity: Readonly<Record<Setting, number>>;
+  /** Per social mode, each from its own signals. */
+  socialAffinity: Readonly<Record<SocialMode, number>>;
 }
 
-export type ProfileDimension = "category" | "subcategory" | "price" | "time" | "neighbourhood";
+export type ProfileDimension = "category" | "subcategory" | "price" | "time" | "neighbourhood" | "topic" | "setting" | "social";
+
+/** M7: one hour of the forecast the device already fetches (GET /api/weather, ECCC). */
+export interface WeatherHour {
+  /** ISO instant of the hour's start. */
+  at: string;
+  /** Likelihood of precipitation, percent; null = not given. */
+  precipChance: number | null;
+  temperatureC: number | null;
+}
+
+/**
+ * M7: why an hour counts as bad weather (RECOMMENDATION_ENGINE §4). "precipitation": ECCC's
+ * likelihood covers rain and snow alike. No severe-alert input exists yet.
+ */
+export type BadWeather = "precipitation" | "cold" | "heat";
 
 export interface SavedTallies {
   category: Readonly<Record<Category, number>>;
@@ -91,6 +120,11 @@ export interface RankingInput {
    * null or absent: no proximity (a weak centrality term instead), no walk filter, no "Free & nearby".
    */
   origin?: LatLng | null;
+  /**
+   * M7: the hourly forecast (next ~24 h) for weather_fit. null or absent: weather_fit is 0. Slots
+   * outside the forecast's hours get 0 too: no forecast, no guess.
+   */
+  weather?: readonly WeatherHour[] | null;
 }
 
 /** The score's top terms, for explanations and debugging. */
@@ -108,12 +142,15 @@ export type ScoreTerm =
   /** Closeness to downtown, only without an origin (RECOMMENDATION_ENGINE §4). Never explained. */
   | "centrality"
   /** M6: price_fit × 0.3·c, the profile's lean for the stated price band. */
-  | "price";
+  | "price"
+  /** M7: weather_fit × 0.3 from the event's setting feature and the forecast at its slot. */
+  | "weather";
 
 /** A grounded, one-line reason. Its facts come from the same fields the score used. */
 export interface Explanation {
   /** "adjacent" (M6): "Close to the … you save" or "A little outside your usual". */
-  term: "timing" | "urgency" | "uniqueness" | "price" | "relevance" | "wildcard" | "adjacent";
+  /** "weather" (M7): only for a source/venue-stated indoor setting (facts.setting), never an AI one. */
+  term: "timing" | "urgency" | "uniqueness" | "price" | "relevance" | "wildcard" | "adjacent" | "weather";
   text: string;
 }
 

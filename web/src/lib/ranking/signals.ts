@@ -1,4 +1,18 @@
-import { CATEGORIES, PRICE_BANDS, TIME_BUCKETS, type Category, type PriceBand, type SignalEvent, type SlateBucket, type TimeBucket } from "@/lib/contracts";
+import {
+  CATEGORIES,
+  PRICE_BANDS,
+  TIME_BUCKETS,
+  SETTINGS,
+  SOCIAL_MODES,
+  TOPICS,
+  type Category,
+  type PriceBand,
+  type Setting,
+  type SignalEvent,
+  type SlateBucket,
+  type SocialMode,
+  type TimeBucket,
+} from "@/lib/contracts";
 import { rankingConfig } from "./config";
 import type { BucketCounts, ProfileDimension, SignalSummary } from "./types";
 
@@ -12,7 +26,7 @@ function zeroed<K extends string>(keys: readonly K[]): Record<K, number> {
   return out;
 }
 const zeroAffinity = () => zeroed<Category>(CATEGORIES);
-const DIMENSIONS: readonly ProfileDimension[] = ["category", "subcategory", "price", "time", "neighbourhood"];
+const DIMENSIONS: readonly ProfileDimension[] = ["category", "subcategory", "price", "time", "neighbourhood", "topic", "setting", "social"];
 const BUCKETS: readonly SlateBucket[] = ["familiar", "adjacent", "wildcard", "quality"];
 
 function zeroBandit(): Record<SlateBucket, BucketCounts> {
@@ -40,7 +54,14 @@ export const EMPTY_SIGNALS: SignalSummary = {
     neighbourhood: new Map(),
   },
   bandit: zeroBandit(),
+  topicAffinity: new Map(),
+  settingAffinity: zeroed<Setting>(SETTINGS),
+  socialAffinity: zeroed<SocialMode>(SOCIAL_MODES),
 };
+
+const isTopic = (v: unknown): boolean => (TOPICS as readonly unknown[]).includes(v);
+const isSetting = (v: unknown): v is Setting => (SETTINGS as readonly unknown[]).includes(v);
+const isSocial = (v: unknown): v is SocialMode => (SOCIAL_MODES as readonly unknown[]).includes(v);
 
 const ENGAGEMENT = new Set<SignalEvent["type"]>(["view_long", "save", "link_out", "directions"]);
 /** Plan D5: a bandit success is a save, a link out or a directions tap. */
@@ -138,6 +159,9 @@ export function summariseSignals(events: readonly SignalEvent[], now: Date): Sig
   const price = new Map<string, TwoScale>();
   const time = new Map<string, TwoScale>();
   const neighbourhood = new Map<string, TwoScale>();
+  const topic = new Map<string, TwoScale>();
+  const setting = new Map<string, TwoScale>();
+  const social = new Map<string, TwoScale>();
   const dimensionEvidence = zeroed<ProfileDimension>(DIMENSIONS);
   const saved = {
     category: zeroAffinity(),
@@ -193,6 +217,20 @@ export function summariseSignals(events: readonly SignalEvent[], now: Date): Sig
       add(neighbourhood, hood, short, long);
       dimensionEvidence.neighbourhood += strength;
     }
+    // M7: the event's ranking features (validated on write; checked again, the log is old data).
+    const topics = Array.isArray(e.topics) ? [...new Set(e.topics.filter(isTopic))] : [];
+    for (const t of topics) add(topic, t, short, long);
+    if (topics.length > 0) dimensionEvidence.topic += strength;
+    // Each setting and social mode is its own value, like a category: saving 6 indoor and 3 outdoor
+    // events makes both positive (a single axis pushed outdoor down along with the indoor supply).
+    if (isSetting(e.setting)) {
+      add(setting, e.setting, short, long);
+      dimensionEvidence.setting += strength;
+    }
+    if (isSocial(e.social)) {
+      add(social, e.social, short, long);
+      dimensionEvidence.social += strength;
+    }
     if (standingSaves.has(e)) {
       if (e.category) saved.category[e.category] += longDecay;
       if (band) saved.price[band] += longDecay;
@@ -222,6 +260,9 @@ export function summariseSignals(events: readonly SignalEvent[], now: Date): Sig
     dimensionEvidence,
     saved,
     bandit: banditCounts(log, nowMs),
+    topicAffinity: sparse(topic, TOPICS.length),
+    settingAffinity: dense<Setting>(SETTINGS, setting),
+    socialAffinity: dense<SocialMode>(SOCIAL_MODES, social),
   };
 }
 

@@ -219,7 +219,7 @@ describe("M6 relevance and price fit (plan D3)", () => {
     const a = profile.categoryAffinity["music-nightlife"];
     const parts = relevanceParts(jazz, evening, profile);
     // "music" is not in the profile: the subcategory part is the mean over the ones it knows.
-    expect(parts).toEqual({ category: a, subcategory: a, time: a, neighbourhood: a });
+    expect(parts).toEqual({ category: a, subcategory: a, time: a, neighbourhood: a, topic: 0, setting: 0, social: 0 });
     expect(relevanceScore(parts)).toBeCloseTo(a);
     const elsewhere = relevanceParts({ ...jazz, neighbourhood: "Rexdale" }, morning, profile);
     expect(elsewhere.time).toBe(0);
@@ -230,9 +230,10 @@ describe("M6 relevance and price fit (plan D3)", () => {
   });
 
   it("clamps to −1…+1 and does not redistribute the weight of a dimension without evidence", () => {
-    expect(relevanceScore({ category: 1, subcategory: 1, time: 1, neighbourhood: 1 })).toBe(1);
-    expect(relevanceScore({ category: -1, subcategory: -1, time: -1, neighbourhood: -1 })).toBe(-1);
-    expect(relevanceScore({ category: 1, subcategory: 0, time: 0, neighbourhood: 0 })).toBe(0.5);
+    const none = { topic: 0, setting: 0, social: 0 };
+    expect(relevanceScore({ category: 1, subcategory: 1, time: 1, neighbourhood: 1, ...none })).toBe(1);
+    expect(relevanceScore({ category: -1, subcategory: -1, time: -1, neighbourhood: -1, ...none })).toBe(-1);
+    expect(relevanceScore({ category: 1, subcategory: 0, time: 0, neighbourhood: 0, ...none })).toBe(0.5);
   });
 
   it("scores relevance × c and price fit × 0.3·c; both exactly 0 at c = 0 and with personalisation off", () => {

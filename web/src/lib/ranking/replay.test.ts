@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { rankingConfig } from "./config";
-import { weekInput } from "./__fixtures__/make";
-import { PERSONAS, curatedCategories, evaluate, replay, type Ndcg, type ReplayResult } from "./__fixtures__/replay";
-import { composeFeedDetailed } from "./slate";
+import { weekInput, weekNow, weekReal } from "./__fixtures__/make";
+import {
+  FEATURE_PERSONA,
+  PERSONAS,
+  curatedCategories,
+  evaluate,
+  replay,
+  withSyntheticFeatures,
+  withoutFeatureFields,
+  type Ndcg,
+  type ReplayResult,
+} from "./__fixtures__/replay";
+import { EMPTY_SIGNALS, summariseSignals } from "./signals";
+import { composeFeedDetailed, rankList } from "./slate";
+import type { SignalSummary } from "./types";
 
 /**
  * The M6 exit criterion (plan D8, RECOMMENDATION_ENGINE §7): scripted personas over the real week.
@@ -98,4 +110,35 @@ describe.each(PERSONAS.map((p) => p.name))("replay: %s", (name) => {
       expect(families).toBeGreaterThanOrEqual(4);
     }
   });
+});
+
+/**
+ * M7: the real week has no ai: labels yet, so this replays a persona whose taste lives only in the
+ * features (outdoor + social, any family) over a SYNTHETIC-LABEL copy (withSyntheticFeatures). With
+ * per-value setting / social affinities (review 5b) the lift is small: about 0.18·c for an outdoor,
+ * social event, not enough for the top 10 of 592 (NDCG@10 is 0 with or without the M7 fields). So
+ * the check is the mean rank of the held-out liked events: better with the M7 fields than without.
+ */
+describe("replay (synthetic features): outdoors & social", () => {
+  const candidates = withSyntheticFeatures(weekReal.candidates);
+  it("the setting / social dimensions move a taste the M6 dimensions can't see up the ranked list", () => {
+    const meanRank = (signals: SignalSummary, held: ReadonlySet<string>, saved: ReadonlySet<string>, seed: number) => {
+      const profileOnly: SignalSummary = { ...signals, unengagedImpressions: new Map(), engaged: new Set() };
+      const ids = rankList(weekInput({ candidates, signals: profileOnly, seed })).map((i) => i.candidate.id).filter((id) => !saved.has(id));
+      const ranks = ids.flatMap((id, i) => (held.has(id) ? [i] : []));
+      return ranks.reduce((a, b) => a + b, 0) / ranks.length;
+    };
+    const runs = SEEDS.map((seed) => {
+      const r = replay(FEATURE_PERSONA, SESSIONS, seed, candidates);
+      return {
+        m7: meanRank(r.signals, r.heldOut, r.savedIds, seed),
+        m6: meanRank(summariseSignals(withoutFeatureFields(r.log), weekNow), r.heldOut, r.savedIds, seed),
+        cold: meanRank(EMPTY_SIGNALS, r.heldOut, r.savedIds, seed),
+      };
+    });
+    const avg = (k: "m7" | "m6" | "cold") => runs.reduce((a, r) => a + r[k], 0) / runs.length;
+    console.info(`${FEATURE_PERSONA.name}: mean rank of held-out liked events ${avg("m7").toFixed(1)} with M7 fields; ${avg("m6").toFixed(1)} without; ${avg("cold").toFixed(1)} cold`);
+    for (const r of runs) expect(r.m7).toBeLessThan(r.m6);
+    expect(avg("m7")).toBeLessThan(avg("cold"));
+  }, 60_000);
 });

@@ -18,6 +18,9 @@ import type { Bucket, Explanation, FeedItem, ScoreTerm, SignalSummary } from "./
  *               allocation placed it, c ≥ 0.5, and that neighbour family really has saves)
  *               else "A little outside your usual"
  *   price       "Free"                                     (price.status free; fallback)
+ *   weather     "Indoors, with rain or snow likely"        (M7: facts.setting indoor, which only a
+ *               source or venue can state, and a bad forecast hour at the slot. An AI setting moves
+ *               the score (weather_fit) but is never put into words: hard rule 5)
  * Never popularity, never "rarely in Toronto" (no data proves it). Never the walk: it is an
  * estimate, so it renders only through <ConfidenceText state="estimated"> ("≈ 8 min walk", the
  * cards' WalkText), never as plain reason text. Proximity ranks; it doesn't explain.
@@ -72,6 +75,28 @@ export function uniquenessFact(candidate: Candidate): string | null {
   return candidate.kind === "single" && candidate.slotCount === 1 ? "One date only" : null;
 }
 
+/**
+ * Worded by what triggered it (weather.ts badWeather). ECCC's likelihood of precipitation doesn't
+ * say rain or snow, so neither is claimed alone; cold is below −10 °C, heat above 32 °C.
+ */
+export const WEATHER_TEXT = {
+  precipitation: "Indoors, with rain or snow likely",
+  cold: "Indoors, on a bitterly cold day",
+  heat: "Indoors, on a very hot day",
+} as const;
+
+/**
+ * M7: the weather reason. Reads `facts.setting` (source/venue only), never `features.setting`, which
+ * may be an AI label. The bad weather is exactly what the score used (breakdown.badWeather, from the
+ * slot's representative hours). The text is fixed at ranking time: the feed is a snapshot that stays
+ * stable within a session, so a forecast that changes later doesn't rewrite it.
+ */
+export function weatherFact(input: Pick<ExplainInput, "candidate" | "breakdown">): Explanation | null {
+  const bad = input.breakdown.badWeather;
+  if (input.candidate.facts.setting !== "indoor" || !bad) return null;
+  return { term: "weather", text: WEATHER_TEXT[bad] };
+}
+
 function factFor(term: ScoreTerm, input: ExplainInput, ctx: ExplainContext): Explanation | null {
   switch (term) {
     case "timing": {
@@ -90,13 +115,15 @@ function factFor(term: ScoreTerm, input: ExplainInput, ctx: ExplainContext): Exp
       return ctx.c >= cfg.relevanceMinConfidence && input.breakdown.affinity >= cfg.relevanceMinAffinity
         ? { term: "relevance", text: "You might enjoy this" }
         : null;
+    case "weather":
+      return weatherFact(input);
     default:
       return null;
   }
 }
 
 /** Terms that have a template. Quality and novelty explain nothing a person can check. */
-const EXPLAINABLE: readonly ScoreTerm[] = ["timing", "urgency", "uniqueness", "relevance"];
+const EXPLAINABLE: readonly ScoreTerm[] = ["timing", "urgency", "uniqueness", "relevance", "weather"];
 
 /**
  * M6: why an adjacent card is here. It names the neighbour family only when the profile really holds
@@ -157,6 +184,7 @@ export function explanationText(item: FeedItem, now: Date): string | null {
     case "wildcard":
       return "Something different";
     case "adjacent":
+    case "weather": // grounded at ranking time in a stated setting and the forecast then
       return e.text;
   }
 }

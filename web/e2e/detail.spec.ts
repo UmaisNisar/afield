@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import type { Candidate, CandidatesResponse } from "../src/lib/contracts";
+import type { Candidate, CandidatesResponse, EventDetail } from "../src/lib/contracts";
+import { E2E_AI_EVENT } from "../test/db/e2e-scenarios";
 
 /*
  * Event detail on the real-data fixture (Playwright globalSetup loads it). Events are picked from
@@ -59,4 +60,37 @@ test("a missing event shows the friendly page, and the way back keeps the contex
   expect(response?.status()).toBe(404);
   await expect(page.getByText("This event is no longer listed")).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to Discover" })).toHaveAttribute("href", "/?h=week");
+});
+
+test("M7: an AI summary is labelled as written by AI, set apart from source text, and AI labels stay off the page", async ({ page, request }) => {
+  // TEST-ONLY event (test/db/e2e-scenarios.ts): ai: summary, topics, setting and social; 45 days out.
+  const e = E2E_AI_EVENT;
+  const api = (await (await request.get(`/api/e/${e.id}`)).json()) as EventDetail;
+  expect(api.summaryProvenance).toBe(e.provenance);
+  expect(api.facts).toEqual({});
+  for (const h of ["today", "week", "month"]) {
+    const body = (await (await request.get(`/api/candidates?h=${h}`)).json()) as CandidatesResponse;
+    expect(body.candidates.some((c) => c.id === e.id)).toBe(false);
+  }
+
+  await page.goto(`/e/${e.id}/${e.slug}`);
+  const about = page.locator("section", { has: page.getByRole("heading", { name: "About" }) });
+  const block = about.getByTestId("ai-summary");
+  await expect(block).toBeVisible();
+  await expect(block.locator("p").first()).toHaveText("Summary written by AI from the listing");
+  await expect(block.locator("p").nth(1)).toHaveText(e.summary);
+  await expect(block).toHaveAttribute("data-provenance", "ai");
+  await expect(block.locator("p").nth(1)).toHaveCSS("font-style", "italic");
+  // The AI setting, social mode and topics are ranking-only: never words on the page.
+  await expect(page.locator("main")).not.toContainText(/indoor|outdoor|solo-friendly|games-hobbies/i);
+});
+
+test("M7: a source description has no AI label", async ({ page, request }) => {
+  const event = await pick(request, (c) => c.sources.includes("toronto-open-data-events"));
+  const d = (await (await request.get(`/api/e/${event.id}`)).json()) as EventDetail;
+  expect(d.description).toBeTruthy();
+  await page.goto(path(event));
+  await expect(page.getByRole("heading", { name: "About" })).toBeVisible();
+  await expect(page.getByTestId("ai-summary")).toHaveCount(0);
+  await expect(page.getByText("Summary written by AI")).toHaveCount(0);
 });

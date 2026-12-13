@@ -113,7 +113,7 @@ describe("summariseSignals: M6 profile dimensions", () => {
     expect(s.neighbourhoodAffinity.size).toBe(0);
     expect(s.priceAffinity).toEqual(EMPTY_SIGNALS.priceAffinity);
     expect(s.timeAffinity).toEqual(EMPTY_SIGNALS.timeAffinity);
-    expect(s.dimensionEvidence).toEqual({ category: 1, subcategory: 0, price: 0, time: 0, neighbourhood: 0 });
+    expect(s.dimensionEvidence).toEqual({ category: 1, subcategory: 0, price: 0, time: 0, neighbourhood: 0, topic: 0, setting: 0, social: 0 });
     expect(s.bandit).toEqual(EMPTY_SIGNALS.bandit);
   });
 
@@ -170,7 +170,7 @@ describe("summariseSignals: M6 profile dimensions", () => {
   it("ignores malformed optional fields instead of folding them", () => {
     const bad = sig("save", 0, { priceBand: "cheap" as never, timeBucket: "noon" as never, subcategories: [""], neighbourhood: "" });
     const s = summariseSignals([bad], now);
-    expect(s.dimensionEvidence).toEqual({ category: 1, subcategory: 0, price: 0, time: 0, neighbourhood: 0 });
+    expect(s.dimensionEvidence).toEqual({ category: 1, subcategory: 0, price: 0, time: 0, neighbourhood: 0, topic: 0, setting: 0, social: 0 });
   });
 });
 

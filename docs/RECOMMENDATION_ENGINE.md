@@ -125,6 +125,41 @@ so Surprise never claims "indoors, since it's raining"; and distance tolerance, 
 it means storing the walk distance of every engaged event, which amounts to a location history
 that `PRIVACY.md` §2 rules out, so τ stays 25 minutes.
 
+**What M7 adds** (2026-12-02, plan `.claude/plans/m7-ai-enrichment.md`, part B): the candidate
+payload carries an optional, ranking-only `features` object (`setting`, `social`, `topics`), built
+by `toFeatures` from attributes of any known provenance (`source`, `venue`, `rule:…`, `ai:…`;
+ingestion never lets an AI value replace a source/venue one) and validated strictly (the enums,
+the 31-topic vocabulary mirrored in `contracts.ts` and checked against the enricher's
+`Vocabulary.cs` by a test, 1–3 unique topics). `facts` still holds only source/venue values. Event
+signals record the event's features where the card had them (the event page has none: its detail
+read model carries facts only), and the profile folds three more dimensions with the same weights
+and half-lives: topic affinity (per topic), and an affinity per setting (indoor, outdoor, mixed)
+and per social mode (solo-friendly, social), each from its own signals like categories. (Not one
+indoor ↔ outdoor axis: with a mostly indoor supply, 6 indoor and 3 outdoor saves made outdoor
+−0.76.) `relevance` adds
+`0.15·topic + 0.10·setting + 0.10·social` on top of the M6 mix (still clamped to −1…+1), so an
+event without features scores exactly as in M6. "Why am I seeing this" names none of the three: an
+AI label must not become a statement on screen. `weather_fit` uses the hourly ECCC forecast
+(the same `getWeather`, memoised 30 min per instance, that serves `GET /api/weather`). An hour is
+bad at ≥ 60 % likelihood of precipitation (any kind: rain, snow, flurries), < −10 °C or > 32 °C. A
+slot is judged on representative hours: all-day → 12:00 and 15:00 Toronto on its day (today's for
+one already on; those not yet past, else now); otherwise each hour from the start (or now) up to
+min(end, start + 3 h). It is bad when more than half of those the forecast covers are bad (reason:
+the most common). Outdoor −0.6, indoor +0.2, mixed 0, × 0.3; 0 when the forecast covers none of the
+hours or there's no setting. There is no severe-alert input (the parser doesn't read ECCC
+warnings), so that condition is not built. Nothing is hidden. **Ranking never waits for the
+forecast:** the Discover page ships it with the HTML when it is ready by the time the page is (no
+wait of its own; a cold instance ships none), the device rank uses that or the one it has fetched by
+then, and a forecast that arrives later never re-ranks the visible feed. Surprise uses whatever is
+known when it deals. The weather reason ("Indoors, with rain or snow likely" / "on a bitterly cold
+day" / "on a very hot day", by the trigger the score used) reads `facts.setting`, so it needs a
+source- or venue-stated indoor setting; an AI setting moves the score but never appears in text,
+and Surprise prefers indoor events in bad weather through the score alone. The text is fixed when
+the feed is ranked. Replay on the real week is unchanged (it has no `ai:` attributes). A persona
+whose taste exists only in synthetic features (outdoor + social, on a labelled synthetic copy of
+the week) moves up but not into the top 10: the mean rank of its held-out liked events is 266.5
+with the M7 fields, 295.8 without them and 313.5 cold (NDCG@10 0 in all three).
+
 ## 3. Profile dimensions
 
 All are bounded and coarse. None infer sensitive attributes (no religion, health, ethnicity or
@@ -215,7 +250,7 @@ generated per request by an LLM.
 | uniqueness | "Rarely in Toronto" (only if the source data supports it) · "One night only" |
 | relevance | "You might enjoy this" (only when `c ≥ 0.5`) |
 | wildcard bucket | "A little outside your usual" · "Something different" |
-| weather | "Good one for a rainy evening" |
+| weather | "Indoors, with rain or snow likely" (M7: only for a source/venue-stated indoor setting, never an AI one) |
 | price | "Free" |
 
 Rules: at most one explanation per card, and only on Feature, Surprise and Wildcard slots plus

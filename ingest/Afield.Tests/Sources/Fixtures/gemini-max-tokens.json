@@ -1,0 +1,10 @@
+{
+  "candidates": [
+    {
+      "content": { "parts": [ { "text": "{\"items\": [{\"id\": \"e1\", \"topics\": [\"games-hob" } ], "role": "model" },
+      "finishReason": "MAX_TOKENS",
+      "index": 0
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 900, "candidatesTokenCount": 8192, "totalTokenCount": 9092 }
+}

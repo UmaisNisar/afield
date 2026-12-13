@@ -303,6 +303,16 @@
   color: var(--ink-3);
 }
 
+/* M7: an AI summary is set apart from source text: an inset rule and italic, like other estimates. */
+.aiSummary {
+  padding-left: var(--s-3);
+  box-shadow: inset 2px 0 0 var(--rule);
+}
+
+.aiText {
+  font-style: italic;
+}
+
 .facts {
   margin: 0;
 }

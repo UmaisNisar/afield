@@ -61,6 +61,7 @@ public class ProvenanceTests
     [InlineData("venue", true)]
     [InlineData("rule:category", false)]
     [InlineData("ai:2026-12", false)]
+    [InlineData("ai:gemini-2.5-flash-lite@2026-12", false)]
     public void Parses_round_trips_and_only_source_or_venue_is_fact(string text, bool isFact)
     {
         var p = Provenance.Parse(text);
@@ -73,6 +74,7 @@ public class ProvenanceTests
     [InlineData("guess")]
     [InlineData("rule:")]
     [InlineData("ai:has space")]
+    [InlineData("rule:name@2026-12")]
     public void Rejects_unknown_or_empty(string text) =>
         Assert.ThrowsAny<Exception>(() => Provenance.Parse(text));
 

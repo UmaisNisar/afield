@@ -18,7 +18,7 @@ internal sealed record RunCounts
 }
 
 /// <param name="RunBudget">One deadline shared by every source in an <c>ingest</c> run (default
-/// 14 min, inside the workflow's 20-minute job timeout with setup and build).</param>
+/// 14 min, inside the 20 minutes the workflow gives ingestion, with setup and build).</param>
 /// <param name="MaxFailedShare">More failed events than this share of those fetched fails the run.</param>
 /// <param name="MinSeenShare">Shrink guard: an otherwise-ok run that saw fewer than this share of the
 /// source's live records doesn't count anything as missed, and is marked partial.</param>

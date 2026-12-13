@@ -29,4 +29,6 @@ export { signalFields, priceBand, timeBucket, bucketFor, neighbours, type Signal
 export { surprise, SURPRISE_KINDS, type SurpriseKind, type SurpriseSlot, type SurpriseOptions } from "./surprise";
 export { describeProfile, type ProfileDescription, type Described } from "./describe";
 export { allocate, type Allocation } from "./bandit";
+// M7
+export { badWeather, slotWeather, toHours, weatherFit, weatherOutlook } from "./weather";
 export * from "./types";

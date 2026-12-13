@@ -11,6 +11,7 @@ import { useCandidates } from "@/lib/client/candidates";
 import { useImpressions } from "@/lib/client/impressions";
 import { addShown, clearShown, readShown, surpriseResets } from "@/lib/client/surprise-session";
 import { formatSlot } from "@/lib/format/time";
+import { useWeatherForecast } from "@/components/discover/useWeather";
 import { useOrigin, walkFrom, type Origin } from "@/lib/geo/origin";
 import { NO_FILTERS, SURPRISE_KINDS, rankingConfig, surprise, windowEnded, type RankingInput, type SurpriseSlot } from "@/lib/ranking";
 import { useSaves } from "@/lib/store/saves";
@@ -26,7 +27,8 @@ import styles from "./Surprise.module.css";
  * device with the same inputs as Discover (signals, saves, the personalisation setting, the origin).
  * A slot with nothing honest to offer says so in a quiet line of the same height as a card, so
  * nothing moves. Shuffle draws a new set that skips every event shown this session; when none is
- * left it says so and keeps the cards on screen. Weather isn't used: there is no indoor/outdoor data.
+ * left it says so and keeps the cards on screen. M7: the forecast feeds weather_fit (indoor events
+ * rank higher in bad weather); nothing on the cards says indoor/outdoor from it.
  */
 
 /** A set dealt longer ago than this is replaced the next time the sheet opens. */
@@ -94,9 +96,11 @@ function SurpriseBody({ openedAt, open, onClose }: { openedAt: number; open: boo
   const saves = useSaves();
   const location = useOrigin();
   const track = useImpressions();
+  const forecast = useWeatherForecast();
 
   const data = candidates.data;
   const expired = candidates.expired || (data !== null && windowEnded(data.window, new Date(openedAt)));
+  // M7: whatever forecast is known (fetched, or primed from Discover's page); the deal never waits for it.
   const deviceReady = privacy.ready && device.ready && signalsReady && saves.ready && location.ready;
   const savedIds = useMemo(() => new Set(saves.saved.map((s) => s.id)), [saves.saved]);
   const originPoint = location.origin?.point ?? null;
@@ -113,9 +117,10 @@ function SurpriseBody({ openedAt, open, onClose }: { openedAt: number; open: boo
             seed: device.seed,
             personalisation: privacy.personalisation,
             origin: originPoint,
+            weather: forecast,
           }
         : null,
-    [data, expired, deviceReady, openedAt, summary, savedIds, device.seed, privacy.personalisation, originPoint],
+    [data, expired, deviceReady, openedAt, summary, savedIds, device.seed, privacy.personalisation, originPoint, forecast],
   );
 
   const [deal, setDeal] = useState<Deal | null>(null);

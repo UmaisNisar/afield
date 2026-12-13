@@ -1,5 +1,6 @@
-import { CATEGORIES } from "@/lib/contracts";
+import { CATEGORIES, SETTINGS, SOCIAL_MODES, TOPICS } from "@/lib/contracts";
 import type {
+  CandidateFeatures,
   Category,
   DisplayImage,
   EventFacts,
@@ -93,7 +94,7 @@ export function stringArray(value: unknown): string[] {
 
 /** Provenances the UI may show as fact (EVENT_DATA_MODEL §2). rule:* and ai:* never pass. */
 const FACT_PROVENANCES = new Set(["source", "venue"]);
-const SETTINGS = new Set(["indoor", "outdoor", "mixed"]);
+const oneOf = <T extends string>(values: readonly T[], v: unknown): v is T => typeof v === "string" && (values as readonly string[]).includes(v);
 
 /**
  * attributes jsonb `{"name": {"v": ..., "p": provenance}}` → EventFacts. Only source/venue
@@ -118,8 +119,40 @@ export function toFacts(attributes: unknown): EventFacts {
   const languages = stringArray(fact("language"));
   if (languages.length) facts.languages = languages;
   const setting = fact("setting");
-  if (typeof setting === "string" && SETTINGS.has(setting)) facts.setting = setting as EventFacts["setting"];
+  if (oneOf(SETTINGS, setting)) facts.setting = setting;
   return facts;
+}
+
+/** M7: a provenance ranking may use: source, venue, or a named rule:/ai: label ("ai:<model>@<yyyy-mm>"). */
+const FEATURE_PROVENANCE = /^(source|venue|(rule|ai):[A-Za-z0-9._@-]{1,80})$/;
+const MAX_TOPICS = 3;
+
+/**
+ * M7: attributes → the ranking-only CandidateFeatures (setting, social, topics). Any known provenance,
+ * so AI labels count; ingestion never lets an AI value replace a source/venue one (AttributeMerge),
+ * so a source/venue setting is what arrives when one exists. Strict: an unknown provenance, a value
+ * outside the enums or the topic vocabulary, or 0 / more than 3 topics drops that key. undefined
+ * when nothing is left, so the payload carries no empty object.
+ */
+export function toFeatures(attributes: unknown): CandidateFeatures | undefined {
+  if (!attributes || typeof attributes !== "object" || Array.isArray(attributes)) return undefined;
+  const value = (key: string): unknown => {
+    const entry = (attributes as Record<string, unknown>)[key];
+    if (!entry || typeof entry !== "object") return undefined;
+    const { v, p } = entry as { v?: unknown; p?: unknown };
+    return typeof p === "string" && FEATURE_PROVENANCE.test(p) ? v : undefined;
+  };
+  const out: CandidateFeatures = {};
+  const setting = value("setting");
+  if (oneOf(SETTINGS, setting)) out.setting = setting;
+  const social = value("social");
+  if (oneOf(SOCIAL_MODES, social)) out.social = social;
+  const topics = value("topics");
+  if (Array.isArray(topics) && topics.length >= 1 && topics.length <= MAX_TOPICS && topics.every((t) => oneOf(TOPICS, t))) {
+    const unique = [...new Set(topics)];
+    if (unique.length === topics.length) out.topics = unique;
+  }
+  return out.setting || out.social || out.topics ? out : undefined;
 }
 
 /**

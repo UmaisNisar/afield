@@ -69,6 +69,43 @@ export interface DisplayImage {
   credit: string | null;
 }
 
+/* ---------------------------------------------------------------- M7: ranking-only features */
+
+export const SETTINGS = ["indoor", "outdoor", "mixed"] as const;
+export type Setting = (typeof SETTINGS)[number];
+export const SOCIAL_MODES = ["solo-friendly", "social"] as const;
+export type SocialMode = (typeof SOCIAL_MODES)[number];
+
+/**
+ * M7: the AI topic vocabulary (31), grouped by family. Mirrors
+ * ingest/Afield.Ingest/Enrichment/Vocabulary.cs; lib/server/vocabulary.test.ts fails when they drift.
+ */
+export const TOPICS_BY_FAMILY = {
+  "music-nightlife": ["live-music", "classical-music", "dj-dance-party", "music-making"],
+  "arts-exhibitions": ["visual-art", "museums-history", "design-architecture"],
+  "stage-screen": ["theatre", "comedy", "film", "dance-performance"],
+  "food-markets": ["food-drink", "markets-fairs", "cooking"],
+  "outdoors-active": ["nature-parks", "sports-fitness", "walks-tours", "gardening"],
+  "learn-make": ["books-reading", "writing", "technology", "crafts-making", "talks-lectures", "languages", "science"],
+  "community-culture": ["festivals-celebrations", "social-meetups", "games-hobbies"],
+  family: ["kids-activities", "storytime", "teens"],
+} as const satisfies Record<Category, readonly string[]>;
+export type Topic = (typeof TOPICS_BY_FAMILY)[Category][number];
+export const TOPICS: readonly Topic[] = Object.values(TOPICS_BY_FAMILY).flat();
+
+/**
+ * M7: what ranking may use about an event beyond its facts, from attributes of any known provenance
+ * (source, venue, rule:…, ai:…; ingestion lets source/venue win). NEVER rendered and never the
+ * ground of an explanation (hard rule 5, EVENT_DATA_MODEL §2): a sentence about the setting reads
+ * `facts.setting`, which only source/venue can fill. Absent keys = unknown.
+ */
+export interface CandidateFeatures {
+  setting?: Setting;
+  social?: SocialMode;
+  /** 1–3 from TOPICS. */
+  topics?: Topic[];
+}
+
 /** Facts with source/venue provenance only (rule/ai attributes never reach the UI as fact). */
 export interface EventFacts {
   /** As the source writes it, e.g. "19+". */
@@ -79,7 +116,7 @@ export interface EventFacts {
   booking?: string;
   /** e.g. ["English", "French"] */
   languages?: string[];
-  setting?: "indoor" | "outdoor" | "mixed";
+  setting?: Setting;
 }
 
 /* ---------------------------------------------------------------- GET /api/candidates?h= */
@@ -116,6 +153,8 @@ export interface Candidate {
   /** Set on both events of a possible-duplicate pair; never show two with the same group together. */
   duplicateGroup: string | null;
   facts: EventFacts;
+  /** M7: ranking-only, absent when nothing is known. Never shown (see CandidateFeatures). */
+  features?: CandidateFeatures;
   /** When ingestion last saw this event at its source. */
   verifiedAt: string;
 }
@@ -324,6 +363,14 @@ export interface SignalEvent {
   neighbourhood?: string | null;
   /** The bucket the card was shown in, when the card came from a ranked slate. */
   bucket?: SlateBucket;
+  /*
+   * M7, optional: the event's ranking features (Candidate.features) where the signal came from a
+   * candidate that has them. Properties of the event, never of the person.
+   */
+  /** At most 3, from TOPICS. */
+  topics?: Topic[];
+  setting?: Setting | null;
+  social?: SocialMode | null;
 }
 
 /* ---------------------------------------------------------------- on-device: saved events */

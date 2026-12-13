@@ -51,6 +51,9 @@ export async function seedScenarios(adminUrl: string, now: Date): Promise<void> 
         setting: { v: "indoor", p: "rule:venue-kind" },
         booking: { v: "required", p: "ai:2026-12" },
         language: { v: ["English"], p: "ai:2026-12" },
+        // M7: AI labels in the current format: ranking features, never facts.
+        topics: { v: ["visual-art"], p: "ai:gemini-2.5-flash-lite@2026-12" },
+        social: { v: "solo-friendly", p: "ai:gemini-2.5-flash-lite@2026-12" },
       },
       image: { url: "https://images.example.test/a.jpg", width: 1200, height: 800, dominant: "#AA3300", credit: null, status: "ok" },
     });

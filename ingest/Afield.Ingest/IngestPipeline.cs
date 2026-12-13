@@ -157,6 +157,17 @@ internal static class Health
                 .ToDictionary(r => r.Key);
             foreach (var line in Reference.ReferenceLoads.HealthLines(refs, now)) await stdout.WriteLineAsync(line);
         }
+
+        // AI enrichment (0007+): information only, never a failure (plan decision 5).
+        if (await conn.ExecuteScalarAsync<bool>(new CommandDefinition("SELECT to_regclass('enrichment_runs') IS NOT NULL", cancellationToken: ct)))
+        {
+            var last = await conn.QueryFirstOrDefaultAsync<(DateTime StartedAt, string? Status, int Requests)?>(new CommandDefinition(
+                "SELECT started_at, status, requests FROM enrichment_runs WHERE kind = 'enrich' ORDER BY started_at DESC, id DESC LIMIT 1",
+                cancellationToken: ct));
+            await stdout.WriteLineAsync(last is { } r
+                ? $"info  enrich {"",-23} last run {Times.Utc(r.StartedAt):yyyy-MM-dd HH:mm}Z {r.Status ?? "running"} ({r.Requests} requests)"
+                : $"info  enrich {"",-23} never run");
+        }
         return healthy;
     }
 }

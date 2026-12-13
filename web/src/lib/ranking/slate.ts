@@ -5,6 +5,7 @@ import { clusterTitle, clusterWhen, findCluster } from "./cluster";
 import { explain } from "./explain";
 import { applyFilters, isFree } from "./filters";
 import { confidence, nextSlot, scoreCandidate, type ScoreBreakdown, type ScoreContext } from "./score";
+import { weatherOutlook } from "./weather";
 import { bucketFor } from "./profile";
 import { jitterFor } from "./seed";
 import type { BlockKind, Bucket, ClusterSummary, Feed, FeedBlock, FeedItem, Presentation, RankingInput, ScoreTerm } from "./types";
@@ -210,7 +211,8 @@ export function scoreEligible(input: RankingInput): { scored: Scored[]; c: numbe
   const origin = input.origin ?? null;
   const windowEnd = Date.parse(input.window.end);
   const c = confidence(signals, personalisation);
-  const ctx: ScoreContext = { horizon: input.window.horizon, now, windowEnd, signals, personalisation, c, origin };
+  const weather = weatherOutlook(input.weather);
+  const ctx: ScoreContext = { horizon: input.window.horizon, now, windowEnd, signals, personalisation, c, origin, weather };
 
   const seen = new Set<string>();
   const scored: Scored[] = [];

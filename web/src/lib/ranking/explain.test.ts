@@ -11,7 +11,7 @@ const now = new Date("2026-11-30T20:00:00Z"); // Mon 15:00 EST
 const at = (min: number) => new Date(now.getTime() + min * 60_000).toISOString();
 
 function breakdown(terms: Partial<Record<ScoreTerm, number>>, affinity = 0, walkMin: number | null = null): ScoreBreakdown {
-  const all = { timing: 0, quality: 0, uniqueness: 0, novelty: 0, urgency: 0, relevance: 0, repetition: 0, dampening: 0, proximity: 0, centrality: 0, price: 0, ...terms };
+  const all = { timing: 0, quality: 0, uniqueness: 0, novelty: 0, urgency: 0, relevance: 0, repetition: 0, dampening: 0, proximity: 0, centrality: 0, price: 0, weather: 0, ...terms };
   return { terms: all, total: Object.values(all).reduce((a, b) => a + b, 0), affinity, walkMin };
 }
 
