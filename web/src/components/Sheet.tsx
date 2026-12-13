@@ -12,6 +12,8 @@ export interface SheetProps {
   title: string;
   /** Fixed height (DESIGN_SYSTEM tokens --sheet-*). Content scrolls inside; the sheet never resizes. */
   detent?: SheetDetent;
+  /** Optional control beside Close in the header (e.g. Surprise's Shuffle), always in view. */
+  action?: ReactNode;
   children: ReactNode;
 }
 
@@ -22,7 +24,7 @@ const SWIPE_CLOSE_PX = 80;
  * Bottom sheet on a native modal <dialog>: the page behind becomes inert (focus stays inside),
  * Escape closes it, focus returns to the opener. Swipe down on the handle area to close.
  */
-export function Sheet({ open, onClose, title, detent = "small", children }: SheetProps) {
+export function Sheet({ open, onClose, title, detent = "small", action, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useRef<{ id: number; startY: number; dy: number } | null>(null);
   const titleId = useId();
@@ -90,9 +92,12 @@ export function Sheet({ open, onClose, title, detent = "small", children }: Shee
           <h2 id={titleId} className={styles.title}>
             {title}
           </h2>
-          <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
-            <Icon name="close" size={20} />
-          </button>
+          <div className={styles.headerEnd}>
+            {action}
+            <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
+              <Icon name="close" size={20} />
+            </button>
+          </div>
         </div>
       </div>
       <div className={styles.body}>{children}</div>

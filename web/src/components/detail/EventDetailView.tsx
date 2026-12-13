@@ -5,9 +5,10 @@ import type { EventDetail, EventStatus } from "@/lib/contracts";
 import { formatPrice } from "@/lib/format/price";
 import { accessibilityLabel, bookingLabel, categoryLabel, posterWord } from "@/lib/format/labels";
 import { formatDayHeading } from "@/lib/format/time";
+import { signalFields } from "@/lib/ranking/profile";
 import { AboutSection } from "./AboutSection";
 import { DetailHero } from "./DetailHero";
-import { DetailSignals } from "./DetailSignals";
+import { DetailSignals, type EventSignal } from "./DetailSignals";
 import { GettingThere } from "./GettingThere";
 import { PlaceMapsLink } from "./MapsLink";
 import { PrimaryAction } from "./PrimaryAction";
@@ -64,6 +65,10 @@ export function EventDetailView({ event, renderedAt }: { event: EventDetail; ren
   const booking = event.facts.booking ? bookingLabel(event.facts.booking) : null;
   const languages = event.facts.languages?.filter(Boolean) ?? [];
   const hasFacts = !!event.facts.age || !!booking || accessibility.length > 0 || languages.length > 0;
+  // M6 signal fields. The page doesn't know which date brought the person here, so a time of day is
+  // recorded only when the event has exactly one upcoming slot; no bucket (the page isn't ranked).
+  const fields = signalFields(event, event.slots.length === 1 ? (event.slots[0] ?? null) : null);
+  const signal: EventSignal = { eventId: event.id, category: event.category, venue: event.venue, ...fields };
   const attributions = [...new Set(event.sources.map((s) => s.attribution).filter((a): a is string => !!a))];
 
   // The same credit rule as the cards: the image's own credit, else its source for an event image.
@@ -92,9 +97,10 @@ export function EventDetailView({ event, renderedAt }: { event: EventDetail; ren
 
   return (
     <main className={styles.screen}>
-      <DetailSignals eventId={event.id} category={event.category} venue={event.venue} />
+      <DetailSignals signal={signal} />
       <DetailHero
         media={media}
+        fields={fields}
         snapshot={{
           id: event.id,
           slug: event.slug,
@@ -151,7 +157,7 @@ export function EventDetailView({ event, renderedAt }: { event: EventDetail; ren
         ) : null}
 
         {event.lat !== null && event.lng !== null ? (
-          <GettingThere eventId={event.id} lat={event.lat} lng={event.lng} transit={event.transit} parking={event.parking} />
+          <GettingThere eventId={event.id} lat={event.lat} lng={event.lng} transit={event.transit} parking={event.parking} signal={signal} />
         ) : null}
 
         <section className={styles.section} aria-labelledby="price-h">
@@ -201,7 +207,7 @@ export function EventDetailView({ event, renderedAt }: { event: EventDetail; ren
 
         {link ? (
           <div className={styles.cta}>
-            <PrimaryAction eventId={event.id} category={event.category} venue={event.venue} href={link.href} label={link.label} />
+            <PrimaryAction signal={signal} href={link.href} label={link.label} />
           </div>
         ) : null}
 

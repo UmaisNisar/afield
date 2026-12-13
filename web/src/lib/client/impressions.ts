@@ -6,12 +6,15 @@
  */
 import { useEffect, useState } from "react";
 import type { Category } from "@/lib/contracts";
+import type { SignalFields } from "@/lib/ranking/profile";
 import { recordSignal } from "@/lib/store/signals-core";
 
 export interface ImpressionMeta {
   eventId: string;
   category: Category;
   venue: string | null;
+  /** M6: the event's fields and the bucket the card was shown in (`signalFields`). */
+  fields?: SignalFields;
 }
 
 export const IMPRESSION_RATIO = 0.5;
@@ -133,13 +136,13 @@ export function createImpressionTracker(onImpression: (meta: ImpressionMeta) => 
 }
 
 /**
- * Returns a ref-callback helper: `ref={(el) => track(el, { eventId, category, venue })}`.
+ * Returns a ref-callback helper: `ref={(el) => track(el, { eventId, category, venue, fields })}`.
  * The function is stable for the component's lifetime.
  */
 export function useImpressions(): (el: Element | null, meta: ImpressionMeta) => void {
   const [tracker] = useState(() =>
     createImpressionTracker((meta) =>
-      recordSignal({ type: "impression", eventId: meta.eventId, category: meta.category, venue: meta.venue }),
+      recordSignal({ type: "impression", eventId: meta.eventId, category: meta.category, venue: meta.venue, ...meta.fields }),
     ),
   );
   useEffect(() => () => tracker.disconnect(), [tracker]);

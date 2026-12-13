@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
-import { Sheet } from "@/components/Sheet";
+import { SurpriseSheet } from "@/components/surprise/SurpriseSheet";
 import { parseDiscoveryContext, withContext } from "@/lib/discovery-context";
 import styles from "./AppChrome.module.css";
 
@@ -83,7 +83,8 @@ function CapsuleWithContext() {
 }
 
 export function AppChrome() {
-  const [surpriseOpen, setSurpriseOpen] = useState(false);
+  // When the ✦ sheet was opened (each open has its own time), or null while it is closed.
+  const [surpriseAt, setSurpriseAt] = useState<number | null>(null);
   return (
     <>
       <div className={styles.bar}>
@@ -96,7 +97,7 @@ export function AppChrome() {
           className={`glass ${styles.surprise}`}
           aria-label="Surprise me"
           aria-haspopup="dialog"
-          onClick={() => setSurpriseOpen(true)}
+          onClick={() => setSurpriseAt(Date.now())}
           data-testid="surprise"
         >
           <span className={styles.surpriseDisc}>
@@ -104,9 +105,7 @@ export function AppChrome() {
           </span>
         </button>
       </div>
-      <Sheet open={surpriseOpen} onClose={() => setSurpriseOpen(false)} title="Surprise me" detent="small">
-        <p>Surprise me arrives once events do.</p>
-      </Sheet>
+      <SurpriseSheet openedAt={surpriseAt} onClose={() => setSurpriseAt(null)} />
     </>
   );
 }

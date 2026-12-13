@@ -283,7 +283,24 @@ export type SignalType =
   | "dismiss" // "Not for me"
   | "undismiss" // undo of a dismiss
   | "search"
-  | "filter";
+  | "filter"
+  | "directions" // M6: a transit/parking directions link (+1.00)
+  | "map_select"; // M6: map marker → card (+0.10)
+
+/** M6: stated price, banded. Unknown (and pay-what-you-can) has no band: it is never "free". */
+export type PriceBand = "free" | "under25" | "under60" | "over60";
+export const PRICE_BANDS: readonly PriceBand[] = ["free", "under25", "under60", "over60"];
+
+/** M6: Toronto time of day of the slot's start, on the going-out day (05:00 boundary). */
+export type DayPart = "morning" | "afternoon" | "evening" | "late";
+export type DayType = "weekday" | "weekend";
+export type TimeBucket = `${DayType}-${DayPart}`;
+export const TIME_BUCKETS: readonly TimeBucket[] = (["weekday", "weekend"] as const).flatMap((d) =>
+  (["morning", "afternoon", "evening", "late"] as const).map((p): TimeBucket => `${d}-${p}`),
+);
+
+/** M6: the slate bucket a card was shown in (RECOMMENDATION_ENGINE §5). */
+export type SlateBucket = "familiar" | "adjacent" | "wildcard" | "quality";
 
 export interface SignalEvent {
   type: SignalType;
@@ -293,6 +310,20 @@ export interface SignalEvent {
   /** Captured at signal time so the profile can be folded without the candidate list. */
   category: Category | null;
   venue: string | null;
+  /*
+   * M6, all optional: entries written before M6 have none of them and fold by category only.
+   * Built by `signalFields` in lib/ranking/profile.ts from the candidate and the slot shown.
+   */
+  /** The event's source subcategories (at most 6). */
+  subcategories?: string[];
+  /** null = the price is unknown or pay-what-you-can. */
+  priceBand?: PriceBand | null;
+  /** null = no time of day (all-day, or a slot longer than 12 h). */
+  timeBucket?: TimeBucket | null;
+  /** City neighbourhood name of the venue, null when unknown. Never the person's location. */
+  neighbourhood?: string | null;
+  /** The bucket the card was shown in, when the card came from a ranked slate. */
+  bucket?: SlateBucket;
 }
 
 /* ---------------------------------------------------------------- on-device: saved events */

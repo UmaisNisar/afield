@@ -83,6 +83,48 @@ two sources the generic cap would limit every mixed cluster to 4); the 40 % cate
 apply, since a cluster is chosen by place and time. Ranking time with the cluster step: 1.9 ms
 for 400 real candidates, 9.9 ms for 1,500.
 
+**What M6 adds** (2026-12-01, plan `.claude/plans/m6-personalisation.md`): each event signal now
+records the event's subcategories (≤ 6), stated price band (free, ≤ $25, ≤ $60, > $60, by the
+cheapest stated price; unknown and pay-what-you-can have none), the slot's Toronto time of day × weekday/weekend, the venue's City
+neighbourhood, and the bucket the card was shown in, where it came from a ranked list. All are
+properties of the event, never of the person, and all are optional, so entries from before M6 still
+fold by category. Two new signals: directions (walking or transit directions on the event page,
++1.00, at most once per page view) and map marker → card (+0.10). The profile folds subcategory (top 24), price, time of day and
+neighbourhood (top 10) with the same weights and two half-lives as category.
+`relevance = clamp(0.50·category + 0.20·subcategory + 0.15·time + 0.15·neighbourhood, −1, 1)`; a
+dimension with no evidence gives 0 and its weight is not redistributed. `price_fit × 0.3·c` is a
+separate term. Cards fall into buckets from a hand-made adjacency graph over the 8 families
+(`config.ts`): familiar (affinity ≥ 0.3), adjacent (below that, next to a family ≥ 0.3), wildcard
+(the rest with quality ≥ 0.6), quality (everything else, and every card while no family reaches
+0.3). The bucket shares come from a Beta(1,1) bandit per bucket: a trial is a session (signals
+split at 30-minute gaps) in which a card of that bucket was seen, a success a save, link out or
+directions tap on one (on the event's page too, which has no bucket: it counts for the bucket the
+same event was shown in earlier that session); one Thompson sample per day from the device seed.
+Each arm is shrunk by its own trials (β = n / (n + 10)) towards the pooled success rate and
+weighted by the 60/25/15 prior, so an arm with no data keeps its prior weight; wildcard clamped to
+10–35 %, and the familiar share shrinking towards 0 below c = 0.5. It orders the head of "More"
+and, from c = 0.5, sets the familiar share of the theme blocks (below that a theme fills by score,
+so a liked family isn't pushed out of its own theme). Novelty appetite is not a separate number: the wildcard arm plays that role. Surprise
+me (UX_DESIGN §3.5) picks Close by (labelled "Downtown" without an origin, since its rule is then
+"within 3 km of Union Station"), Something different and Worth the trip from the Week listings
+with the same inputs as the feed, only nightlife after 10 pm, one free when a free event can take
+a slot honestly, and never an event already shown this session; an empty slot says so. "Why am I
+seeing this" names only dimensions with real evidence (≥ 2 weighted interactions, affinity ≥ 0.3),
+says "saving" only when a current save from the last 90 days backs the value and otherwise "from
+what you've saved, opened or tapped … your feed leans towards", and says "mostly" of a time of day
+only when it holds over half of the positive time-of-day lean. Replay over the real week (four
+scripted personas; relevance = held-out liked events, a share of each persona's liked events kept
+out of the simulated sessions, so never shown or saved): personalised NDCG@10 beats cold start for
+every persona (e.g. "music + free" 0.474 vs 0.278 on the ranked list), the wildcard share stays
+inside 10–35 % every session, after 100 sessions each persona still sees all 8 families on the
+Week feed, and the head of More (its first 40) still spans 5–7 families (the check needs ≥ 4; with
+MMR and the wildcard allocation off it drops to 2 for one persona). Ranking 400 candidates with a learned profile: median 2.7 ms; Surprise over 592: 1.2 ms.
+**Deliberately not built:** setting (indoor/outdoor), social mode and weather fit, because no
+event carries `facts.setting` yet (0 of 308 in the real-data fixture; it waits for M7 enrichment),
+so Surprise never claims "indoors, since it's raining"; and distance tolerance, because learning
+it means storing the walk distance of every engaged event, which amounts to a location history
+that `PRIVACY.md` §2 rules out, so τ stays 25 minutes.
+
 ## 3. Profile dimensions
 
 All are bounded and coarse. None infer sensitive attributes (no religion, health, ethnicity or
@@ -185,7 +227,9 @@ the score used.
 - **Unit tests:** each scoring term against hand-built fixtures, slate constraints as
   property-style tests, and explanation grounding (the explanation's facts match the event).
 - **Offline replay:** a scripted synthetic-persona harness (e.g. "jazz + free + east end"). It
-  replays interactions and asserts that personalised rank beats cold-start rank on held-out saves
-  (NDCG@10), and that wildcard share stays inside its clamp.
+  replays interactions and asserts that personalised rank beats cold-start rank on held-out liked
+  events (NDCG@10; a share of the persona's liked events kept out of the replay, so never shown or
+  saved), and that wildcard share stays inside its clamp.
 - **Echo-chamber check:** after 100 simulated sessions, a persona must still see ≥ 4 of the 8
-  categories per week.
+  categories per week. The slate's structure guarantees that on its own, so M6 also checks the
+  ranking: the first 40 of More must still span ≥ 4 families.

@@ -3,6 +3,7 @@ import { DAY_BOUNDARY_HOUR, effectiveEnd } from "@/lib/time/horizon";
 import { torontoParts, type TorontoParts } from "@/lib/time/toronto";
 import { DOWNTOWN, haversineM, walkMinutes, type LatLng } from "@/lib/geo/distance";
 import { rankingConfig } from "./config";
+import { priceBand, timeBucket } from "./profile";
 import type { ScoreTerm, SignalSummary } from "./types";
 
 const MIN_MS = 60_000;
@@ -128,6 +129,53 @@ export function centralityScore(place: LatLng): number {
   return Math.exp(-haversineM(place, DOWNTOWN) / 1000 / rankingConfig.proximity.centralityScaleKm);
 }
 
+/** The profile's affinity per dimension for one placement (M6 plan D3). 0 where nothing is known. */
+export interface RelevanceParts {
+  category: number;
+  subcategory: number;
+  time: number;
+  neighbourhood: number;
+}
+
+/**
+ * Subcategory: the mean affinity of the event's subcategories that the (sparse) profile holds, so an
+ * event isn't diluted by tags the person never met. Time: the slot's time-of-day bucket.
+ * Neighbourhood: the venue's City neighbourhood.
+ */
+export function relevanceParts(candidate: Candidate, slot: Slot, signals: SignalSummary): RelevanceParts {
+  let sum = 0;
+  let n = 0;
+  if (signals.subcategoryAffinity.size > 0) {
+    for (const s of candidate.subcategories) {
+      const a = signals.subcategoryAffinity.get(s);
+      if (a !== undefined) {
+        sum += a;
+        n += 1;
+      }
+    }
+  }
+  const tb = timeBucket(slot);
+  return {
+    category: signals.categoryAffinity[candidate.category],
+    subcategory: n > 0 ? sum / n : 0,
+    time: tb ? signals.timeAffinity[tb] : 0,
+    neighbourhood: candidate.neighbourhood ? (signals.neighbourhoodAffinity.get(candidate.neighbourhood) ?? 0) : 0,
+  };
+}
+
+/** relevance = clamp(0.50·category + 0.20·subcategory + 0.15·time + 0.15·neighbourhood, −1, 1). */
+export function relevanceScore(parts: RelevanceParts): number {
+  const R = rankingConfig.relevance;
+  const raw = R.category * parts.category + R.subcategory * parts.subcategory + R.time * parts.time + R.neighbourhood * parts.neighbourhood;
+  return Math.max(-1, Math.min(1, raw));
+}
+
+/** price_fit: the profile's affinity for the event's stated price band; 0 for unknown prices. */
+export function priceFit(candidate: Candidate, signals: SignalSummary): number {
+  const band = priceBand(candidate.price);
+  return band ? signals.priceAffinity[band] : 0;
+}
+
 export interface ScoreContext {
   horizon: Horizon;
   now: Date;
@@ -146,6 +194,8 @@ export interface ScoreBreakdown {
   total: number;
   /** The raw category affinity used for relevance (0 when personalisation is off). */
   affinity: number;
+  /** M6: the relevance mix before × c, −1…+1 (0 when personalisation is off). */
+  relevance?: number;
   /** Estimated walk from the origin in minutes (proximity and its explanation use it); null without one. */
   walkMin: number | null;
 }
@@ -154,13 +204,16 @@ export interface ScoreBreakdown {
 export function scoreCandidate(candidate: Candidate, slot: Slot, ctx: ScoreContext): ScoreBreakdown {
   const personal = ctx.personalisation;
   const affinity = personal ? ctx.signals.categoryAffinity[candidate.category] : 0;
+  // With c = 0 both personal terms are exactly 0, so the cold-start feed is unchanged.
+  const relevance = personal && ctx.c > 0 ? relevanceScore(relevanceParts(candidate, slot, ctx.signals)) : 0;
+  const fit = personal && ctx.c > 0 ? priceFit(candidate, ctx.signals) : 0;
   const novelty = personal ? noveltyScore(candidate.id, ctx.signals) : 1;
   const repetition = personal ? repetitionScore(candidate.id, ctx.signals) : 0;
   const damp = personal && candidate.venue ? (ctx.signals.venueDampening.get(candidate.venue) ?? 0) : 0;
   const walkMin = ctx.origin ? walkMinutes(ctx.origin, candidate) : null;
 
   const terms: Record<ScoreTerm, number> = {
-    relevance: W.relevance * ctx.c * affinity,
+    relevance: W.relevance * ctx.c * relevance,
     timing: W.timing * timingScore(candidate, slot, ctx.horizon, ctx.now),
     quality: W.quality * candidate.quality,
     uniqueness: W.uniqueness * candidate.uniqueness,
@@ -170,9 +223,10 @@ export function scoreCandidate(candidate: Candidate, slot: Slot, ctx: ScoreConte
     dampening: -W.dampening * damp,
     proximity: walkMin !== null ? W.proximity * proximityScore(walkMin) : 0,
     centrality: walkMin === null ? W.centrality * centralityScore(candidate) : 0,
+    price: W.price * ctx.c * fit,
   };
   let total = 0;
   for (const v of Object.values(terms)) total += v;
-  return { terms, total, affinity, walkMin };
+  return { terms, total, affinity, walkMin, relevance };
 }
 

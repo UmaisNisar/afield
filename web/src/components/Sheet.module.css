@@ -109,6 +109,13 @@
   min-height: var(--hit);
 }
 
+.headerEnd {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
 .title {
   font-family: var(--font-display);
   font-size: var(--t-title-size);

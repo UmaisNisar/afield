@@ -63,7 +63,7 @@ test("✦ opens a fixed-height sheet that Escape closes, returning focus", async
   await star.click();
   const sheet = page.getByRole("dialog", { name: "Surprise me" });
   await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText("Surprise me arrives once events do.");
+  await expect(sheet.getByRole("button", { name: /Shuffle|Start again/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await expect(star).toBeFocused();

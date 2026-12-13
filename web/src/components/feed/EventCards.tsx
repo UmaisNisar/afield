@@ -10,7 +10,8 @@ import { posterWord } from "@/lib/format/labels";
 import { formatPrice } from "@/lib/format/price";
 import { formatClock, formatSlot, relativeStart, slotsSummary } from "@/lib/format/time";
 import { explanationText } from "@/lib/ranking/explain";
-import type { FeedItem } from "@/lib/ranking/types";
+import { signalFields } from "@/lib/ranking/profile";
+import type { Bucket, FeedItem } from "@/lib/ranking/types";
 import { EventMedia } from "./EventMedia";
 import { snapshotOf, useFeedActions, type CardEvent } from "./FeedActions";
 import styles from "./feed.module.css";
@@ -38,8 +39,16 @@ export function WalkText({ estimate }: { estimate: WalkEstimate | null }) {
   );
 }
 
-function cardEvent(c: Candidate, slot: Slot): CardEvent {
-  return { id: c.id, title: c.title, category: c.category, venue: c.venue, snapshot: snapshotOf({ ...c, next: slot }) };
+/** `bucket`: the slate bucket the card was ranked into (its signals record it). */
+export function cardEvent(c: Candidate, slot: Slot, bucket?: Bucket): CardEvent {
+  return {
+    id: c.id,
+    title: c.title,
+    category: c.category,
+    venue: c.venue,
+    snapshot: snapshotOf({ ...c, next: slot }),
+    fields: signalFields(c, slot, bucket),
+  };
 }
 
 /**
@@ -126,7 +135,7 @@ function Save({ event, onImage }: { event: CardEvent; onImage?: boolean }) {
       title={event.title}
       saved={isSaved(event.id)}
       onImage={onImage}
-      onSavedChange={() => toggleSave(event.snapshot)}
+      onSavedChange={() => toggleSave(event.snapshot, event.fields)}
     />
   );
 }
@@ -168,7 +177,7 @@ function mediaFor(c: Candidate, slot: Slot, now: Date, size: "full" | "word" | "
 export function FeatureItem({ item }: { item: FeedItem }) {
   const { href, now, walk } = useFeedActions();
   const c = item.candidate;
-  const event = cardEvent(c, item.slot);
+  const event = cardEvent(c, item.slot, item.bucket);
   const when = useWhen(c, item.slot);
   const distance = walk(c);
   return (
@@ -195,7 +204,7 @@ export function TicketItem({ item }: { item: FeedItem }) {
   const { href, now, walk } = useFeedActions();
   const distance = walk(item.candidate);
   const c = item.candidate;
-  const event = cardEvent(c, item.slot);
+  const event = cardEvent(c, item.slot, item.bucket);
   const start = new Date(item.slot.start);
   const startsIn = relativeStart(item.slot, now) ?? (item.slot.allDay ? "All day" : `at ${formatClock(start)}`);
   return (
@@ -215,7 +224,7 @@ export function TicketItem({ item }: { item: FeedItem }) {
 export function StandardItem({ item }: { item: FeedItem }) {
   const { href, now, walk } = useFeedActions();
   const c = item.candidate;
-  const event = cardEvent(c, item.slot);
+  const event = cardEvent(c, item.slot, item.bucket);
   const when = useWhen(c, item.slot);
   // Rebuilt from the facts at render time so it follows the clock. A card ranked with a reason
   // keeps the line's height when the fact lapses, so its carousel never shrinks under a finger.
@@ -253,7 +262,7 @@ export function StandardItem({ item }: { item: FeedItem }) {
 export function RowItem({ item }: { item: FeedItem }) {
   const { href, now, walk } = useFeedActions();
   const c = item.candidate;
-  const event = cardEvent(c, item.slot);
+  const event = cardEvent(c, item.slot, item.bucket);
   const when = useWhen(c, item.slot);
   const distance = walk(c);
   return (
@@ -280,6 +289,8 @@ export function SearchRow({ result }: { result: SearchResult }) {
     category: result.category,
     venue: result.venue,
     snapshot: snapshotOf(result),
+    // Not ranked, so no bucket; a result carries no subcategories.
+    fields: signalFields({ subcategories: [], price: result.price, neighbourhood: result.neighbourhood }, result.next),
   };
   return (
     <CardShell event={event}>

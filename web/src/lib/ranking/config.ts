@@ -1,4 +1,4 @@
-import type { Category, Horizon, SignalType } from "@/lib/contracts";
+import type { Category, Horizon, SignalType, SlateBucket } from "@/lib/contracts";
 
 /**
  * Every ranking weight and threshold in one place (RECOMMENDATION_ENGINE §4: no scattered
@@ -29,6 +29,8 @@ export const rankingConfig = {
       unsave: -0.6,
       link_out: 1.2,
       dismiss: -1.0,
+      directions: 1.0, // M6
+      map_select: 0.1, // M6
     } satisfies Partial<Record<SignalType, number>>,
     halfLifeShortDays: 7,
     halfLifeLongDays: 90,
@@ -60,6 +62,7 @@ export const rankingConfig = {
       proximity: 0.8, // with an origin (M4 plan D8)
       centrality: 0.2, // without one, in proximity's place (RECOMMENDATION_ENGINE §4)
       weather: 0, // no weather input in M3 (plan D7)
+      price: 0.3, // M6: price_fit, multiplied by c (RECOMMENDATION_ENGINE §4)
     },
     /** Impressions without engagement at which novelty reaches 0 and repetition starts. */
     repetitionFrom: 3,
@@ -229,6 +232,121 @@ export const rankingConfig = {
 
   buckets: {
     familiarMinAffinity: 0.3,
+    /** M6 plan D4: adjacent = own affinity below familiar, and a graph neighbour at or above this. */
+    adjacentNeighbourMinAffinity: 0.3,
+    /** M6 plan D4: everything else is a wildcard when its quality is at least this (else "quality"). */
+    wildcardMinQuality: 0.6,
+  },
+
+  /** M6 plan D1: the profile dimensions beyond category. Same weights × two half-lives. */
+  profile: {
+    /** Sparse: only the strongest this-many subcategories are kept (by |affinity|). */
+    subcategoryTop: 24,
+    neighbourhoodTop: 10,
+    /** A signal records at most this many subcategories, each at most this long. */
+    subcategoriesPerSignal: 6,
+    subcategoryMaxLength: 64,
+    /** A slot longer than this (a multi-week span) or all-day has no time of day. */
+    maxTimedSlotHours: 12,
+    /** Toronto start hour of each part of the going-out day (late runs to the 05:00 boundary). */
+    dayParts: { morning: 5, afternoon: 12, evening: 17, late: 22 },
+    /** Stated price bands: free, ≤ $25, ≤ $60, > $60. Unknown and pwyc have none. */
+    priceBands: { under25: 25, under60: 60 },
+  },
+
+  /**
+   * M6 plan D3: relevance = clamp(Σ weight × affinity, −1, 1). A dimension with no evidence gives 0
+   * and its weight is not redistributed.
+   */
+  relevance: { category: 0.5, subcategory: 0.2, time: 0.15, neighbourhood: 0.15 },
+
+  /**
+   * M6 plan D4: a hand-made adjacency graph over the 8 families (undirected). "Close to" means a
+   * person who likes one end may well like the other; it never says anything about the person.
+   */
+  adjacency: {
+    edges: [
+      ["music-nightlife", "stage-screen"],
+      ["music-nightlife", "community-culture"],
+      ["music-nightlife", "food-markets"],
+      ["arts-exhibitions", "stage-screen"],
+      ["arts-exhibitions", "learn-make"],
+      ["arts-exhibitions", "community-culture"],
+      ["stage-screen", "family"],
+      ["food-markets", "community-culture"],
+      ["food-markets", "outdoors-active"],
+      ["outdoors-active", "family"],
+      ["learn-make", "family"],
+      ["community-culture", "family"],
+    ] satisfies readonly (readonly [Category, Category])[] as readonly (readonly [Category, Category])[],
+    /** "Close to the {phrase} you save": a plain noun phrase per family. */
+    phrases: {
+      "music-nightlife": "music and nightlife",
+      "arts-exhibitions": "art and exhibitions",
+      "stage-screen": "stage and screen events",
+      "food-markets": "markets and food",
+      "outdoors-active": "outdoor events",
+      "learn-make": "talks and workshops",
+      "community-culture": "community events",
+      family: "family events",
+    } satisfies Record<Category, string> as Readonly<Record<Category, string>>,
+    /**
+     * Decayed net saves in the neighbour family needed to say "you save": 0.5 = one current save
+     * from the last 90 days (a save decays below 1 within milliseconds, so 1 needed two).
+     */
+    savedMin: 0.5,
+  },
+
+  /** M6 plan D5: a Beta(1,1)-Bernoulli bandit per bucket, blended with the prior and clamped. */
+  bandit: {
+    /** Signals more than this far apart start a new session. */
+    sessionGapMin: 30,
+    /** Trials and successes decay with the long half-life, so old sessions fade. */
+    countHalfLifeDays: 90,
+    prior: { familiar: 0.6, adjacent: 0.25, wildcard: 0.15 },
+    /**
+     * Blend: share = (1 − β)·prior + β·sample, with β = sessions / (sessions + this). Ten sessions of
+     * evidence weigh as much as the prior.
+     */
+    priorSessions: 10,
+    wildcardMin: 0.1,
+    wildcardMax: 0.35,
+    /** Below this c the familiar share shrinks linearly towards 0 and quality fills the rest. */
+    fullFamiliarFromC: 0.5,
+  },
+
+  /** M6: where the allocation applies (plan D5). */
+  allocation: {
+    /** Buckets the head of More is drawn from, in tie order. */
+    buckets: ["familiar", "adjacent", "wildcard", "quality"] satisfies readonly SlateBucket[] as readonly SlateBucket[],
+  },
+
+  /** M6 plan D6, UX_DESIGN §3.5: three slots, each with an honest pick or none. */
+  surprise: {
+    closeBy: {
+      /** With an origin: estimated walk at most this. */
+      maxWalkMin: 15,
+      /** Without one: within this many km of Union Station (the central neighbourhoods). */
+      centralKm: 3,
+      /** Starting within this many minutes, or on now. */
+      startsWithinMin: 240,
+    },
+    different: { minQuality: 0.6, /** A family counts as engaged at this affinity or above. */ engagedMinAffinity: 0.05 },
+    worthTheTrip: { minQuality: 0.7, minUniqueness: 0.7, /** rank = quality + uniqueness + this × score */ scoreShare: 0.1 },
+    /** Toronto hour from which only nightlife is offered, until the 05:00 boundary. */
+    nightFromHour: 22,
+    nightCategory: "music-nightlife" satisfies Category as Category,
+  },
+
+  /** M6 plan D7: what "Why am I seeing this" may name. Impressions never count. */
+  describe: {
+    minConfidence: 0.5,
+    minAffinity: 0.3,
+    /** A dimension is named only with at least this much weighted evidence of its own. */
+    minDimensionEvidence: 2,
+    maxCategories: 3,
+    /** Decayed net saves behind a value before it may be called "saving": 0.5 = one standing save from the last 90 days. */
+    savedMin: 0.5,
   },
 } as const;
 

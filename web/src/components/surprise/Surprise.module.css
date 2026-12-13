@@ -1,0 +1,198 @@
+/*
+ * The ✦ sheet (UX_DESIGN §3.5). Every card, filled, empty or skeleton, is the same fixed box (its
+ * height follows the type tokens, so it scales with Dynamic Type but never with its content), so a
+ * shuffle or an empty slot moves nothing. Elevation 2 (DESIGN_SYSTEM §5). Content stays flat paper.
+ */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot {
+  min-width: 0;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(2 * var(--s-3) + var(--t-micro-line) + var(--s-1) + var(--t-card-line) + 2 * var(--t-meta-line));
+  padding: var(--s-3);
+  padding-right: calc(var(--hit) + var(--s-2));
+  border-radius: var(--r-md);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--elev-2);
+  overflow: clip;
+}
+
+.kind {
+  margin: 0 0 var(--s-1);
+  font-size: var(--t-micro-size);
+  line-height: var(--t-micro-line);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.title,
+.meta,
+.emptyText {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.title {
+  font-size: var(--t-card-size);
+  line-height: var(--t-card-line);
+  font-weight: 600;
+}
+
+.meta {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.stretched {
+  color: inherit;
+  text-decoration: none;
+}
+
+.stretched::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.stretched:focus-visible {
+  outline: none;
+}
+
+.stretched:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset));
+}
+
+.card:has(.stretched:active) {
+  transform: scale(var(--press-scale));
+  transition: transform var(--d-fast) var(--ease-out);
+}
+
+.save {
+  position: absolute;
+  top: var(--s-1);
+  right: var(--s-1);
+  z-index: 2;
+}
+
+/* A slot with nothing honest to offer: same box, quiet, no shadow. */
+.empty {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.emptyText {
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  color: var(--ink-3);
+  white-space: normal;
+}
+
+.skeleton {
+  gap: var(--s-2);
+  justify-content: center;
+  box-shadow: none;
+  background: var(--paper-sunk);
+}
+
+.skLine {
+  display: block;
+  height: 12px;
+  border-radius: var(--r-xs);
+  background: var(--paper-raised);
+}
+
+/* One line, always reserved: "No new picks left", the offline note, or nothing. */
+.status {
+  min-height: var(--t-meta-line);
+  margin: 0;
+  font-size: var(--t-meta-size);
+  line-height: var(--t-meta-line);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+/* Fixed width: "Shuffle" ↔ "Start again" never moves the header. */
+.shuffle {
+  width: 8.5rem;
+  padding-inline: var(--s-2);
+}
+
+.failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+
+.failedText {
+  margin: 0;
+}
+
+/* The deal: ≤ 300 ms in all (180 ms each, staggered 60 ms). Transform and opacity only. */
+.list[data-deal-id] > .slot {
+  animation: deal 180ms var(--ease-out) both;
+}
+
+.list[data-deal-id] > .slot:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.list[data-deal-id] > .slot:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Reduce Motion: an opacity fade only (DESIGN_SYSTEM §10: ≤ 120 ms). */
+@media (prefers-reduced-motion: reduce) {
+  .list[data-deal-id] > .slot,
+  .list[data-deal-id] > .slot:nth-child(2),
+  .list[data-deal-id] > .slot:nth-child(3) {
+    animation: fade 120ms linear both;
+    animation-delay: 0ms;
+  }
+
+  .card:has(.stretched:active) {
+    transform: none;
+  }
+}

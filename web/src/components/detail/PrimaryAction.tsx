@@ -1,28 +1,26 @@
 "use client";
 
-import type { Category } from "@/lib/contracts";
 import { recordSignal } from "@/lib/store/signals";
 import { DetailIcon } from "./DetailIcon";
+import type { EventSignal } from "./DetailSignals";
 import styles from "./Detail.module.css";
 
 export interface PrimaryActionProps {
-  eventId: string;
-  category: Category;
-  venue: string | null;
+  signal: EventSignal;
   /** https only (validated on the server). */
   href: string;
   label: string;
 }
 
 /** "Get tickets" / "View on {source}": opens the source in a new tab and records link_out. */
-export function PrimaryAction({ eventId, category, venue, href, label }: PrimaryActionProps) {
+export function PrimaryAction({ signal, href, label }: PrimaryActionProps) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       className={styles.primary}
-      onClick={() => recordSignal({ type: "link_out", eventId, category, venue })}
+      onClick={() => recordSignal({ type: "link_out", ...signal })}
     >
       {label}
       <DetailIcon name="external" />

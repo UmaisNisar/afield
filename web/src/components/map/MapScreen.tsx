@@ -61,6 +61,7 @@ import {
   type FeedFilters,
   type FeedItem,
 } from "@/lib/ranking";
+import { signalFields, type SignalFields } from "@/lib/ranking/profile";
 import { useSaves } from "@/lib/store/saves";
 import { useDeviceSeed, usePrivacy } from "@/lib/store/settings";
 import { useSignalSummary, useSignalsReady, recordSignal } from "@/lib/store/signals";
@@ -313,6 +314,19 @@ export function MapScreen({ active }: { active: boolean }) {
   const groups = useMemo(() => groupByLocation(events), [events]);
   const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
 
+  // M6: what a map signal records. A bucket only for the ranked horizon's own markers: saved and
+  // search markers weren't ranked into one.
+  const rankedView = !savedMode && !searching;
+  const fieldsOf = useCallback(
+    (e: MapEvent): SignalFields =>
+      signalFields(
+        { subcategories: e.candidate?.subcategories ?? [], price: e.price, neighbourhood: e.neighbourhood },
+        e.slot,
+        rankedView ? rankedById.get(e.id)?.bucket : undefined,
+      ),
+    [rankedView, rankedById],
+  );
+
   // A new mode (saved view, a search, back to the horizon) makes the old carousel meaningless.
   const [mode, setMode] = useState(modeKey);
   if (active && mode !== modeKey) {
@@ -378,6 +392,7 @@ export function MapScreen({ active }: { active: boolean }) {
     const ids = group.events.length > 1 ? group.events.map((e) => e.id) : visible.map((e) => e.id);
     openCarousel(ids, first.id);
     engineRef.current?.panTo(first, cardInset());
+    recordSignal({ type: "map_select", eventId: first.id, category: first.category, venue: first.venue, ...fieldsOf(first) });
   };
 
   const clearSelection = () => {
@@ -656,7 +671,13 @@ export function MapScreen({ active }: { active: boolean }) {
 
   const href = (e: MapEvent) => (contextQuery ? `${eventPath(e.id, e.slug)}?${contextQuery}` : eventPath(e.id, e.slug));
   const walkOf = (e: MapEvent) => walkFrom(origin, e);
-  const toggleSave = useCallback((snapshot: Parameters<typeof saves.toggle>[0]) => void saves.toggle(snapshot), [saves]);
+  const toggleSave = useCallback(
+    (snapshot: Parameters<typeof saves.toggle>[0]) => {
+      const e = byId.get(snapshot.id);
+      void saves.toggle(snapshot, e ? fieldsOf(e) : undefined);
+    },
+    [saves, byId, fieldsOf],
+  );
 
   const header = (
     <>

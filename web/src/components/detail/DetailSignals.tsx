@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { Category } from "@/lib/contracts";
+import { useEffect, useEffectEvent, useRef } from "react";
+import type { SignalEvent } from "@/lib/contracts";
 import { recordSignal } from "@/lib/store/signals";
+
+/** Everything a detail-page signal records about the event (M6: with `signalFields`, no bucket). */
+export type EventSignal = Omit<SignalEvent, "type" | "at">;
 
 /** RECOMMENDATION_ENGINE / contracts: "view_long" = detail open (and visible) for ≥ 15 s. */
 export const VIEW_LONG_MS = 15_000;
@@ -11,13 +14,15 @@ export const VIEW_LONG_MS = 15_000;
  * Records "view" when the detail opens and "view_long" after 15 s of visible time (a hidden tab
  * doesn't count). Leaving before then records nothing more. Renders nothing.
  */
-export function DetailSignals({ eventId, category, venue }: { eventId: string; category: Category; venue: string | null }) {
+export function DetailSignals({ signal }: { signal: EventSignal }) {
   const viewed = useRef<string | null>(null); // StrictMode re-runs effects: record one view per event
+  const eventId = signal.eventId;
+  const record = useEffectEvent((type: "view" | "view_long") => recordSignal({ type, ...signal }));
 
   useEffect(() => {
     if (viewed.current !== eventId) {
       viewed.current = eventId;
-      recordSignal({ type: "view", eventId, category, venue });
+      record("view");
     }
 
     let visibleMs = 0;
@@ -27,7 +32,7 @@ export function DetailSignals({ eventId, category, venue }: { eventId: string; c
 
     const fire = () => {
       done = true;
-      recordSignal({ type: "view_long", eventId, category, venue });
+      record("view_long");
     };
     const schedule = () => {
       window.clearTimeout(timer);
@@ -49,7 +54,7 @@ export function DetailSignals({ eventId, category, venue }: { eventId: string; c
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [eventId, category, venue]);
+  }, [eventId]);
 
   return null;
 }
