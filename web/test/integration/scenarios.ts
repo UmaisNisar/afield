@@ -54,7 +54,11 @@ export async function seedScenarios(adminUrl: string, now: Date): Promise<void> 
       },
       image: { url: "https://images.example.test/a.jpg", width: 1200, height: 800, dominant: "#AA3300", credit: null, status: "ok" },
     });
-    await occurrence(IDS.provenance, now.getTime() + 60 * MIN, now.getTime() + 120 * MIN);
+    // Inside Today whatever the clock: Today ends at the next 05:00 boundary, so "now + 1 h" falls
+    // outside it between 04:00 and 05:00 Toronto (CI failed at 04:09). Start no later than 30 min
+    // before the boundary (possibly already on), and always end after now.
+    const provStart = Math.min(now.getTime() + 60 * MIN, boundary - 30 * MIN);
+    await occurrence(IDS.provenance, provStart, Math.max(provStart + 60 * MIN, now.getTime() + 10 * MIN));
     await client.query(
       `INSERT INTO source_records (source_id, source_event_id, event_id, source_url)
        SELECT id, 'synthetic-provenance', $1, 'https://www.toronto.ca/synthetic' FROM sources WHERE key = 'toronto-open-data-events'`,
