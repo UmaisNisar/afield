@@ -143,7 +143,10 @@ Order of content, top to bottom:
    lots: verified location and capacity, rates marked as 2019 estimates. See
    `MAP_AND_LOCATION.md` §5).
 6. **Price**: "Free", "$25–$60", or "Price not listed".
-7. **About**: source description, trimmed with a "More". AI-enriched text is marked as a summary.
+7. **About**: source description, trimmed with a "More". AI-enriched text is marked as a summary:
+   an AI summary (`summary_provenance` `ai:…`) sits under the line "Summary written by AI from the
+   listing", in italic with an inset rule, apart from source text; at most 140 characters, no toggle,
+   so nothing moves. AI labels (topics, setting, social) are never shown.
 8. **Get tickets / View on {Source}**: primary button, opens the source. This is the strongest
    intent signal.
 9. Nearby: 3 compact rows within a 10-minute walk, same horizon.

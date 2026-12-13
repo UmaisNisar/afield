@@ -1,0 +1,24 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\"items\": [{\"id\": \"e1\", \"topics\": [\"games-hobbies\", \"social-meetups\"], \"setting\": \"indoor\", \"social\": \"social\"}, {\"id\": \"e2\", \"topics\": [\"nature-parks\", \"walks-tours\"], \"setting\": \"outdoor\", \"social\": \"solo-friendly\"}]}"
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1210,
+    "candidatesTokenCount": 64,
+    "thoughtsTokenCount": 6,
+    "totalTokenCount": 1280
+  },
+  "modelVersion": "gemini-2.5-flash-lite",
+  "responseId": "fixture-1"
+}

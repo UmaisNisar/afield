@@ -69,6 +69,8 @@ describe.skipIf(!db)("getCandidates on the real-data fixture, as the afield_read
   it("keeps rule: and ai: attributes out of facts", async () => {
     const c = find(await load("today"), IDS.provenance)!;
     expect(c.facts).toEqual({ age: "19+", accessibility: ["accessible_event"] });
+    // M7: rule: and ai: values are ranking-only features.
+    expect(c.features).toEqual({ setting: "indoor", social: "solo-friendly", topics: ["visual-art"] });
     for (const candidate of (await load("month")).candidates) {
       expect(Object.keys(candidate.facts).every((k) => ["age", "accessibility", "booking", "languages", "setting"].includes(k))).toBe(true);
     }

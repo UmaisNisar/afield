@@ -1,0 +1,162 @@
+{
+  "generated_at": "2026-12-02T00:00:00Z",
+  "requested": 8,
+  "enriched": 8,
+  "note": "SYNTHETIC LABELS for testing the spot-check page only. Events (title, category, source, tags, description) are from web/test/fixtures/realdata.json; the topics, setting, social and summaries were written by hand, not by the enricher, and the cooking class setting is deliberately wrong. Never use these marks for the M7 exit criterion.",
+  "strata": [],
+  "events": [
+    {
+      "id": "001d86c2-1469-4edc-8819-e5665c134c95",
+      "title": "Photo Editing and Workflow with Adobe Lightroom",
+      "category": "learn-make",
+      "source": "tpl-events",
+      "source_tags": [
+        "audio-and-visual"
+      ],
+      "description_excerpt": null,
+      "topics": [
+        "technology",
+        "visual-art"
+      ],
+      "setting": "indoor",
+      "social": "solo-friendly",
+      "summary": "A library workshop on photo editing and workflow with Adobe Lightroom.",
+      "provenance": "ai:synthetic-labels@2026-12"
+    },
+    {
+      "id": "00370b12-04b8-4bc6-9aa7-0d980ccadf98",
+      "title": "The Bootmakers of Toronto: The Sherlock Holmes Society of Canada Story Meeting",
+      "category": "community-culture",
+      "source": "tpl-events",
+      "source_tags": [
+        "culture",
+        "arts-and-entertainment"
+      ],
+      "description_excerpt": null,
+      "topics": [
+        "books-reading",
+        "social-meetups"
+      ],
+      "setting": "indoor",
+      "social": "social",
+      "summary": "A meeting of the Bootmakers of Toronto, the Sherlock Holmes society, at the library.",
+      "provenance": "ai:synthetic-labels@2026-12"
+    },
+    {
+      "id": "00fd1d52-4aef-4eb0-a793-e2953bd55da9",
+      "title": "Village Wonderland",
+      "category": "community-culture",
+      "source": "toronto-open-data-events",
+      "source_tags": [
+        "celebrations",
+        "charity-cause",
+        "family-children"
+      ],
+      "description_excerpt": "Celebrate the holiday season with us! Bring the whole family for a festive day featuring holiday train rides, photos with Santa, inflatable slides and obstacle courses, Nerf battles, festive crafts, and a holiday market with 40+ vendors. With activities for all ages, there's some",
+      "topics": [
+        "festivals-celebrations",
+        "kids-activities",
+        "markets-fairs"
+      ],
+      "setting": "mixed",
+      "social": "social",
+      "summary": null,
+      "provenance": "ai:synthetic-labels@2026-12"
+    },
+    {
+      "id": "01ac4507-e337-424b-84db-cb0dd434fc61",
+      "title": "Holiday Season Carols in the Tavern",
+      "category": "music-nightlife",
+      "source": "toronto-open-data-events",
+      "source_tags": [
+        "history",
+        "museum",
+        "music"
+      ],
+      "description_excerpt": "Celebrate the season with an evening of traditional carols, folk music, historic food and community in the nearly 200-year-old tavern.\n\nGather with friends and family, sing along to some festive favourites, and experience the warmth of the holiday season. Snacks and drinks are av",
+      "topics": [
+        "live-music",
+        "museums-history"
+      ],
+      "setting": "indoor",
+      "social": "social",
+      "summary": null,
+      "provenance": "ai:synthetic-labels@2026-12"
+    },
+    {
+      "id": "01adf388-ea24-46cc-a8be-f5bcf71f4fdd",
+      "title": "Skate Lending Library at",
+      "category": "outdoors-active",
+      "source": "toronto-open-data-events",
+      "source_tags": [
+        "family-children",
+        "sports"
+      ],
+      "description_excerpt": "Don't have skates but want to take a spin around the ice? Enjoy the use of free skates, helmets and skate aides at College Park. Whether you’re taking your first glide on the ice or a seasoned professional, skate lending aims to make skating accessible to all. Equipment is availa",
+      "topics": [
+        "sports-fitness"
+      ],
+      "setting": "outdoor",
+      "social": "solo-friendly",
+      "summary": null,
+      "provenance": "ai:synthetic-labels@2026-12"
+    },
+    {
+      "id": "02aa6228-8db2-44ac-9ad4-ab664a85974b",
+      "title": "Firecracker Dept Comedy Cafe",
+      "category": "stage-screen",
+      "source": "toronto-open-data-events",
+      "source_tags": [
+        "arts-exhibits",
+        "comedy",
+        "live-performances"
+      ],
+      "description_excerpt": "Looking for something fun to do on a Tuesday night?\n\nCome and see an all-women and non-binary comedy lineup, featuring a rotating cast of some of Toronto’s funniest women & non-binary comedians, showcasing a mix of stand-up, improv, sketch and more!\n\nDon't miss the laughs! It's g",
+      "topics": [
+        "comedy"
+      ],
+      "setting": "indoor",
+      "social": "social",
+      "summary": null,
+      "provenance": "ai:synthetic-labels@2026-12"
+    },
+    {
+      "id": "03801ffd-4ca9-4a00-864d-edec35f7a1d1",
+      "title": "Intro to Bread: Challah",
+      "category": "food-markets",
+      "source": "toronto-open-data-events",
+      "source_tags": [
+        "food-culinary"
+      ],
+      "description_excerpt": "Join us for our Challah Class!\n\nThis class is great for absolute beginners! And you will achieve all this in just ONE day!\n\nSpend two hours with our talented chef to learn the art of making Challah. Using pre-measured ingredients, you'll mix your own dough from scratch while lear",
+      "topics": [
+        "cooking",
+        "food-drink"
+      ],
+      "setting": "outdoor",
+      "social": "solo-friendly",
+      "summary": null,
+      "provenance": "ai:synthetic-labels@2026-12"
+    },
+    {
+      "id": "0598681b-884f-44a8-b78e-e01556b8d33c",
+      "title": "Michael Massie | now and then Curatorial Tour with Alysa Procida",
+      "category": "arts-exhibitions",
+      "source": "toronto-open-data-events",
+      "source_tags": [
+        "arts-exhibits",
+        "artisan",
+        "tour"
+      ],
+      "description_excerpt": "Discover the ideas behind this exhibit in a special curator-led tour with exhibition guest curator Alysa Procida. Through an engaging, in-depth discussion, Alysa will explore the exhibition’s curatorial vision and the creative evolution of Michael Massie’s remarkable practice.\n\nS",
+      "topics": [
+        "visual-art",
+        "talks-lectures"
+      ],
+      "setting": "indoor",
+      "social": null,
+      "summary": null,
+      "provenance": "ai:synthetic-labels@2026-12"
+    }
+  ]
+}

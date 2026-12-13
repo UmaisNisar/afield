@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Local only: no network of any kind. Inline script and style, nothing else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>AI label spot-check</title>
+<!--
+  Afield M7 spot-check (plan decision 7). Not part of the app; open this file in a browser.
+  1. dotnet run --project ingest/Afield.Ingest -- enrich sample --out sample.json
+  2. Load that file here, mark every label, export the marks.
+  Marks stay in this browser's localStorage until "Clear marks". Each mark belongs to one label
+  value: event id + label type + the label's value + its provenance (model@month) and prompt
+  version when the sample has them, so a re-enriched event whose label changed shows as unmarked.
+  The verdict needs >= 100 events with every classification label marked and Unsure <= 10 %.
+  scripts/spot-check/sample-synthetic.json is for trying the page only: its labels are made up.
+-->
+<style>
+  :root { --bg: #faf8f4; --ink: #1c1915; --ink-2: #4a443c; --rule: #d8d2c8; --accent: #1f5f8b; --good: #256b3a; --bad: #9b2c2c; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #171512; --ink: #f2eee8; --ink-2: #c4bdb2; --rule: #4a443c; --accent: #8cc3ec; --good: #8fd3a2; --bad: #f0a0a0; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 0 0 4px; }
+  .muted { color: var(--ink-2); }
+  .note { border-left: 3px solid var(--accent); padding: 4px 12px; margin: 12px 0; }
+  .card { border: 1px solid var(--rule); border-radius: 8px; padding: 16px; margin: 16px 0; }
+  .meta { font-size: .9rem; color: var(--ink-2); }
+  .excerpt { white-space: pre-line; }
+  fieldset { border: 1px solid var(--rule); border-radius: 6px; margin: 12px 0 0; padding: 8px 12px 12px; }
+  fieldset.current { border-color: var(--accent); outline: 2px solid var(--accent); }
+  legend { padding: 0 4px; }
+  .value { font-weight: 600; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .choices label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; }
+  .choices input:checked + span { font-weight: 700; text-decoration: underline; }
+  .choices input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button, .file { min-height: 44px; padding: 0 14px; font: inherit; border: 1px solid var(--rule); border-radius: 6px; background: transparent; color: var(--ink); cursor: pointer; }
+  button:focus-visible, .file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--rule); }
+  .table-wrap { overflow-x: auto; }
+  .pass { color: var(--good); font-weight: 700; }
+  .fail { color: var(--bad); font-weight: 700; }
+  kbd { border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px; font: .85em ui-monospace, monospace; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI label spot-check</h1>
+  <p class="muted">Mark each AI label: does it fit the listing? Agreement counts Agree against Disagree; Unsure is left out. The bar is 90 %.</p>
+  <div class="row">
+    <label class="file">Load sample JSON <input id="file" type="file" accept="application/json,.json" class="visually-hidden"></label>
+    <label>Reviewer <input id="reviewer" type="text" autocomplete="name" style="min-height:44px"></label>
+  </div>
+  <p id="status" role="status" class="muted">No sample loaded.</p>
+  <p id="note" class="note" hidden></p>
+
+  <section id="review" hidden aria-labelledby="event-title">
+    <p id="progress" class="muted" aria-live="polite"></p>
+    <article class="card">
+      <h2 id="event-title"></h2>
+      <p id="event-meta" class="meta"></p>
+      <p id="event-excerpt" class="excerpt"></p>
+      <div id="labels"></div>
+    </article>
+    <div class="row">
+      <button id="prev" type="button">Previous</button>
+      <button id="next" type="button">Next</button>
+    </div>
+    <p class="meta">Keys: <kbd>A</kbd> agree, <kbd>D</kbd> disagree, <kbd>U</kbd> unsure (the highlighted label, then the next),
+      <kbd>N</kbd> / <kbd>→</kbd> next event, <kbd>P</kbd> / <kbd>←</kbd> previous.</p>
+  </section>
+
+  <section id="results" hidden aria-labelledby="results-h">
+    <h2 id="results-h">Agreement</h2>
+    <p id="verdict" role="status"></p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Agreement by label"><table>
+      <thead><tr><th scope="col">Label</th><th scope="col">Agree</th><th scope="col">Disagree</th><th scope="col">Unsure</th><th scope="col">Agreement (Unsure left out)</th></tr></thead>
+      <tbody id="results-body"></tbody>
+    </table></div>
+    <div class="row" style="margin-top:12px">
+      <button id="export" type="button">Export marks (JSON)</button>
+      <button id="clear" type="button">Clear marks</button>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+/** Classification labels (the exit criterion); summaries are judged apart (plan decision 3, gate G5). */
+const CLASS = ["topics", "setting", "social"];
+const MARKS = { a: "agree", d: "disagree", u: "unsure" };
+const BAR = 0.9;
+const MIN_EVENTS = 100;
+const MAX_UNSURE = 0.1;
+const MARKS_KEY = "afield.spotcheck.v2.marks";
+const $ = (id) => document.getElementById(id);
+let sample = null, posKey = null, marks = {}, index = 0;
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: marks live for this page only */ } },
+  remove(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+
+/** The labels of one event that a person can mark: absent ones (model said unknown) aren't. */
+function labelsOf(ev) {
+  const out = [];
+  if (Array.isArray(ev.topics) && ev.topics.length) out.push({ type: "topics", value: ev.topics.join(", ") });
+  if (typeof ev.setting === "string" && ev.setting) out.push({ type: "setting", value: ev.setting });
+  if (typeof ev.social === "string" && ev.social) out.push({ type: "social", value: ev.social });
+  if (typeof ev.summary === "string" && ev.summary) out.push({ type: "summary", value: ev.summary });
+  return out;
+}
+
+function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }
+
+/** A mark is about one label value: a changed label (re-enrichment, new model or prompt) is unmarked. */
+function markKey(ev, l) { return JSON.stringify([ev.id, l.type, l.value, ev.provenance ?? "", ev.prompt_version ?? ""]); }
+const markOf = (ev, l) => { const m = marks[markKey(ev, l)]; return m && MARKS[m[0]] === m ? m : null; };
+
+function save() {
+  store.set(MARKS_KEY, marks);
+  store.set(posKey, { index, reviewer: $("reviewer").value });
+}
+
+function load(json, name) {
+  const events = json && Array.isArray(json.events) ? json.events.filter((e) => e && typeof e.id === "string" && typeof e.title === "string") : [];
+  if (!events.length) { $("status").textContent = `${name}: no events found. Expected the output of "enrich sample --out <file>".`; return; }
+  sample = { ...json, events };
+  posKey = "afield.spotcheck.v2.pos:" + hash(events.map((e) => e.id).join(","));
+  const saved = store.get(posKey) || {};
+  const stored = store.get(MARKS_KEY);
+  marks = stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+  index = Number.isInteger(saved.index) ? Math.min(Math.max(saved.index, 0), events.length - 1) : 0;
+  if (typeof saved.reviewer === "string") $("reviewer").value = saved.reviewer;
+  $("status").textContent = `${name}: ${events.length} events (generated ${json.generated_at || "unknown"}).`;
+  $("note").hidden = !json.note;
+  $("note").textContent = json.note || "";
+  $("review").hidden = false;
+  $("results").hidden = false;
+  render();
+}
+
+function currentFieldset() {
+  const sets = [...document.querySelectorAll("#labels fieldset")];
+  return sets.find((f) => f.contains(document.activeElement)) || sets.find((f) => !f.querySelector("input:checked")) || null;
+}
+
+function highlight() {
+  const cur = currentFieldset();
+  document.querySelectorAll("#labels fieldset").forEach((f) => f.classList.toggle("current", f === cur));
+}
+
+function render() {
+  const ev = sample.events[index];
+  $("event-title").textContent = ev.title;
+  $("event-meta").textContent = [ev.category, ev.source, (ev.source_tags || []).length ? "tags: " + ev.source_tags.join(", ") : "no tags"].filter(Boolean).join(" · ");
+  $("event-excerpt").textContent = ev.description_excerpt || "No description in the listing.";
+  const box = $("labels");
+  box.replaceChildren();
+  const labels = labelsOf(ev);
+  if (!labels.length) { const p = document.createElement("p"); p.textContent = "No AI labels on this event."; box.append(p); }
+  for (const l of labels) {
+    const fs = document.createElement("fieldset");
+    const lg = document.createElement("legend");
+    lg.append(`AI ${l.type}: `);
+    const v = document.createElement("span"); v.className = "value"; v.textContent = l.value; lg.append(v);
+    fs.append(lg);
+    const choices = document.createElement("div"); choices.className = "choices";
+    for (const mark of ["agree", "disagree", "unsure"]) {
+      const lab = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio"; input.name = `${ev.id}:${l.type}`; input.value = mark;
+      input.checked = markOf(ev, l) === mark;
+      input.addEventListener("change", () => setMark(l, mark, false));
+      input.addEventListener("focus", highlight);
+      const span = document.createElement("span"); span.textContent = mark[0].toUpperCase() + mark.slice(1);
+      lab.append(input, span); choices.append(lab);
+    }
+    fs.dataset.label = String(labels.indexOf(l));
+    fs.append(choices); box.append(fs);
+  }
+  $("prev").disabled = index === 0;
+  $("next").disabled = index === sample.events.length - 1;
+  highlight();
+  renderProgress();
+}
+
+function setMark(l, mark, advance) {
+  const ev = sample.events[index];
+  marks[markKey(ev, l)] = mark;
+  save();
+  const input = document.querySelector(`#labels input[name="${CSS.escape(ev.id + ":" + l.type)}"][value="${mark}"]`);
+  if (input) input.checked = true;
+  if (advance) {
+    const next = [...document.querySelectorAll("#labels fieldset")].find((f) => !f.querySelector("input:checked"));
+    if (next) next.querySelector("input").focus(); else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+  highlight();
+  renderProgress();
+}
+
+const ROWS = [...CLASS, "classification", "summary"];
+const ROW_NAMES = { classification: "Classification overall", summary: "Summaries (judged apart)" };
+
+/**
+ * Counts per row, how many labels there are, and how many events are checked: an event counts once
+ * every classification label it has is marked (Agree, Disagree or Unsure).
+ */
+function tally() {
+  const t = Object.fromEntries(ROWS.map((k) => [k, { agree: 0, disagree: 0, unsure: 0 }]));
+  let total = 0, checked = 0;
+  for (const ev of sample.events) {
+    const labels = labelsOf(ev);
+    const cls = labels.filter((l) => CLASS.includes(l.type));
+    if (cls.length && cls.every((l) => markOf(ev, l))) checked++;
+    for (const l of labels) {
+      total++;
+      const m = markOf(ev, l);
+      if (!m) continue;
+      t[l.type][m]++;
+      if (CLASS.includes(l.type)) t.classification[m]++;
+    }
+  }
+  return { t, total, checked };
+}
+
+const agreement = (r) => (r.agree + r.disagree ? r.agree / (r.agree + r.disagree) : null);
+
+/** The verdict, or why there isn't one yet. Only classification counts (the M7 exit criterion). */
+function verdict({ t, checked }) {
+  const c = t.classification;
+  const marked = c.agree + c.disagree + c.unsure;
+  const pct = agreement(c);
+  if (checked < MIN_EVENTS) return { ready: false, text: `${checked} of ${MIN_EVENTS} events checked; verdict pending.` };
+  if (marked && c.unsure / marked > MAX_UNSURE) {
+    return { ready: false, text: `${checked} events checked, but Unsure is ${Math.round((c.unsure / marked) * 100)} % of the marks (at most 10 %); verdict pending.` };
+  }
+  if (pct === null) return { ready: false, text: "No Agree or Disagree marks yet; verdict pending." };
+  const meets = pct >= BAR;
+  return { ready: true, meets, pct, text: `Verdict: ${(pct * 100).toFixed(1)} % agreement on ${checked} events, ${meets ? "meets" : "below"} the 90 % bar.` };
+}
+
+function renderProgress() {
+  const tl = tally();
+  const { t, total } = tl;
+  const done = ROWS.filter((k) => k !== "classification").reduce((n, k) => n + t[k].agree + t[k].disagree + t[k].unsure, 0);
+  $("progress").textContent = `Event ${index + 1} of ${sample.events.length} · ${done} of ${total} labels marked`;
+  const v = verdict(tl);
+  $("verdict").textContent = v.text;
+  $("verdict").className = v.ready ? (v.meets ? "pass" : "fail") : "muted";
+  const body = $("results-body");
+  body.replaceChildren();
+  for (const k of ROWS) {
+    const r = t[k];
+    const tr = document.createElement("tr");
+    const pct = agreement(r);
+    const cells = [ROW_NAMES[k] ?? k, r.agree, r.disagree, r.unsure];
+    for (const c of cells) { const td = document.createElement(c === cells[0] ? "th" : "td"); if (c === cells[0]) td.scope = "row"; td.textContent = String(c); tr.append(td); }
+    const td = document.createElement("td");
+    td.textContent = pct === null ? "–" : `${(pct * 100).toFixed(1)} %`;
+    tr.append(td); body.append(tr);
+  }
+}
+
+function go(delta) {
+  const to = index + delta;
+  if (!sample || to < 0 || to >= sample.events.length) return;
+  index = to; save(); render();
+  $("event-title").setAttribute("tabindex", "-1"); $("event-title").focus();
+}
+
+function exportMarks() {
+  const tl = tally();
+  const { t, total } = tl;
+  const rows = [];
+  for (const ev of sample.events) for (const l of labelsOf(ev)) rows.push({ id: ev.id, title: ev.title, label: l.type, value: l.value, provenance: ev.provenance ?? null, mark: markOf(ev, l) });
+  const v = verdict(tl);
+  const out = {
+    exported_at: new Date().toISOString(),
+    reviewer: $("reviewer").value.trim() || null,
+    sample_generated_at: sample.generated_at ?? null,
+    sample_note: sample.note ?? null,
+    bar: BAR,
+    labels: total,
+    events_checked: tl.checked,
+    verdict: v.ready ? { agreement: v.pct, meets: v.meets } : null,
+    verdict_text: v.text,
+    agreement: Object.fromEntries(Object.entries(t).map(([k, r]) => [k, { ...r, agreement: agreement(r) }])),
+    marks: rows,
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = `spot-check-marks-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+$("file").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  try { load(JSON.parse(await f.text()), f.name); } catch { $("status").textContent = `${f.name} is not valid JSON.`; }
+});
+$("reviewer").addEventListener("input", () => { if (sample) save(); });
+$("prev").addEventListener("click", () => go(-1));
+$("next").addEventListener("click", () => go(1));
+$("export").addEventListener("click", () => { if (sample) exportMarks(); });
+$("clear").addEventListener("click", () => {
+  if (!sample || !confirm("Clear every mark on this sample's labels?")) return;
+  for (const ev of sample.events) for (const l of labelsOf(ev)) delete marks[markKey(ev, l)];
+  save(); render();
+});
+document.addEventListener("keydown", (e) => {
+  if (!sample || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof HTMLInputElement && e.target.type === "text") return;
+  // Arrow keys inside a group move between its radios (native behaviour), not between events.
+  if (e.target instanceof HTMLInputElement && e.target.type === "radio" && e.key.startsWith("Arrow")) return;
+  const k = e.key.toLowerCase();
+  if (k in MARKS) {
+    const f = currentFieldset();
+    if (f) { e.preventDefault(); setMark(labelsOf(sample.events[index])[Number(f.dataset.label)], MARKS[k], true); }
+  } else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); go(1); }
+  else if (k === "p" || e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+});
+</script>
+</body>
+</html>

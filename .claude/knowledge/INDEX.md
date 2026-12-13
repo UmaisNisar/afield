@@ -2,6 +2,27 @@
 
 Quirks and gotchas, newest first. Each line: the fact, then where it came from.
 
+## AI enrichment, web side (learned in M7 part B, 2026-12-02)
+- **e2e test-only rows in the database go through `web/test/db/e2e-scenarios.ts`**, seeded by
+  `setupE2eDatabase` after the fixture loads. Use it when the page is server-rendered (event
+  detail), where `page.route` can't help. Put the event's only slot past every horizon (45 days) so
+  no feed, map or Surprise test sees it.
+- **ECCC's `lop` is the likelihood of any precipitation**, snow included: never word it as "rain"
+  ("Indoors, with rain or snow likely"). Review finding W2.
+- **The weather reason almost never wins the top two terms.** weather_fit for indoor is +0.06,
+  below timing (≥ 0.2 on Week) and uniqueness (0.4 × uniqueness): a test of the weather reason
+  needs uniqueness 0 and a slot with no timing fact.
+- **Ranking timings are JIT-sensitive.** The first test in a file measured 5 ms for what is 2.6 ms
+  warm; compare variants on the same input in one file, after warm-up runs.
+- **Never make the first feed wait for weather.** An 800 ms client wait (fetch starts after
+  hydration) cost ~0.8–1 s of LCP (Week 3.14 → 2.1–2.5 s locally). The page ships the forecast with
+  the HTML when `getWeather()` is already settled (one macrotask, no wait); the device ranks with
+  what it has. e2e can't see such a wait unless the payload has features and the clock is paused
+  (`weather-wait.spec.ts`).
+- **A single −1…+1 axis for a two-sided attribute inherits the supply mix** (77 % indoor library
+  programs): use one affinity per value, as for categories. With per-value affinities a taste that
+  lives only in setting/social lifts an event by ≤ ~0.2·c, not into the top 10 of 592.
+
 ## Personalisation (learned in M6, 2026-12-01)
 - **A threshold of 1 on a decayed count never holds for one event.** A save decays below 1 within
   milliseconds (90-day half-life), so "≥ 1 decayed save" needs two saves. `describe.savedMin` and

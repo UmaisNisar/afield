@@ -3,6 +3,7 @@ import { endsDayLabel, formatClock, relativeStart } from "@/lib/format/time";
 import { nextDayBoundary } from "@/lib/time/horizon";
 import { CATEGORIES } from "@/lib/contracts";
 import { rankingConfig } from "../config";
+import { WEATHER_TEXT } from "../explain";
 import { neighbours } from "../profile";
 import type { FeedItem, SignalSummary } from "../types";
 
@@ -14,6 +15,11 @@ export function assertGrounded(item: FeedItem, now: Date, c: number): void {
   expect(text).not.toMatch(/popular|trending|near|rarely|busy|best-selling/i);
   // A walk is an estimate: it renders only through the estimated style, never as a reason.
   expect(text).not.toMatch(/walk|corner|≈|\bkm\b/i);
+  // M7: a setting is said only when a source or venue states it (never an AI label), and only as weather's reason.
+  if (/\b(indoors?|outdoors?|rain|snow|cold|hot|heat)\b/i.test(text)) {
+    expect(explanation.term).toBe("weather");
+    expect(candidate.facts.setting).toBe("indoor");
+  }
   const nowMs = now.getTime();
   switch (explanation.term) {
     case "price":
@@ -49,6 +55,10 @@ export function assertGrounded(item: FeedItem, now: Date, c: number): void {
     case "wildcard":
       expect(text).toBe("Something different");
       expect(item.bucket).toBe("wildcard");
+      break;
+    case "weather":
+      expect(candidate.facts.setting).toBe("indoor");
+      expect(Object.values(WEATHER_TEXT)).toContain(text);
       break;
     case "adjacent": {
       // M6: only on adjacent-bucket cards, only once c ≥ 0.5. A named family must be a liked,

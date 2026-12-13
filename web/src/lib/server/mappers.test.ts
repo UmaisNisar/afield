@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { httpsUrl, isoOrNull, numberOrNull, toFacts, toImage, toParking, toPrice, toSlot, toTransit } from "./mappers";
+import { httpsUrl, isoOrNull, numberOrNull, toFacts, toFeatures, toImage, toParking, toPrice, toSlot, toTransit } from "./mappers";
 
 describe("httpsUrl", () => {
   it("passes absolute https URLs only", () => {
@@ -67,6 +67,46 @@ describe("toFacts", () => {
     expect(toFacts({ age: { v: "19+" } })).toEqual({});
     expect(toFacts(null)).toEqual({});
     expect(toFacts([1, 2])).toEqual({});
+  });
+});
+
+describe("M7: facts vs ranking features (hard rule 5)", () => {
+  const AI = "ai:gemini-2.5-flash-lite@2026-12";
+  const enriched = {
+    age: { v: "19+", p: "source" },
+    topics: { v: ["live-music", "social-meetups"], p: AI },
+    setting: { v: "outdoor", p: AI },
+    social: { v: "social", p: AI },
+  };
+
+  it("an AI label is a feature, never a fact", () => {
+    expect(toFacts(enriched)).toEqual({ age: "19+" });
+    expect(toFeatures(enriched)).toEqual({ topics: ["live-music", "social-meetups"], setting: "outdoor", social: "social" });
+  });
+
+  it("a source or venue setting is both a fact and the feature; a rule: one only a feature", () => {
+    const venue = { setting: { v: "indoor", p: "venue" } };
+    expect(toFacts(venue)).toEqual({ setting: "indoor" });
+    expect(toFeatures(venue)).toEqual({ setting: "indoor" });
+    const rule = { setting: { v: "indoor", p: "rule:venue-kind" } };
+    expect(toFacts(rule)).toEqual({});
+    expect(toFeatures(rule)).toEqual({ setting: "indoor" });
+  });
+
+  it("is strict: unknown provenance, enums or topics drop the key; nothing known = no features at all", () => {
+    expect(toFeatures({ setting: { v: "indoor" } })).toBeUndefined();
+    expect(toFeatures({ setting: { v: "indoor", p: "guess" } })).toBeUndefined();
+    expect(toFeatures({ setting: { v: "indoor", p: "ai:" } })).toBeUndefined();
+    expect(toFeatures({ setting: { v: "rooftop", p: AI }, social: { v: "high", p: AI } })).toBeUndefined();
+    expect(toFeatures({ topics: { v: ["religion"], p: AI } })).toBeUndefined();
+    expect(toFeatures({ topics: { v: [], p: AI } })).toBeUndefined();
+    expect(toFeatures({ topics: { v: ["film", "theatre", "comedy", "dance-performance"], p: AI } })).toBeUndefined();
+    expect(toFeatures({ topics: { v: ["film", "film"], p: AI } })).toBeUndefined();
+    expect(toFeatures({ topics: { v: "film", p: AI } })).toBeUndefined();
+    expect(toFeatures({ topics: { v: ["film"], p: AI }, social: { v: "loud", p: AI } })).toEqual({ topics: ["film"] });
+    expect(toFeatures(null)).toBeUndefined();
+    expect(toFeatures([1])).toBeUndefined();
+    expect(toFeatures({ booking: { v: "required", p: "source" } })).toBeUndefined();
   });
 });
 

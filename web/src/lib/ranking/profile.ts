@@ -73,7 +73,7 @@ export function splitTimeBucket(bucket: TimeBucket): { dayType: DayType; dayPart
 }
 
 export type SignalFields = Required<Pick<SignalEvent, "subcategories" | "priceBand" | "timeBucket" | "neighbourhood">> &
-  Pick<SignalEvent, "bucket">;
+  Pick<SignalEvent, "bucket" | "topics" | "setting" | "social">;
 
 /**
  * The M6 fields for a signal about `candidate`, as shown in `slot` (null when the signal isn't about
@@ -84,7 +84,7 @@ export type SignalFields = Required<Pick<SignalEvent, "subcategories" | "priceBa
  *                  ...signalFields(c, item.slot, item.bucket) })
  */
 export function signalFields(
-  candidate: Pick<Candidate, "subcategories" | "price" | "neighbourhood">,
+  candidate: Pick<Candidate, "subcategories" | "price" | "neighbourhood" | "features">,
   slot: Slot | null,
   bucket?: SlateBucket,
 ): SignalFields {
@@ -99,6 +99,11 @@ export function signalFields(
     neighbourhood: candidate.neighbourhood,
   };
   if (bucket) fields.bucket = bucket;
+  // M7: the ranking features, only where the candidate has them (the event page has none).
+  const f = candidate.features;
+  if (f?.topics?.length) fields.topics = f.topics.slice(0, P.topicsPerSignal);
+  if (f?.setting) fields.setting = f.setting;
+  if (f?.social) fields.social = f.social;
   return fields;
 }
 

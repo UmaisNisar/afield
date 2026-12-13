@@ -2,7 +2,7 @@ import "server-only";
 import type { Candidate, CandidatesResponse, Horizon } from "@/lib/contracts";
 import { query } from "@/lib/db/pool";
 import { horizonWindow, nextDayBoundary, slotOverlaps } from "@/lib/time/horizon";
-import { compareStrings, isCategory, isoOrNull, numberOrNull, stringArray, toFacts, toImage, toKind, toPrice, toSlot } from "./mappers";
+import { compareStrings, isCategory, isoOrNull, numberOrNull, stringArray, toFacts, toFeatures, toImage, toKind, toPrice, toSlot } from "./mappers";
 import { memoize } from "./memo";
 
 /** Slots per candidate on the wire; slotCount still counts all of them. */
@@ -86,6 +86,7 @@ function toCandidate(r: FeedRow, slots: Candidate["slots"]): Candidate | null {
   const quality = numberOrNull(r.quality);
   if (!isCategory(r.category) || r.lat === null || r.lng === null || !finalEnd || !verifiedAt || quality === null) return null;
   slots.sort((a, b) => compareStrings(a.start, b.start));
+  const features = toFeatures(r.attributes);
   return {
     id: r.event_id,
     slug: r.slug,
@@ -108,6 +109,8 @@ function toCandidate(r: FeedRow, slots: Candidate["slots"]): Candidate | null {
     sources: stringArray(r.source_keys),
     duplicateGroup: r.duplicate_group,
     facts: toFacts(r.attributes),
+    // M7: ranking-only; the key is left out when nothing is known (payload size).
+    ...(features ? { features } : {}),
     verifiedAt,
   };
 }

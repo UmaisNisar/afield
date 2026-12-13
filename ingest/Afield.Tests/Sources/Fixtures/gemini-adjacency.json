@@ -1,0 +1,16 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\"edges\": [{\"from\": \"live-music\", \"to\": \"dance-performance\", \"reason\": \"Both are live performances built around music and movement.\"}, {\"from\": \"books-reading\", \"to\": \"writing\", \"reason\": \"Readers often enjoy trying their own writing.\"}, {\"from\": \"books-reading\", \"to\": \"books-reading\", \"reason\": \"Same topic.\"}, {\"from\": \"crypto\", \"to\": \"technology\", \"reason\": \"Not a known key.\"}]}"
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP"
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 420, "candidatesTokenCount": 90, "totalTokenCount": 510 }
+}

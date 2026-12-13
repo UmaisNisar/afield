@@ -314,6 +314,22 @@ describe("signals", () => {
     expect(Object.keys(view as object).sort()).toEqual(["at", "category", "eventId", "neighbourhood", "subcategories", "type", "venue"]);
     expect(Object.keys(search as object).sort()).toEqual(["at", "category", "eventId", "type", "venue"]);
   });
+
+  it("M7: keeps vocabulary topics (≤ 3, deduplicated) and known setting / social; drops the rest", async () => {
+    const { idb, signals } = await freshModules();
+    const base = { type: "save", eventId: "e1", category: "family", venue: null } as const;
+    signals.recordSignal({ ...base, topics: ["storytime", "storytime", "religion", "film", "theatre", "comedy"], setting: "indoor", social: "solo-friendly" } as unknown as Omit<SignalEvent, "at">);
+    signals.recordSignal({ ...base, eventId: "e2", topics: ["religion", 3], setting: "rooftop", social: "loud" } as unknown as Omit<SignalEvent, "at">);
+    signals.recordSignal({ ...base, eventId: "e3", topics: "film", setting: null, social: null } as unknown as Omit<SignalEvent, "at">);
+    signals.recordSignal({ type: "filter", eventId: null, category: null, venue: null, topics: ["film"], setting: "indoor", social: "social" });
+    await signals.flushSignals();
+    const [ok, bad, nulls, filter] = await (await idb.getDb()).getAll<SignalEvent>("signals");
+    expect(ok).toMatchObject({ topics: ["storytime", "film", "theatre"], setting: "indoor", social: "solo-friendly" });
+    expect(Object.keys(bad as object).sort()).toEqual(["at", "category", "eventId", "type", "venue"]);
+    expect(nulls).toMatchObject({ setting: null, social: null });
+    expect(nulls).not.toHaveProperty("topics");
+    expect(Object.keys(filter as object).sort()).toEqual(["at", "category", "eventId", "type", "venue"]);
+  });
 });
 
 describe("M6 save signals", () => {

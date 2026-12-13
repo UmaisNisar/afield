@@ -4,10 +4,12 @@
 aggregates legally usable Toronto event data, ranks it on the device, and helps people leave the
 house.
 
-**Status:** M1–M6 are merged to `main`. Production (https://afield-pink.vercel.app) runs M6
-(personalisation: richer profile, bandit, Surprise me, "Why am I seeing this") on Neon schema 6;
-ingestion runs every 6 h (City + TPL; Ticketmaster waits for its key). Plan:
-`.claude/plans/m6-personalisation.md`.
+**Status:** M1–M7 are merged to `main`. Production (https://afield-pink.vercel.app) runs M6
+(personalisation) on Neon schema 6; ingestion runs every 6 h (City + TPL; Ticketmaster waits for its
+key). M7 (AI enrichment on the Gemini free tier: topics, setting, social mode with `ai:` provenance,
+ranking-only; weather fit) is merged but **off**: it needs the owner's Gemini key from a project with
+no billing, migration 0007 on Neon, the `AI_ENRICH_ENABLED` variable and the 100-event spot-check
+(`docs/runbooks/AI_ENRICHMENT.md`). The M7 web is not deployed yet. Plans: `.claude/plans/`.
 
 ## Commands
 
@@ -18,6 +20,7 @@ ingestion runs every 6 h (City + TPL; Ticketmaster waits for its key). Plan:
 | Ingest build / test | `dotnet build ingest` · `dotnet test ingest` (needs the local DB, `AFIELD_TEST_DB_ADMIN_URL=Host=localhost;Port=54320;Username=afield;Password=afield_dev;Database=postgres`) |
 | Migrate local | `$env:AFIELD_DB_URL='postgres://afield:afield_dev@localhost:54320/afield'; dotnet run --project ingest/Afield.Ingest -- migrate` (also `status`, `migrate --dry-run`) |
 | Ingest local | same `AFIELD_DB_URL`, then `-- ingest --all [--force]`, `-- ingest --source <key>`, `-- reference neighbourhoods|parking|transit`, `-- health` (real keyless feeds; Ticketmaster only if `TICKETMASTER_API_KEY` is set) |
+| Enrich local | same `AFIELD_DB_URL` plus `GEMINI_API_KEY` in the shell, then `-- enrich` (options `--dry-run`, `--reapply-only`, `--retry-rejected`), `-- enrich sample --n 100 --out <file>` (review it in `scripts/spot-check/index.html`), `-- enrich adjacency --out <file>`. See `docs/runbooks/AI_ENRICHMENT.md` |
 | Neon setup | **Owner only**, see `docs/runbooks/NEON_SETUP.md` (migrate, login roles, secrets, first run) |
 | Migrate Neon | **Owner only:** GitHub Actions → `db-migrate` → Run workflow (dry-run first, then apply with confirm `migrate-neon`) |
 | Web | in `R:\repos\toronto-discovery\web` (**not** via the C:\ junction, which breaks `next build`): `npm run dev` · `lint` · `typecheck` · `test` · `build` · `e2e` (Playwright, default headless Chromium only) |

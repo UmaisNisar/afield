@@ -19,8 +19,10 @@ import type { Bucket, FeedItem, RankingInput, ScoreTerm } from "./types";
  * After 22:00 Toronto (until the 05:00 boundary) only nightlife qualifies, or nothing. One of the
  * three is free when a free event can take a slot without breaking its rule (stated free only:
  * unknown is never free). `exclude` holds the ids already shown this session (Shuffle). No slot is
- * ever filled with something that doesn't meet its rule. Weather isn't used: no indoor/outdoor
- * data exists yet (plan, Data facts).
+ * ever filled with something that doesn't meet its rule. Weather (M7): with a forecast in the input,
+ * weather_fit is part of the score, so in bad weather indoor events (by the setting feature, AI
+ * labels included) rank higher in every slot. No label or copy says indoor/outdoor from that: the
+ * slot names are fixed, and explain() words a setting only from facts.setting (source/venue).
  *
  * Pass the Week payload (it covers today and tomorrow) and the filters to respect, usually none.
  */

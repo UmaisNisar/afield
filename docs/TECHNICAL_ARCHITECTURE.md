@@ -113,7 +113,7 @@ afield/
 | Prod DB | Neon Free, project `afield` (`super-wind-04910223`), aws-us-east-1, **PG18 + PostGIS 3.6**, compute fixed at 0.25 CU | 100 CU-h, 1 GB. Don't load the 525k address points into it. |
 | Scheduler | GitHub Actions cron (private repo, $12 of included minutes, about 1,200 min/month needed) | No always-on host needed |
 | Weather | ECCC MSC GeoMet City Page Weather (commercial use OK), cached 30 min | Open-Meteo's free tier is non-commercial |
-| AI (Phase 7) | Batch classification at ingestion only: Claude Haiku 5.5 Batch (~$0.08 per full reclassify) or Gemini Flash-Lite free tier | Never per request. Results stored with `ai:` provenance. |
+| AI (Phase 7) | **Chosen in M7:** the Gemini API free tier (default model `gemini-2.5-flash-lite`, a placeholder the owner confirms at G1), batch classification at ingestion only, plain `HttpClient` (no SDK, no new package). **Rejected:** Claude Haiku 5.5 Batch (~$0.08 per full reclassify), because the budget is a hard $0 (hard rule 8). | Never per request. Results stored with `ai:` provenance. The $0 guard is a key from a Google project with **no billing account** (`docs/runbooks/AI_ENRICHMENT.md`), plus code-side caps: non-preview Lite-only allowlist, 15 requests a run, 60 a day, stop on the first 429. |
 | Logging | .NET: `Microsoft.Extensions.Logging` JSON console (Actions logs) plus a `source_runs` table. Web: Vercel logs with a coordinate-scrubbing middleware | |
 
 ## 4. Read-model API (Next route handlers)
@@ -159,6 +159,13 @@ One module (`web/src/lib/time/horizon.ts`) serves the server query and the devic
   the 6-hourly cron mostly does conditional GETs. Owner setup steps: `docs/runbooks/NEON_SETUP.md`.
 - Alerting: if a source has no `ok` run in 2× its interval, the workflow fails and GitHub emails
   the owner.
+- AI enrichment (M7): an `Enrich` step after `Ingest` runs `enrich` when the variable
+  `AI_ENRICH_ENABLED=true` and the secret `GEMINI_API_KEY` are set (without the secret it only
+  re-applies cached labels). It sends only new or changed
+  events (an input hash per event), 30 per request, at most 15 requests, stops on the first 429,
+  stops starting requests after 5 min (45 s per request; step timeout 7 min; job timeout raised from 20 to 30 min),
+  logs every run in `enrichment_runs` and never fails the job; `health` only prints its last run.
+  Runbook: `docs/runbooks/AI_ENRICHMENT.md`.
 
 ## 6. Security
 

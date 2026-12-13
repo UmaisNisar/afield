@@ -4,7 +4,8 @@ import { torontoParts, type TorontoParts } from "@/lib/time/toronto";
 import { DOWNTOWN, haversineM, walkMinutes, type LatLng } from "@/lib/geo/distance";
 import { rankingConfig } from "./config";
 import { priceBand, timeBucket } from "./profile";
-import type { ScoreTerm, SignalSummary } from "./types";
+import type { BadWeather, ScoreTerm, SignalSummary } from "./types";
+import { slotWeather, weatherFit, type WeatherOutlook } from "./weather";
 
 const MIN_MS = 60_000;
 const HOUR_MS = 60 * MIN_MS;
@@ -135,6 +136,26 @@ export interface RelevanceParts {
   subcategory: number;
   time: number;
   neighbourhood: number;
+  /** M7, from Candidate.features (0 without them): mean topic affinity, the setting's and the social mode's affinity. */
+  topic: number;
+  setting: number;
+  social: number;
+}
+
+
+/** Mean affinity of the profile-known values among `keys`; 0 when none is known. */
+function meanKnown(keys: readonly string[] | undefined, affinity: ReadonlyMap<string, number>): number {
+  if (!keys || affinity.size === 0) return 0;
+  let sum = 0;
+  let n = 0;
+  for (const k of keys) {
+    const a = affinity.get(k);
+    if (a !== undefined) {
+      sum += a;
+      n += 1;
+    }
+  }
+  return n > 0 ? sum / n : 0;
 }
 
 /**
@@ -143,30 +164,33 @@ export interface RelevanceParts {
  * Neighbourhood: the venue's City neighbourhood.
  */
 export function relevanceParts(candidate: Candidate, slot: Slot, signals: SignalSummary): RelevanceParts {
-  let sum = 0;
-  let n = 0;
-  if (signals.subcategoryAffinity.size > 0) {
-    for (const s of candidate.subcategories) {
-      const a = signals.subcategoryAffinity.get(s);
-      if (a !== undefined) {
-        sum += a;
-        n += 1;
-      }
-    }
-  }
   const tb = timeBucket(slot);
+  const f = candidate.features;
   return {
     category: signals.categoryAffinity[candidate.category],
-    subcategory: n > 0 ? sum / n : 0,
+    subcategory: meanKnown(candidate.subcategories, signals.subcategoryAffinity),
     time: tb ? signals.timeAffinity[tb] : 0,
     neighbourhood: candidate.neighbourhood ? (signals.neighbourhoodAffinity.get(candidate.neighbourhood) ?? 0) : 0,
+    topic: meanKnown(f?.topics, signals.topicAffinity),
+    setting: f?.setting ? signals.settingAffinity[f.setting] : 0,
+    social: f?.social ? signals.socialAffinity[f.social] : 0,
   };
 }
 
-/** relevance = clamp(0.50·category + 0.20·subcategory + 0.15·time + 0.15·neighbourhood, −1, 1). */
+/**
+ * relevance = clamp(0.50·category + 0.20·subcategory + 0.15·time + 0.15·neighbourhood
+ *                   + 0.15·topic + 0.10·setting + 0.10·social, −1, 1)   (M7 adds the last three).
+ */
 export function relevanceScore(parts: RelevanceParts): number {
   const R = rankingConfig.relevance;
-  const raw = R.category * parts.category + R.subcategory * parts.subcategory + R.time * parts.time + R.neighbourhood * parts.neighbourhood;
+  const raw =
+    R.category * parts.category +
+    R.subcategory * parts.subcategory +
+    R.time * parts.time +
+    R.neighbourhood * parts.neighbourhood +
+    R.topic * parts.topic +
+    R.setting * parts.setting +
+    R.social * parts.social;
   return Math.max(-1, Math.min(1, raw));
 }
 
@@ -186,6 +210,8 @@ export interface ScoreContext {
   c: number;
   /** Where walks are measured from; null or absent = centrality instead of proximity. */
   origin?: LatLng | null;
+  /** M7: the forecast by hour (weatherOutlook); null or absent = weather_fit 0. */
+  weather?: WeatherOutlook | null;
 }
 
 export interface ScoreBreakdown {
@@ -198,9 +224,11 @@ export interface ScoreBreakdown {
   relevance?: number;
   /** Estimated walk from the origin in minutes (proximity and its explanation use it); null without one. */
   walkMin: number | null;
+  /** M7: the forecast at the slot (bad weather, or null when fine or not covered). Grounds the weather reason. */
+  badWeather?: BadWeather | null;
 }
 
-/** score(candidate, slot) per RECOMMENDATION_ENGINE §4 (weather is 0 until there is a weather input). */
+/** score(candidate, slot) per RECOMMENDATION_ENGINE §4 (weather_fit 0 without a forecast for the slot). */
 export function scoreCandidate(candidate: Candidate, slot: Slot, ctx: ScoreContext): ScoreBreakdown {
   const personal = ctx.personalisation;
   const affinity = personal ? ctx.signals.categoryAffinity[candidate.category] : 0;
@@ -211,6 +239,8 @@ export function scoreCandidate(candidate: Candidate, slot: Slot, ctx: ScoreConte
   const repetition = personal ? repetitionScore(candidate.id, ctx.signals) : 0;
   const damp = personal && candidate.venue ? (ctx.signals.venueDampening.get(candidate.venue) ?? 0) : 0;
   const walkMin = ctx.origin ? walkMinutes(ctx.origin, candidate) : null;
+  // The forecast over the slot's representative hours (weather.ts), from now for something already on.
+  const bad = ctx.weather ? (slotWeather(ctx.weather, slot, ctx.now.getTime()) ?? null) : null;
 
   const terms: Record<ScoreTerm, number> = {
     relevance: W.relevance * ctx.c * relevance,
@@ -224,9 +254,10 @@ export function scoreCandidate(candidate: Candidate, slot: Slot, ctx: ScoreConte
     proximity: walkMin !== null ? W.proximity * proximityScore(walkMin) : 0,
     centrality: walkMin === null ? W.centrality * centralityScore(candidate) : 0,
     price: W.price * ctx.c * fit,
+    weather: W.weather * weatherFit(candidate.features?.setting, bad),
   };
   let total = 0;
   for (const v of Object.values(terms)) total += v;
-  return { terms, total, affinity, walkMin, relevance };
+  return { terms, total, affinity, walkMin, relevance, badWeather: bad };
 }
 

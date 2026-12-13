@@ -16,10 +16,21 @@ name: ingest
 # After the sources, the same step checks the reference data at most once a day (Green P parking,
 # TTC GTFS). An unchanged file costs seconds. A changed 68 MB GTFS zip took ~5 s to download and
 # parse locally; its download is capped at 3 min with one attempt. Reference checks are cancelled
-# 17 min into the step (skipped if that time is already spent), so the 20 min job timeout holds.
+# 17 min into the step (skipped if that time is already spent), so ingestion stays within 20 min.
 # A reference failure is printed but never fails the job; health only warns about stale data.
 # The schedule runs at :17, not :00: GitHub delays or drops top-of-the-hour schedules under load
 # (the first two 6-hourly slots never fired, the third started 2 h 19 min late, 2026-11-30/12-01).
+#
+# AI enrichment (M7, docs/runbooks/AI_ENRICHMENT.md): after the sources, an Enrich step labels new or
+# changed events with the Gemini free tier. It runs only when the variable AI_ENRICH_ENABLED=true; with
+# the secret GEMINI_API_KEY unset it only re-applies cached labels (no key, no request), since an ingest
+# rebuild drops them. The key's project must have NO billing account. It sends at most
+# AI_MAX_REQUESTS_PER_RUN (15) requests (60 a day), stops on the first 429, stops starting requests
+# after 5 min, and with 45 s per request and one 5xx retry ends within about 7 min, the step's timeout.
+# It never fails the job (continue-on-error) and health only prints its last run. Every documented
+# AI_* setting is a repository variable; unset means the code's default.
+# Minutes: steady state (few new events) adds about 0.5-1 min per run, ~60-120 minutes a month. The
+# ceiling is ~7 min a run. Job timeout 30 min: 20 for ingestion, 7 for Enrich, the rest for Health.
 on:
   schedule:
     - cron: "17 */6 * * *"
@@ -41,7 +52,7 @@ jobs:
   ingest:
     if: vars.INGEST_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       DOTNET_NOLOGO: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -80,6 +91,31 @@ jobs:
           AFIELD_DB_URL: ${{ secrets.NEON_INGEST_URL }}
           TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
         run: dotnet run --project ingest/Afield.Ingest -c Release --no-build -- ingest --all ${{ inputs.force && '--force' || '' }}
+
+      # Every run, including a capped, rate-limited (429) or failed one, is logged in enrichment_runs.
+      - name: Enrich
+        if: vars.AI_ENRICH_ENABLED == 'true'
+        continue-on-error: true
+        timeout-minutes: 7
+        env:
+          AFIELD_DB_URL: ${{ secrets.NEON_INGEST_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Empty when the variable is unset; the CLI then uses its default (docs/runbooks/AI_ENRICHMENT.md §2).
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_SUMMARIES_ENABLED: ${{ vars.AI_SUMMARIES_ENABLED }}
+          AI_MAX_REQUESTS_PER_RUN: ${{ vars.AI_MAX_REQUESTS_PER_RUN }}
+          AI_MAX_REQUESTS_PER_DAY: ${{ vars.AI_MAX_REQUESTS_PER_DAY }}
+          AI_BATCH_SIZE: ${{ vars.AI_BATCH_SIZE }}
+          AI_PRICE_IN_PER_MTOK: ${{ vars.AI_PRICE_IN_PER_MTOK }}
+          AI_PRICE_OUT_PER_MTOK: ${{ vars.AI_PRICE_OUT_PER_MTOK }}
+          AI_FREE_TIER: ${{ vars.AI_FREE_TIER }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::warning::GEMINI_API_KEY is not set: re-applying cached AI labels only, nothing sent."
+            dotnet run --project ingest/Afield.Ingest -c Release --no-build -- enrich --reapply-only
+          else
+            dotnet run --project ingest/Afield.Ingest -c Release --no-build -- enrich
+          fi
 
       - name: Health
         env:

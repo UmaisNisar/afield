@@ -61,7 +61,7 @@ export const rankingConfig = {
       dampening: 0.6, // subtracted, × venue dampening 0–1
       proximity: 0.8, // with an origin (M4 plan D8)
       centrality: 0.2, // without one, in proximity's place (RECOMMENDATION_ENGINE §4)
-      weather: 0, // no weather input in M3 (plan D7)
+      weather: 0.3, // M7: weather_fit, only with a forecast and a setting feature (§4)
       price: 0.3, // M6: price_fit, multiplied by c (RECOMMENDATION_ENGINE §4)
     },
     /** Impressions without engagement at which novelty reaches 0 and repetition starts. */
@@ -246,6 +246,8 @@ export const rankingConfig = {
     /** A signal records at most this many subcategories, each at most this long. */
     subcategoriesPerSignal: 6,
     subcategoryMaxLength: 64,
+    /** M7: a signal records at most this many topics (the enricher writes 1–3). */
+    topicsPerSignal: 3,
     /** A slot longer than this (a multi-week span) or all-day has no time of day. */
     maxTimedSlotHours: 12,
     /** Toronto start hour of each part of the going-out day (late runs to the 05:00 boundary). */
@@ -256,9 +258,27 @@ export const rankingConfig = {
 
   /**
    * M6 plan D3: relevance = clamp(Σ weight × affinity, −1, 1). A dimension with no evidence gives 0
-   * and its weight is not redistributed.
+   * and its weight is not redistributed. M7 adds topic (a cleaner companion to the source tags),
+   * setting and social on top, so an event without features ranks exactly as in M6.
    */
-  relevance: { category: 0.5, subcategory: 0.2, time: 0.15, neighbourhood: 0.15 },
+  relevance: { category: 0.5, subcategory: 0.2, time: 0.15, neighbourhood: 0.15, topic: 0.15, setting: 0.1, social: 0.1 },
+
+  /**
+   * M7 weather_fit (RECOMMENDATION_ENGINE §4): an hour is bad at ≥ 60 % likelihood of precipitation
+   * (any kind), below −10 °C or above 32 °C; a slot is bad when most of its representative hours are
+   * (all-day: 12:00 and 15:00 Toronto; otherwise hourly from the start up to min(end, start + 3 h)).
+   * Outdoor −0.6, indoor +0.2, mixed 0. Nothing is hidden because of weather.
+   */
+  weather: {
+    rainFromPct: 60,
+    coldBelowC: -10,
+    heatAboveC: 32,
+    allDayHours: [12, 15],
+    slotHours: 3,
+    outdoor: -0.6,
+    indoor: 0.2,
+    mixed: 0,
+  },
 
   /**
    * M6 plan D4: a hand-made adjacency graph over the 8 families (undirected). "Close to" means a

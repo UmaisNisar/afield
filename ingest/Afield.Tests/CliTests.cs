@@ -30,6 +30,13 @@ public class CliTests
         Assert.Equal(new CliCommand("reference", Reference: "parking"), Cli.Parse(["reference", "parking"]));
         Assert.Equal(new CliCommand("reference", Reference: "transit"), Cli.Parse(["reference", "transit"]));
         Assert.Equal(new CliCommand("health"), Cli.Parse(["health"]));
+        Assert.Equal(new CliCommand("enrich"), Cli.Parse(["enrich"]));
+        Assert.Equal(new CliCommand("enrich", DryRun: true), Cli.Parse(["enrich", "--dry-run"]));
+        Assert.Equal(new CliCommand("enrich", ReapplyOnly: true), Cli.Parse(["enrich", "--reapply-only"]));
+        Assert.Equal(new CliCommand("enrich", RetryRejected: true), Cli.Parse(["enrich", "--retry-rejected"]));
+        Assert.Equal(new CliCommand("enrich", Subcommand: "sample", SampleSize: 40, OutFile: "s.json"), Cli.Parse(["enrich", "sample", "--n", "40", "--out", "s.json"]));
+        Assert.Equal(new CliCommand("enrich", Subcommand: "sample", OutFile: "s.json"), Cli.Parse(["enrich", "sample", "--out", "s.json"]));
+        Assert.Equal(new CliCommand("enrich", Subcommand: "adjacency", OutFile: "a.json"), Cli.Parse(["enrich", "adjacency", "--out", "a.json"]));
     }
 
     [Theory]
@@ -46,6 +53,17 @@ public class CliTests
     [InlineData("reference", "buses")]
     [InlineData("reference", "parking", "transit")]
     [InlineData("health", "--all")]
+    [InlineData("enrich", "--all")]
+    [InlineData("enrich", "sample")]
+    [InlineData("enrich", "sample", "--n", "0", "--out", "x")]
+    [InlineData("enrich", "sample", "--n", "many", "--out", "x")]
+    [InlineData("enrich", "sample", "--dry-run", "--out", "x")]
+    [InlineData("enrich", "adjacency", "--n", "5", "--out", "x")]
+    [InlineData("enrich", "--dry-run", "sample", "--out", "x")]
+    [InlineData("enrich", "--out", "x")]
+    [InlineData("enrich", "--reapply-only", "--dry-run")]
+    [InlineData("enrich", "--reapply-only", "--retry-rejected")]
+    [InlineData("enrich", "sample", "--reapply-only", "--out", "x")]
     public async Task Bad_arguments_exit_2_with_usage(params string[] args)
     {
         var (code, _, err) = await RunAsync(args);

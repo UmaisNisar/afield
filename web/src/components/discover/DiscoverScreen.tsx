@@ -57,6 +57,7 @@ import {
   withinWalk,
   type Feed,
   type FeedFilters,
+  type WeatherHour,
 } from "@/lib/ranking";
 import { useSaves } from "@/lib/store/saves";
 import { usePrivacy, useDeviceSeed } from "@/lib/store/settings";
@@ -64,7 +65,7 @@ import { recordSignal, useSignalSummary, useSignalsReady } from "@/lib/store/sig
 import { contextualTitle } from "@/lib/time/toronto";
 import { CardMenuSheet, CategorySheet, MoreSheet, NeighbourhoodSheet } from "./DiscoverSheets";
 import { HORIZON_LABELS, HorizonTabs } from "./HorizonTabs";
-import { useWeather } from "./useWeather";
+import { primeForecast, useWeather, useWeatherForecast } from "./useWeather";
 import styles from "./DiscoverScreen.module.css";
 
 const PANEL_ID = "discover-feed";
@@ -141,9 +142,11 @@ export interface DiscoverScreenProps {
   initialQuery: string;
   /** The server's payload for the URL's horizon, so the feed needs no client round trip. null if it failed. */
   initialData?: CandidatesResponse | null;
+  /** M7: the forecast the server had ready when it rendered the page, for weather_fit. null = none. */
+  initialWeather?: WeatherHour[] | null;
 }
 
-export function DiscoverScreen({ initialNow, initialQuery, initialData = null }: DiscoverScreenProps) {
+export function DiscoverScreen({ initialNow, initialQuery, initialData = null, initialWeather = null }: DiscoverScreenProps) {
   // The URL is the source of truth; replaceState keeps Next's useSearchParams in sync. During
   // hydration we render the server's query instead: offline, the service worker may serve the
   // cached "/" HTML for "/?f=free", and React does not patch mismatched attributes.
@@ -218,6 +221,10 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
   const saves = useSaves();
   const track = useImpressions();
   const weather = useWeather();
+  // M7: the forecast known now: the client's, else the one rendered with the page. Never waited for.
+  const clientForecast = useWeatherForecast();
+  useEffect(() => primeForecast(initialWeather), [initialWeather]);
+  const forecast = clientForecast ?? initialWeather;
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
 
   // Where walks are measured from. The feed ranks (and labels distances) with a settled origin
@@ -240,8 +247,9 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
   const originPoint = origin?.point ?? null;
 
   // Rank only once everything on the device has loaded, or the first feed reshuffles.
-  const deviceReady = privacy.ready && device.ready && signalsReady && saves.ready && settledOrigin !== null;
   const data = candidates.data;
+  // M7: the forecast isn't part of readiness or of the rank key: a later forecast never re-ranks.
+  const deviceReady = privacy.ready && device.ready && signalsReady && saves.ready && settledOrigin !== null;
   // The payload's window has ended (e.g. offline at 06:00 with last night's Today): it describes
   // nothing that is still on, so it is never ranked into a false "nothing on" state.
   const expired = candidates.expired || (data !== null && windowEnded(data.window, now));
@@ -274,6 +282,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null }:
         seed: device.seed,
         personalisation: privacy.personalisation,
         origin: originPoint,
+        weather: forecast,
       }),
     });
   }

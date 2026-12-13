@@ -137,11 +137,31 @@ The provenance `p` is one of `source`, `venue`, `rule:<name>` or `ai:<model-date
 only `source` and `venue` attributes as facts. Rule and AI attributes feed ranking but are never
 displayed as claims, so an AI guess can't become a confident statement on screen.
 
+**AI attributes (M7, `0007`).** The format is `ai:<model>@<yyyy-mm>`, e.g.
+`ai:gemini-2.5-flash-lite@2026-12` (the month the label was made). The enricher
+(`ingest/Afield.Ingest/Enrichment/`, `enrich` command) writes three keys, ranking-only:
+
+| Key | `v` | Notes |
+|---|---|---|
+| `topics` | `string[]`, 1–3 | From the fixed vocabulary of 31 in `Enrichment/Vocabulary.cs`, grouped by family: music-nightlife (live-music, classical-music, dj-dance-party, music-making), arts-exhibitions (visual-art, museums-history, design-architecture), stage-screen (theatre, comedy, film, dance-performance), food-markets (food-drink, markets-fairs, cooking), outdoors-active (nature-parks, sports-fitness, walks-tours, gardening), learn-make (books-reading, writing, technology, crafts-making, talks-lectures, languages, science), community-culture (festivals-celebrations, social-meetups, games-hobbies), family (kids-activities, storytime, teens). A topic may sit outside the event's own family. Nothing sensitive (`PRIVACY.md` §2). |
+| `setting` | `indoor` \| `outdoor` \| `mixed` | Absent when the model said unknown, or when the venue states it (`venues.indoor`). |
+| `social` | `solo-friendly` \| `social` | Absent when unknown. |
+
+Precedence: a key that already holds a `source`, `venue` or `rule:` value (or a value whose
+provenance can't be read) is never overwritten; AI writes only absent or `ai:` keys. An ingest
+rebuild rewrites `attributes` from the sources and so drops AI keys; the next `enrich` run puts
+them back from its cache without a request. With `AI_SUMMARIES_ENABLED`, events with no
+description and no source/rule summary may get `summary` with `summary_provenance = 'ai:…'`, only
+if a conservative validator accepts it (every word from the title, venue, category or tags, or a
+neutral connecting word; no digits, prices, requirements, names, URLs; ≤ 140 characters).
+
 ## 3. Ingestion pipeline (per connector, per run)
 
 ```
 fetch → parse → map to SourceEvent → validate → geocode → normalise → match/dedupe
-      → upsert canonical → score quality → (later) enrich → mark run
+      → upsert canonical → score quality → mark run
+then, once per job, across all sources (M7, its own `enrich` command and workflow step):
+      → enrich (AI labels for new or changed events, §2) → log enrichment_runs
 ```
 
 Each connector implements:
@@ -306,6 +326,22 @@ added in `0006`).
 text `{"text", "as_of": "2019"}`; `transit_stations` gains `routes text[]`; a new
 `reference_loads` table keeps each reference file's validators and last check. Rollback steps are
 at the end of the migration file.
+
+**`0007` (M7) adds no view columns.** `v_feed_candidates.attributes` already carries the AI keys
+(§2) for ranking (the column now has a comment saying so), and `v_event_detail.fact_attributes`
+already drops them. AI summaries arrive in the existing `summary`/`summary_provenance` columns; the
+web must label a summary whose provenance starts with `ai:` and never treat it as source text.
+New tables, readable by `afield_write` only (`afield_read` gets nothing):
+- `enrichment_runs`: one row per `enrich` / `enrich adjacency` run: `kind, started_at,
+  finished_at, status (ok | capped | rate_limited | failed), model, prompt_version, requests,
+  tokens_in, tokens_out, events_sent, events_classified, events_rejected, summaries_accepted,
+  summaries_rejected, price_in_per_mtok, price_out_per_mtok, cost_usd (at list price), free_tier,
+  error`.
+- `event_enrichments`: the result cache: `event_id, input_hash` (SHA-256 of exactly what the prompt
+  sends: title, source text, category, source tags, venue name, plus model and prompt version),
+  `model, prompt_version, run_id, status (ok | rejected), reason, result jsonb, created_at`. At most
+  one `ok` row per (event, hash), so a re-run with nothing changed sends nothing.
+Rollback steps are at the end of the migration file.
 
 **`v_event_status`**: every live event, including cancelled and unlisted, for refreshing saves.
 `event_id, title, status, next_starts_at, next_ends_at, last_verified_at`. `next_*` is the earliest

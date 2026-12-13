@@ -10,17 +10,25 @@
  * - M6: an event signal may also carry the event's subcategories, price band, time of day and
  *   venue neighbourhood, and the slate bucket it was shown in. Each is copied only when valid
  *   (known values, bounded lengths); anything else is dropped. Never the person's location.
+ * - M7: also the event's ranking features: at most 3 topics from the fixed vocabulary, a known
+ *   setting and social mode (or null). Same rule: valid or dropped.
  */
 import {
   CATEGORIES,
   PRICE_BANDS,
+  SETTINGS,
+  SOCIAL_MODES,
   TIME_BUCKETS,
+  TOPICS,
   type Category,
   type PriceBand,
+  type Setting,
   type SignalEvent,
   type SignalType,
   type SlateBucket,
+  type SocialMode,
   type TimeBucket,
+  type Topic,
 } from "@/lib/contracts";
 import { observable } from "./external";
 import { announce, getDb, onStoreChange } from "./idb";
@@ -70,7 +78,7 @@ function publish(): void {
 
 const SLATE_BUCKETS: readonly SlateBucket[] = ["familiar", "adjacent", "wildcard", "quality"];
 /** Bounds for the M6 fields (a signal records at most 6 subcategories of ≤ 64 characters). */
-export const SIGNAL_LIMITS = { subcategories: 6, subcategoryLength: 64, neighbourhoodLength: 100 } as const;
+export const SIGNAL_LIMITS = { subcategories: 6, subcategoryLength: 64, neighbourhoodLength: 100, topics: 3 } as const;
 
 function shortString(value: unknown, max: number): string | null {
   return typeof value === "string" && value.length > 0 ? value.slice(0, max) : null;
@@ -92,6 +100,13 @@ function profileFields(input: Partial<SignalEvent>): Partial<SignalEvent> {
   if (input.neighbourhood === null) out.neighbourhood = null;
   else if (typeof input.neighbourhood === "string") out.neighbourhood = shortString(input.neighbourhood, SIGNAL_LIMITS.neighbourhoodLength);
   if (oneOf<SlateBucket>(SLATE_BUCKETS, input.bucket)) out.bucket = input.bucket;
+  // M7: vocabulary topics only, deduplicated, at most 3; an empty list carries nothing, so it's left out.
+  if (Array.isArray(input.topics)) {
+    const topics = [...new Set(input.topics.filter((t): t is Topic => oneOf<Topic>(TOPICS, t)))].slice(0, SIGNAL_LIMITS.topics);
+    if (topics.length > 0) out.topics = topics;
+  }
+  if (input.setting === null || oneOf<Setting>(SETTINGS, input.setting)) out.setting = input.setting;
+  if (input.social === null || oneOf<SocialMode>(SOCIAL_MODES, input.social)) out.social = input.social;
   return out;
 }
 

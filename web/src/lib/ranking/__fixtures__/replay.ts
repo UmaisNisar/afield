@@ -1,4 +1,4 @@
-import type { Candidate, Category, SignalEvent, SignalType, Slot } from "@/lib/contracts";
+import { TOPICS_BY_FAMILY, type Candidate, type Category, type SignalEvent, type SignalType, type Slot } from "@/lib/contracts";
 import { allocate } from "../bandit";
 import { signalFields, timeBucket } from "../profile";
 import { unitFor } from "../seed";
@@ -106,8 +106,7 @@ function record(log: SignalEvent[], type: SignalType, at: number, item: FeedItem
   log.push({ type, at, eventId: c.id, category: c.category, venue: c.venue, ...signalFields(c, item.slot, item.bucket) });
 }
 
-export function replay(persona: Persona, sessions: number, seed: number): ReplayResult {
-  const all = weekReal.candidates;
+export function replay(persona: Persona, sessions: number, seed: number, all: readonly Candidate[] = weekReal.candidates): ReplayResult {
   const nowMs = weekNow.getTime();
   const liked = new Set(all.filter((c) => persona.likes(c, c.slots[0]!)).map((c) => c.id));
   const heldOut = new Set([...liked].filter((id) => unitFor(seed, `${persona.name}|held|${id}`) < HELD_OUT_SHARE));
@@ -175,11 +174,11 @@ export interface Evaluation {
  * impression history: held-out events were never shown, so their novelty would otherwise favour
  * them for a reason that has nothing to do with taste.
  */
-export function evaluate(result: ReplayResult, seed: number): Evaluation {
+export function evaluate(result: ReplayResult, seed: number, candidates: readonly Candidate[] = weekReal.candidates): Evaluation {
   const profileOnly: SignalSummary = { ...result.signals, unengagedImpressions: new Map(), engaged: new Set() };
   const unsaved = (items: readonly FeedItem[]) => items.map((i) => i.candidate.id).filter((id) => !result.savedIds.has(id));
-  const reading = (signals: SignalSummary) => unsaved(readingOrder(composeFeedDetailed(weekInput({ signals, seed }))));
-  const ranked = (signals: SignalSummary) => unsaved(rankList(weekInput({ signals, seed })));
+  const reading = (signals: SignalSummary) => unsaved(readingOrder(composeFeedDetailed(weekInput({ candidates, signals, seed }))));
+  const ranked = (signals: SignalSummary) => unsaved(rankList(weekInput({ candidates, signals, seed })));
   return {
     reading: { personalised: ndcgAt(reading(profileOnly), result.heldOut, 10), coldStart: ndcgAt(reading(EMPTY_SIGNALS), result.heldOut, 10) },
     ranked: { personalised: ndcgAt(ranked(profileOnly), result.heldOut, 10), coldStart: ndcgAt(ranked(EMPTY_SIGNALS), result.heldOut, 10) },
@@ -189,4 +188,43 @@ export function evaluate(result: ReplayResult, seed: number): Evaluation {
 /** The families on the curated part of the Week feed (every block except More). */
 export function curatedCategories(feed: DetailedFeed): Set<Category> {
   return new Set(feed.blocks.filter((b) => b.kind !== "more").flatMap((b) => b.items.map((i) => i.candidate.category)));
+}
+
+/**
+ * M7, SYNTHETIC LABELS: a copy of the real week with made-up features, because the real-data
+ * fixture has no ai: attributes yet. Setting ~30 % outdoor / 60 % indoor / 10 % mixed and social
+ * 50/50, drawn per event from a fixed hash (independent of category), plus one topic from the
+ * event's own family. Never written back to any fixture; used only to show the M7 dimensions learn.
+ */
+export function withSyntheticFeatures(candidates: readonly Candidate[]): Candidate[] {
+  return candidates.map((c) => {
+    const u = unitFor(7, `setting|${c.id}`);
+    const topics = TOPICS_BY_FAMILY[c.category];
+    return {
+      ...c,
+      features: {
+        setting: u < 0.3 ? "outdoor" : u < 0.9 ? "indoor" : "mixed",
+        social: unitFor(7, `social|${c.id}`) < 0.5 ? "social" : "solo-friendly",
+        topics: [topics[Math.floor(unitFor(7, `topic|${c.id}`) * topics.length)]!],
+      },
+    };
+  });
+}
+
+/** M7: a persona whose taste exists only in the (synthetic) features: outdoor and social, any family. */
+export const FEATURE_PERSONA: Persona = {
+  name: "outdoors & social (synthetic features)",
+  likes: (c) => c.features?.setting === "outdoor" && c.features.social === "social",
+  saveP: () => 0.5,
+};
+
+/** The same log with the M7 fields removed: what an M6 profile could learn from it. */
+export function withoutFeatureFields(log: readonly SignalEvent[]): SignalEvent[] {
+  return log.map((e) => {
+    const copy = { ...e };
+    delete copy.topics;
+    delete copy.setting;
+    delete copy.social;
+    return copy;
+  });
 }
