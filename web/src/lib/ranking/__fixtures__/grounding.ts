@@ -3,7 +3,7 @@ import { endsDayLabel, formatClock, relativeStart } from "@/lib/format/time";
 import { nextDayBoundary } from "@/lib/time/horizon";
 import { CATEGORIES } from "@/lib/contracts";
 import { rankingConfig } from "../config";
-import { WEATHER_TEXT } from "../explain";
+import { FEATURED_TEXT, WEATHER_TEXT } from "../explain";
 import { neighbours } from "../profile";
 import type { FeedItem, SignalSummary } from "../types";
 
@@ -59,6 +59,10 @@ export function assertGrounded(item: FeedItem, now: Date, c: number): void {
     case "weather":
       expect(candidate.facts.setting).toBe("indoor");
       expect(Object.values(WEATHER_TEXT)).toContain(text);
+      break;
+    case "featured":
+      expect(text).toBe(FEATURED_TEXT);
+      expect(candidate.facts.featured).toBe(true);
       break;
     case "adjacent": {
       // M6: only on adjacent-bucket cards, only once c ≥ 0.5. A named family must be a liked,

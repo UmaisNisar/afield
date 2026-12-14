@@ -175,8 +175,8 @@ internal sealed class EventWriter(IngestStore store, SourceRow source, ILogger l
         var quality = QualityScorer.Score(new QualityInput(
             contributions.Max(x => x.C.Reliability), merged, venue is not null, intervalsSinceSeen,
             image is not null, await store.HasPossibleDuplicateAsync(eventId)));
-        var upcoming = merged.Occurrences.Count(o =>
-            o.StartsAt < now.AddDays(60) && (o.EndsAt ?? o.StartsAt.AddHours(3)) >= now);
+        var upcoming = merged.Occurrences.Where(o =>
+            o.StartsAt < now.AddDays(60) && (o.EndsAt ?? o.StartsAt.AddHours(3)) >= now).ToList();
         var status = linked.All(r => r.MissedRuns >= 2) ? EventStatus.Unlisted : merged.Status;
 
         await store.WriteEventAsync(new CanonicalRow(

@@ -48,6 +48,8 @@ export async function seedScenarios(adminUrl: string, now: Date): Promise<void> 
       attributes: {
         age: { v: "19+", p: "source" },
         accessibility: { v: ["accessible_event"], p: "venue" },
+        // big-events D4: the City's headline flag reaches facts (source provenance).
+        featured: { v: true, p: "source" },
         setting: { v: "indoor", p: "rule:venue-kind" },
         booking: { v: "required", p: "ai:2026-12" },
         language: { v: ["English"], p: "ai:2026-12" },

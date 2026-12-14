@@ -1,5 +1,6 @@
 using Afield.Domain;
 using Afield.Ingest.Http;
+using Afield.Ingest.Pipeline;
 
 namespace Afield.Tests.Pipeline;
 
@@ -62,6 +63,33 @@ public class PipelineTests : PipelineTest
             "SELECT concat_ws(' ', fetched, created, updated, unchanged) FROM source_runs ORDER BY id DESC LIMIT 1"));
         Assert.Equal(2L, await CountAsync("events"));
         Assert.Equal(Clock.UtcNow.UtcDateTime, await ScalarAsync<DateTime>("SELECT min(last_seen_at) FROM source_records"));
+    }
+
+    [Fact]
+    public async Task A_rules_version_bump_updates_unchanged_payloads_once_then_they_are_unchanged()
+    {
+        var events = new[] { Ev("1", "Jazz at the Hall", Evening(3)), Ev("2", "Blues Night", Evening(5)) };
+        var source = FakeSource.Yielding(A, events);
+        await RunAsync(source);
+
+        // As if stored by the previous rules version: same payload, older version in the hash.
+        foreach (var e in events)
+            await ExecAsync($"""
+                UPDATE source_records SET payload_hash = '{Payload.Hash(Payload.Serialize(e), Payload.RulesVersion - 1)}'
+                WHERE source_event_id = '{e.SourceEventId}'
+                """);
+
+        Clock.Advance(TimeSpan.FromHours(7));
+        await RunAsync(source);
+        Assert.Equal("2 0 2 0", await ScalarAsync<string>(
+            "SELECT concat_ws(' ', fetched, created, updated, unchanged) FROM source_runs ORDER BY id DESC LIMIT 1"));
+        Assert.Equal(0L, await CountAsync($"source_records WHERE payload_hash <> '{Payload.Hash(Payload.Serialize(events[0]))}' AND source_event_id = '1'"));
+
+        Clock.Advance(TimeSpan.FromHours(7));
+        await RunAsync(source);
+        Assert.Equal("2 0 0 2", await ScalarAsync<string>(
+            "SELECT concat_ws(' ', fetched, created, updated, unchanged) FROM source_runs ORDER BY id DESC LIMIT 1"));
+        Assert.Equal(2L, await CountAsync("events"));
     }
 
     [Fact]

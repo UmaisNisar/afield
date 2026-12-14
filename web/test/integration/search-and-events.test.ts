@@ -58,7 +58,7 @@ describe.skipIf(!db)("getEventDetail and getEventStatuses", () => {
   it("returns full detail with https-only links and source/venue facts only", async () => {
     const d = (await getEventDetail(IDS.provenance))!;
     expect(d.title).toBe("Synthetic Provenance Show");
-    expect(d.facts).toEqual({ age: "19+", accessibility: ["accessible_event"] });
+    expect(d.facts).toEqual({ age: "19+", accessibility: ["accessible_event"], featured: true });
     expect(d.sources).toEqual([
       expect.objectContaining({ key: "toronto-open-data-events", url: "https://www.toronto.ca/synthetic" }),
     ]);

@@ -26,7 +26,11 @@ export function confidence(signals: SignalSummary, personalisation: boolean): nu
   return Math.min(1, signals.evidence / rankingConfig.score.evidenceForFullConfidence);
 }
 
-const isRunLike = (candidate: Candidate, slot: Slot) => candidate.kind === "run" || slot.allDay;
+/** Runs, all-day slots and long open slots (a market open 10–9): on now means you can still drop in. */
+const isRunLike = (candidate: Candidate, slot: Slot) =>
+  candidate.kind === "run" ||
+  slot.allDay ||
+  (slot.end !== null && Date.parse(slot.end) - Date.parse(slot.start) >= rankingConfig.timing.today.dropInMinHours * 60 * MIN_MS);
 
 function timingToday(candidate: Candidate, slot: Slot, now: Date): number {
   const t = rankingConfig.timing.today;
@@ -255,6 +259,7 @@ export function scoreCandidate(candidate: Candidate, slot: Slot, ctx: ScoreConte
     centrality: walkMin === null ? W.centrality * centralityScore(candidate) : 0,
     price: W.price * ctx.c * fit,
     weather: W.weather * weatherFit(candidate.features?.setting, bad),
+    featured: candidate.facts.featured ? W.featured : 0,
   };
   let total = 0;
   for (const v of Object.values(terms)) total += v;

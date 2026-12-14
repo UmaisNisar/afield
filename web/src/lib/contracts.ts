@@ -117,6 +117,8 @@ export interface EventFacts {
   /** e.g. ["English", "French"] */
   languages?: string[];
   setting?: Setting;
+  /** The City marks it a headline event (featured_event = Yes). Source-stated only; never false. */
+  featured?: true;
 }
 
 /* ---------------------------------------------------------------- GET /api/candidates?h= */

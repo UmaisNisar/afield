@@ -110,7 +110,7 @@ describe("proximity and centrality", () => {
 describe("the walk is never a reason (hard rule 1: it renders only in the estimated style)", () => {
   it("even when proximity is the strongest term, the reason is another grounded fact or none", () => {
     const c = placed(8, { kind: "series", slotCount: 3 }); // no uniqueness fact
-    const terms = { timing: 0.2, quality: 0.7, uniqueness: 0, novelty: 0.3, urgency: 0, relevance: 0, repetition: 0, dampening: 0, centrality: 0, price: 0, weather: 0 };
+    const terms = { timing: 0.2, quality: 0.7, uniqueness: 0, novelty: 0.3, urgency: 0, relevance: 0, repetition: 0, dampening: 0, centrality: 0, price: 0, weather: 0, featured: 0 };
     const input = (proximity: number, walkMin: number | null) => ({
       candidate: c,
       slot: c.slots[0]!,

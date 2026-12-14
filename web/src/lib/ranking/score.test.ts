@@ -59,6 +59,18 @@ describe("timing(today)", () => {
     const run = makeCandidate({ kind: "run" });
     expect(timingScore(run, slot(-5 * 24 * 60, 30 * 24 * 60), "today", now)).toBeCloseTo(0.6);
   });
+
+  // A daily 10 am–9 pm market (the Distillery Winter Village) is a series of long slots: open
+  // hours you can drop into, not a start you missed. Before this it scored -0.5 after 11 am and
+  // left every Today block.
+  it("treats a long open slot (≥ dropInMinHours) as drop-in, a shorter one as started", () => {
+    const series = makeCandidate({ kind: "series" });
+    const h = rankingConfig.timing.today.dropInMinHours * 60;
+    expect(timingScore(series, slot(-180, h - 180), "today", now)).toBeCloseTo(0.6); // open 3 h, still open
+    expect(timingScore(series, slot(-180, h - 180 - 1), "today", now)).toBeCloseTo(-0.5); // a minute short
+    expect(timingScore(series, slot(-180, null), "today", now)).toBeCloseTo(-0.5); // no stated end
+    expect(timingScore(series, slot(-(h - 30), 30), "today", now)).toBeCloseTo(0.2); // closing in 30 min
+  });
 });
 
 describe("timing(week)", () => {
@@ -178,6 +190,15 @@ describe("scoreCandidate", () => {
     expect(confidence(signals, false)).toBe(0);
     const off = scoreCandidate(c, s, ctx({ signals, personalisation: false }));
     expect(off.total).toBeCloseTo(scoreCandidate(c, s, ctx()).total);
+  });
+
+  it("big-events D5: featured adds 0.25 for facts.featured, and nothing without it", () => {
+    expect(rankingConfig.score.weights.featured).toBe(0.25);
+    const plain = scoreCandidate(c, s, ctx());
+    expect(plain.terms.featured).toBe(0);
+    const featured = scoreCandidate({ ...c, facts: { featured: true } }, s, ctx());
+    expect(featured.terms.featured).toBe(0.25);
+    expect(featured.total - plain.total).toBeCloseTo(0.25);
   });
 });
 

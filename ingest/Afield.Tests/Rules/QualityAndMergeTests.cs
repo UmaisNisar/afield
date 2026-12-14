@@ -103,7 +103,40 @@ public class QualityScorerTests
     [InlineData(EventKind.Series, 60, "0.1")]     // daily: floored at 0.1
     [InlineData(EventKind.Series, -3, "0.8")]
     public void Uniqueness(EventKind kind, int count, string expected) =>
-        Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), QualityScorer.Uniqueness(kind, count));
+        Assert.Equal(Dec(expected), Quality.Uniqueness(kind, count));
+
+    /// <summary>Occurrences at noon in Toronto (17:00 UTC in winter) on the given days after <see cref="RuleBuilders.Now"/>.</summary>
+    private static Occurrence[] OnDays(IEnumerable<int> days) =>
+        [.. days.Select(d => new Occurrence(Now.AddDays(d), Now.AddDays(d).AddHours(8)))];
+
+    [Theory]
+    [InlineData(50, 1, "0.6")]   // daily for 50 days (Distillery Winter Village): a continuous run
+    [InlineData(7, 1, "0.6")]    // daily for exactly a week: the shortest continuous run
+    [InlineData(8, 7, "0.4")]    // weekly for 8 weeks: unchanged decay
+    [InlineData(5, 1, "0.55")]   // daily for 5 days: span < 7, unchanged decay
+    public void A_series_on_nearly_every_day_of_a_week_or_more_scores_as_a_run(int count, int everyDays, string expected) =>
+        Assert.Equal(Dec(expected), QualityScorer.Uniqueness(EventKind.Series, OnDays(Enumerable.Range(0, count).Select(i => i * everyDays))));
+
+    [Theory]
+    [InlineData(3, "0.6")]   // 17 of 20 days = 85 %: a run
+    [InlineData(4, "0.1")]   // 16 of 20 days = 80 %: decay (16 occurrences, floored)
+    public void The_continuous_run_share_is_85_percent_of_the_span(int missingDays, string expected) =>
+        Assert.Equal(Dec(expected), QualityScorer.Uniqueness(EventKind.Series, OnDays(Enumerable.Range(0, 20).Where(d => d == 0 || d > missingDays))));
+
+    [Fact]
+    public void Continuous_run_days_are_toronto_dates_and_other_kinds_are_unchanged()
+    {
+        // Every Toronto day for a week, alternating 20:00 (01:00 UTC the next day) and 10:00 (15:00 UTC): 7 of 7
+        // Toronto dates, but only 4 of 7 UTC dates.
+        var occurrences = Enumerable.Range(0, 7)
+            .Select(d => new Occurrence(Now.AddDays(d).AddHours(d % 2 == 0 ? 8 : -2))).ToArray();
+        Assert.True(Quality.IsContinuousRun(occurrences));
+        Assert.False(Quality.IsContinuousRun([]));
+        Assert.Equal(0.9m, QualityScorer.Uniqueness(EventKind.Single, OnDays([0])));
+        Assert.Equal(0.6m, QualityScorer.Uniqueness(EventKind.Run, OnDays([0])));
+    }
+
+    private static decimal Dec(string s) => decimal.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
 }
 
 public class CanonicalMergerTests

@@ -68,6 +68,17 @@ describe("toFacts", () => {
     expect(toFacts(null)).toEqual({});
     expect(toFacts([1, 2])).toEqual({});
   });
+
+  it("big-events D4: featured only as boolean true with source provenance", () => {
+    expect(toFacts({ featured: { v: true, p: "source" } })).toEqual({ featured: true });
+    // The explanation names the City's calendar, so a venue's own "featured" is not this fact.
+    expect(toFacts({ featured: { v: true, p: "venue" } })).toEqual({});
+    for (const v of [false, "true", "Yes", 1, null]) expect(toFacts({ featured: { v, p: "source" } }), String(v)).toEqual({});
+    expect(toFacts({ featured: { v: true, p: "ai:gemini-2.5-flash-lite@2026-12" } })).toEqual({});
+    expect(toFacts({ featured: { v: true, p: "rule:x" } })).toEqual({});
+    expect(toFacts({ featured: { v: true } })).toEqual({});
+    expect(toFacts({ age: { v: "19+", p: "source" } })).toEqual({ age: "19+" });
+  });
 });
 
 describe("M7: facts vs ranking features (hard rule 5)", () => {

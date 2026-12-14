@@ -120,6 +120,12 @@ export function toFacts(attributes: unknown): EventFacts {
   if (languages.length) facts.languages = languages;
   const setting = fact("setting");
   if (oneOf(SETTINGS, setting)) facts.setting = setting;
+  // Boolean true with provenance "source" only (the City's own flag; the explanation names the City):
+  // "true", 1, false, venue/rule/ai provenance leave it absent (the contract never carries false).
+  const featured = (attributes as Record<string, unknown>).featured;
+  if (featured && typeof featured === "object" && (featured as { v?: unknown }).v === true && (featured as { p?: unknown }).p === "source") {
+    facts.featured = true;
+  }
   return facts;
 }
 

@@ -203,6 +203,31 @@ public class CityEventsSourceTests
         Assert.False(silent.ContainsKey("age"));
     }
 
+    [Theory]
+    [InlineData("Yes", true)]
+    [InlineData(" yes ", true)]
+    [InlineData("No", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Maps_featured_only_when_the_city_says_yes(string? featuredEvent, bool featured)
+    {
+        var attributes = CityMapping.MapAttributes(new CityRow { FeaturedEvent = featuredEvent });
+        Assert.Equal(featured, attributes.ContainsKey("featured"));
+        if (featured) Assert.Equal(true, attributes["featured"]);
+    }
+
+    [Fact]
+    public async Task Reads_featured_event_from_the_feed()
+    {
+        // Every row in the fixture says "No"; the same feed with "Yes" marks every event featured.
+        Assert.All((await FetchAsync()).Values, e => Assert.False(e.Attributes.ContainsKey("featured")));
+
+        var yes = Fixtures.Read("city-events.json").Replace("\"featured_event\": \"No\"", "\"featured_event\": \"Yes\"");
+        var featured = await FetchAsync(http: Http(_ => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(yes))));
+        Assert.NotEmpty(featured);
+        Assert.All(featured.Values, e => Assert.Equal(true, e.Attributes["featured"]));
+    }
+
     [Fact]
     public async Task Event_without_gps_has_no_coordinates_and_an_online_event_says_so()
     {
@@ -251,6 +276,10 @@ public class CityEventsSourceTests
     [Theory]
     [InlineData("""[{"gps_lat":43.676366,"gps_lng":-79.488301}]""", 43.676366, -79.488301)]
     [InlineData("""[{"gps_lat":43.0,"gps_lng":-79.0},{"gps_lat":44.0,"gps_lng":-80.0}]""", 43.5, -79.5)]
+    // Some rows quote the numbers (the Distillery Winter Village, 2026-12-13 feed): 9 of 347 current
+    // submissions, all rejected as NoLocation before this was read.
+    [InlineData("""[{"gps_lat":"43.6505","gps_lng":"-79.3595"}]""", 43.6505, -79.3595)]
+    [InlineData("""[{"gps_lat":" 43.0 ","gps_lng":-79.0},{"gps_lat":"44.0","gps_lng":"-80.0"}]""", 43.5, -79.5)]
     public void Parses_the_gps_string(string gps, double lat, double lng) =>
         Assert.Equal((lat, lng), CityMapping.ParseGps(gps));
 
@@ -260,6 +289,8 @@ public class CityEventsSourceTests
     [InlineData("[]")]
     [InlineData("not json")]
     [InlineData("""[{"gps_lat":"","gps_lng":""}]""")]
+    [InlineData("""[{"gps_lat":"north","gps_lng":"-79.3"}]""")]
+    [InlineData("""[{"gps_lat":"NaN","gps_lng":"-79.3"}]""")]
     [InlineData("""{"gps_lat":43.6,"gps_lng":-79.3}""")]
     public void Unusable_gps_is_null(string? gps) => Assert.Null(CityMapping.ParseGps(gps));
 

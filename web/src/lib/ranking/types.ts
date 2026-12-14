@@ -144,13 +144,16 @@ export type ScoreTerm =
   /** M6: price_fit × 0.3·c, the profile's lean for the stated price band. */
   | "price"
   /** M7: weather_fit × 0.3 from the event's setting feature and the forecast at its slot. */
-  | "weather";
+  | "weather"
+  /** big-events D5: 0.25 when facts.featured (the City's headline events), else 0. */
+  | "featured";
 
 /** A grounded, one-line reason. Its facts come from the same fields the score used. */
 export interface Explanation {
   /** "adjacent" (M6): "Close to the … you save" or "A little outside your usual". */
   /** "weather" (M7): only for a source/venue-stated indoor setting (facts.setting), never an AI one. */
-  term: "timing" | "urgency" | "uniqueness" | "price" | "relevance" | "wildcard" | "adjacent" | "weather";
+  /** "featured": only for facts.featured, which only a source can state. */
+  term: "timing" | "urgency" | "uniqueness" | "price" | "relevance" | "wildcard" | "adjacent" | "weather" | "featured";
   text: string;
 }
 
@@ -168,6 +171,8 @@ export interface FeedItem {
 
 export type BlockKind =
   | "feature"
+  /** big-events D6: "Big this season", the City's featured events. */
+  | "season"
   | "starting-soon"
   | "free-nearby"
   | "cluster"

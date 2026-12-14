@@ -17,6 +17,7 @@ import { capCount, composeFeedDetailed, type DetailedBlock, type DetailedFeed } 
 import { NO_FILTERS, type BlockKind, type FeedFilters, type RankingInput, type SignalSummary } from "./types";
 
 const TPL = "tpl-events";
+const CITY = "toronto-open-data-events";
 const S = rankingConfig.slate;
 
 const TARGET: Partial<Record<BlockKind, number>> = {
@@ -28,6 +29,7 @@ const TARGET: Partial<Record<BlockKind, number>> = {
   "plan-ahead": S.planAhead.target,
   wildcard: S.wildcard.target,
   cluster: S.cluster.maxEvents,
+  season: S.season.target,
 };
 
 /** Every "Make an afternoon of it" rule (M5 plan D6), checked on what the slate produced. */
@@ -138,7 +140,8 @@ function checkFeed(feed: DetailedFeed, input: RankingInput): void {
     const srcs = count(block.items, (i) => i.candidate.sources);
     // The cluster picks by place and time: no category cap, and a library share instead of the source cap.
     const catRule = block.kind !== "theme" && block.kind !== "feature" && block.kind !== "cluster" && block.debug.poolCategories > 1;
-    const srcRule = block.kind !== "library" && block.kind !== "feature" && block.kind !== "cluster" && block.debug.poolSources > 1;
+    // Big this season is the City's picks by definition: no source cap either.
+    const srcRule = block.kind !== "library" && block.kind !== "feature" && block.kind !== "cluster" && block.kind !== "season" && block.debug.poolSources > 1;
     if (catRule && target) expect(block.debug.categoryLimit).toBe(block.kind === "wildcard" ? 1 : capCount(target, 0.4));
     if (srcRule && target) expect(block.debug.sourceLimit).toBe(capCount(target, 0.5));
     if (block.debug.categoryLimit !== null) for (const n of cats.values()) expect(n).toBeLessThanOrEqual(block.debug.categoryLimit);
@@ -167,6 +170,12 @@ function checkFeed(feed: DetailedFeed, input: RankingInput): void {
     if (block.kind === "plan-ahead") {
       for (const i of block.items) expect(Date.parse(i.slot.start) - nowMs).toBeGreaterThanOrEqual(3 * 24 * 3600_000);
     }
+    if (block.kind === "season") {
+      // big-events D6: featured events only, at least two, right after the Feature.
+      expect(block.items.every((i) => i.candidate.facts.featured === true)).toBe(true);
+      expect(block.items.length).toBeGreaterThanOrEqual(S.season.min);
+      expect(feed.blocks.indexOf(block)).toBe(feed.blocks[0]!.kind === "feature" ? 1 : 0);
+    }
     if (block.kind === "cluster") checkCluster(block, feed, input);
     else expect(block.cluster).toBeUndefined();
     if (block.kind === "free-nearby") {
@@ -188,7 +197,9 @@ function checkFeed(feed: DetailedFeed, input: RankingInput): void {
 const city = weekReal.candidates.filter((c) => !c.sources.includes(TPL));
 const withDuplicates: Candidate[] = weekReal.candidates.map((c) => {
   const i = city.indexOf(c);
-  return i >= 0 && i < 40 ? { ...c, duplicateGroup: `dup-${Math.floor(i / 2)}` } : c;
+  if (i >= 0 && i < 40) return { ...c, duplicateGroup: `dup-${Math.floor(i / 2)}` };
+  // big-events D6: the next 12 City events are featured, so every check above sees "Big this season".
+  return i >= 40 && i < 52 ? { ...c, facts: { ...c.facts, featured: true as const } } : c;
 });
 
 const FILTERS: [string, FeedFilters][] = [
@@ -316,6 +327,84 @@ describe("wildcard", () => {
     const feed = composeFeedDetailed(weekInput({ signals: few }));
     expect(feed.c).toBeLessThan(0.5);
     expect(wildcardOf(feed)?.title).toBe("Something different");
+  });
+});
+
+describe("big-events D6: Big this season", () => {
+  const start = weekNow.getTime() + 6 * 3600_000; // inside Today, Week and Month
+  const ev = (over: Partial<Candidate> = {}) =>
+    makeCandidate({ slots: [{ start: new Date(start).toISOString(), end: new Date(start + 2 * 3600_000).toISOString(), allDay: false }], finalEnd: new Date(start + 2 * 3600_000).toISOString(), ...over });
+  const featured = (over: Partial<Candidate> = {}) => ev({ quality: 0.3, facts: { featured: true }, ...over });
+  const top = () => ev({ quality: 1, uniqueness: 1 });
+  const fillers = () => Array.from({ length: 5 }, () => ev({ quality: 0.5, category: "family" }));
+  const horizons: [string, Partial<RankingInput>][] = [
+    ["today", { window: horizonWindow("today", weekNow) }],
+    ["week", {}],
+    ["month", { window: { ...weekReal.window, horizon: "month" } }],
+  ];
+  const seasonOf = (feed: DetailedFeed) => feed.blocks.find((b) => b.kind === "season");
+
+  for (const [name, h] of horizons) {
+    it(`${name}: two featured → a carousel right after the Feature, led by the featured reason`, () => {
+      // Uniqueness 1 (0.4) outweighs featured (0.25): only the block's preference leads with "Featured".
+      const [f1, f2] = [featured({ uniqueness: 1 }), featured({ uniqueness: 1 })];
+      const input = weekInput({ ...h, candidates: [top(), f1!, f2!, ...fillers()] });
+      const feed = composeFeedDetailed(input);
+      checkFeed(feed, input);
+      expect(feed.blocks.map((b) => b.kind).slice(0, 2)).toEqual(["feature", "season"]);
+      const season = seasonOf(feed)!;
+      expect(season).toMatchObject({ id: "season", title: "Big this season", presentation: "carousel" });
+      expect(season.items.map((i) => i.candidate.id).sort()).toEqual([f1!.id, f2!.id].sort());
+      expect(season.items[0]!.explanation).toEqual({ term: "featured", text: "Featured on the City of Toronto's events calendar" });
+    });
+  }
+
+  it("one featured (or two, one of them the Feature) → no block; the event still shows once", () => {
+    const lone = featured();
+    const feed = composeFeedDetailed(weekInput({ candidates: [top(), lone, ...fillers()] }));
+    expect(seasonOf(feed)).toBeUndefined();
+    expect(feed.blocks.flatMap((b) => b.items).filter((i) => i.candidate.id === lone.id)).toHaveLength(1);
+    const asFeature = composeFeedDetailed(weekInput({ candidates: [featured({ quality: 1, uniqueness: 1 }), featured(), ...fillers()] }));
+    expect(asFeature.blocks[0]!.items[0]!.candidate.facts.featured).toBe(true);
+    expect(seasonOf(asFeature)).toBeUndefined();
+  });
+
+  it("keeps the usual caps: ≤ 2 per venue, ≤ 2 of one category (of 6), at most 6", () => {
+    const pool = [
+      ...Array.from({ length: 5 }, () => featured({ venue: "Distillery District", category: "food-markets" })),
+      ...Array.from({ length: 5 }, () => featured({ category: "arts-exhibitions" })),
+      ...Array.from({ length: 5 }, () => featured({ category: "community-culture" })),
+    ];
+    const input = weekInput({ candidates: [top(), ...pool, ...fillers()] });
+    const feed = composeFeedDetailed(input);
+    checkFeed(feed, input);
+    const items = seasonOf(feed)!.items;
+    expect(items).toHaveLength(S.season.target);
+    expect(items.filter((i) => i.candidate.venue === "Distillery District").length).toBeLessThanOrEqual(S.venueCapPerBlock);
+    for (const n of count(items, (i) => [i.candidate.category]).values()) expect(n).toBeLessThanOrEqual(capCount(6, S.categoryShare));
+  });
+
+  it("a featured event merged with a library record doesn't turn on a source cap (review: block stopped at 3)", () => {
+    const cats = ["food-markets", "arts-exhibitions", "community-culture"] as const;
+    const pool = Array.from({ length: 6 }, (_, i) =>
+      featured({ category: cats[i % 3], venue: `Venue ${i}`, ...(i === 0 ? { sources: [CITY, TPL] } : { sources: [CITY] }) }),
+    );
+    const input = weekInput({ candidates: [top(), ...pool, ...fillers()] });
+    const feed = composeFeedDetailed(input);
+    checkFeed(feed, input);
+    expect(seasonOf(feed)!.items).toHaveLength(S.season.target);
+  });
+
+  it("on the real week with featured events, each appears once in the whole feed", () => {
+    for (const [name, h] of horizons) {
+      const input = weekInput({ ...h, candidates: withDuplicates });
+      const feed = composeFeedDetailed(input);
+      checkFeed(feed, input);
+      // Monday's Today holds too few of the 12 marked events; Week and Month hold them all.
+      if (name !== "today") expect(seasonOf(feed)?.items.length).toBeGreaterThanOrEqual(S.season.min);
+      const ids = feed.blocks.flatMap((b) => b.items).filter((i) => i.candidate.facts.featured).map((i) => i.candidate.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
   });
 });
 
