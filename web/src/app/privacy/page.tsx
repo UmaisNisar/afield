@@ -58,6 +58,10 @@ export default function PrivacyPage() {
               which part of the map you are looking at.
             </li>
             <li>
+              <strong>Event images.</strong> Pictures come straight from where each listing gets them (for example
+              Ticketmaster), so those servers see your IP address and which pictures are loaded.
+            </li>
+            <li>
               <strong>Request logs.</strong> Our host keeps standard logs of each request: the page address (including
               search words and filters), the response and its timing.
             </li>
@@ -74,6 +78,8 @@ export default function PrivacyPage() {
           </h2>
           <p className={styles.text}>
             Afield asks for your location only when you tap “Use my location”, takes one reading and doesn’t follow you.
+            Once you have turned it on, Afield takes one reading each time you open it, while your browser still allows
+            it, until you turn location off.
             The reading is rounded to about 100 m, kept in memory only and never sent: walk times are worked out on this
             phone, and directions links carry only where you are going. Afield never keeps a history of where you have
             been.

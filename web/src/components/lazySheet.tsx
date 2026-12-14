@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore, type ComponentType } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ComponentType } from "react";
 
 /*
  * A sheet whose code is its own chunk, kept off Discover's first load (M8 S6,
@@ -34,7 +34,8 @@ function afterLoadAndIdle(run: () => void): () => void {
   };
   const schedule = () => {
     const sw = process.env.NODE_ENV === "production" ? navigator.serviceWorker : undefined;
-    if (sw) void sw.ready.then(idle);
+    // `ready` never settles if the worker never installs: preload anyway after 5 s.
+    if (sw) void Promise.race([sw.ready, new Promise((resolve) => window.setTimeout(resolve, 5000))]).then(idle);
     else idle();
   };
   if (document.readyState === "complete") schedule();
@@ -46,7 +47,7 @@ function afterLoadAndIdle(run: () => void): () => void {
   };
 }
 
-export function lazySheet<P extends object>(
+export function lazySheet<P extends { onClose(): void }>(
   load: () => Promise<ComponentType<P>>,
   isOpen: (props: P) => boolean,
 ): ComponentType<P> & { preload(): Promise<void> } {
@@ -81,9 +82,15 @@ export function lazySheet<P extends object>(
     // Server and hydration render nothing, as before a sheet first opens.
     const Component = useSyncExternalStore(subscribe, current, none);
     const open = isOpen(props);
+    const onClose = useRef(props.onClose);
+    useEffect(() => {
+      onClose.current = props.onClose;
+    });
     useEffect(() => afterLoadAndIdle(quietly), []);
     useEffect(() => {
-      if (open) quietly();
+      // If the code can't load (offline before it was ever cached), close the sheet: the parent's
+      // state goes back to closed, so the next tap is a real change and tries the load again.
+      if (open) preload().catch(() => onClose.current());
     }, [open]);
     return Component ? <Component {...props} /> : null;
   }

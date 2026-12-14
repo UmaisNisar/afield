@@ -72,6 +72,9 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
+        with:
+          # Nothing later uses git; keep the issues-capable token out of .git/config.
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
         with:
