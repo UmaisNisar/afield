@@ -21,6 +21,7 @@ import type { Bucket, Explanation, FeedItem, ScoreTerm, SignalSummary } from "./
  *   weather     "Indoors, with rain or snow likely"        (M7: facts.setting indoor, which only a
  *               source or venue can state, and a bad forecast hour at the slot. An AI setting moves
  *               the score (weather_fit) but is never put into words: hard rule 5)
+ *   featured    "Featured on the City of Toronto's events calendar"  (facts.featured, source-stated)
  * Never popularity, never "rarely in Toronto" (no data proves it). Never the walk: it is an
  * estimate, so it renders only through <ConfidenceText state="estimated"> ("≈ 8 min walk", the
  * cards' WalkText), never as plain reason text. Proximity ranks; it doesn't explain.
@@ -97,6 +98,9 @@ export function weatherFact(input: Pick<ExplainInput, "candidate" | "breakdown">
   return { term: "weather", text: WEATHER_TEXT[bad] };
 }
 
+/** big-events D5: the City's own headline flag (facts.featured: source provenance only). */
+export const FEATURED_TEXT = "Featured on the City of Toronto's events calendar";
+
 function factFor(term: ScoreTerm, input: ExplainInput, ctx: ExplainContext): Explanation | null {
   switch (term) {
     case "timing": {
@@ -117,13 +121,15 @@ function factFor(term: ScoreTerm, input: ExplainInput, ctx: ExplainContext): Exp
         : null;
     case "weather":
       return weatherFact(input);
+    case "featured":
+      return input.candidate.facts.featured ? { term: "featured", text: FEATURED_TEXT } : null;
     default:
       return null;
   }
 }
 
 /** Terms that have a template. Quality and novelty explain nothing a person can check. */
-const EXPLAINABLE: readonly ScoreTerm[] = ["timing", "urgency", "uniqueness", "relevance", "weather"];
+const EXPLAINABLE: readonly ScoreTerm[] = ["timing", "urgency", "uniqueness", "relevance", "weather", "featured"];
 
 /**
  * M6: why an adjacent card is here. It names the neighbour family only when the profile really holds
@@ -181,6 +187,8 @@ export function explanationText(item: FeedItem, now: Date): string | null {
       return item.candidate.price.status === "free" ? "Free" : null;
     case "relevance":
       return "You might enjoy this";
+    case "featured":
+      return item.candidate.facts.featured ? FEATURED_TEXT : null;
     case "wildcard":
       return "Something different";
     case "adjacent":

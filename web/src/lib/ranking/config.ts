@@ -63,6 +63,7 @@ export const rankingConfig = {
       centrality: 0.2, // without one, in proximity's place (RECOMMENDATION_ENGINE §4)
       weather: 0.3, // M7: weather_fit, only with a forecast and a setting feature (§4)
       price: 0.3, // M6: price_fit, multiplied by c (RECOMMENDATION_ENGINE §4)
+      featured: 0.25, // big-events D5: × 1 when the City marks it a headline event (facts.featured)
     },
     /** Impressions without engagement at which novelty reaches 0 and repetition starts. */
     repetitionFrom: 3,
@@ -101,7 +102,12 @@ export const rankingConfig = {
       onNowEndingValue: 0.3,
       /** Started more than `onNowGraceMin` ago (not a run or all-day). */
       startedLongAgo: -0.5,
-      /** Runs and all-day slots that are on now. */
+      /**
+       * A slot at least this long is open hours you drop into (a market, fair or exhibition open
+       * 10–9), so it counts as run-like: not "started long ago" an hour after opening.
+       */
+      dropInMinHours: 5,
+      /** Runs, all-day slots and long (drop-in) slots that are on now. */
       runOnNowValue: 0.6,
       runEndingValue: 0.2,
       /** An all-day slot that hasn't begun (tomorrow's, seen before 05:00): no peak, no countdown. */
@@ -191,6 +197,8 @@ export const rankingConfig = {
       eveningFromHour: 17,
     },
     wildcard: { target: 2, min: 1, minQuality: 0.6, excludeTopCategories: 3 },
+    /** big-events D6: "Big this season", the City's featured events, every horizon. Under `min`, no block. */
+    season: { target: 6, min: 2 },
     /** MMR is applied to the first this-many items of More; the rest follow by score. */
     moreMmrDepth: 40,
   },

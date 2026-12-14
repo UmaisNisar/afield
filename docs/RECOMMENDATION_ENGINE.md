@@ -191,6 +191,7 @@ score = c · relevance
       + price_fit            × 0.3·c
       + weather_fit          × 0.3
       + urgency              × 0.3   (ending soon, last date of a run, on-sale today)
+      + featured             × 0.25  (the City marks it a headline event; source fact, 2026-12-13)
       − repetition           × 0.5   (impressed ≥ 3×, or the same venue/series already shown)
 ```
 
@@ -200,7 +201,8 @@ score = c · relevance
   mode and time-of-day bucket (weighted dot product, −1…+1).
 - `timing(h)` depends on the horizon:
   - **Today:** peaks for events starting in 30 min – 4 h or on now with ≥ 1 h left. Penalises
-    events that started > 1 h ago (except runs).
+    events that started > 1 h ago, except runs, all-day slots and slots ≥ 5 h long (open hours
+    you drop into, such as a market open 10–9; `timing.today.dropInMinHours`).
   - **Week:** prefers evenings and weekends, plus events needing booking.
   - **Month:** prefers high-uniqueness, festivals and on-sales, and is flat across dates.
 - `proximity` = `exp(−walk_min / τ)` with τ from the profile's distance tolerance (default 25).
@@ -210,6 +212,9 @@ score = c · relevance
   > 32 °C, or a severe weather alert. Indoor events get +0.2 in bad weather. **Nothing is
   hidden** because of weather.
 - `quality`, `uniqueness`: from the event (`EVENT_DATA_MODEL.md` §5).
+- `featured`: 1 when `facts.featured` (attribute `featured` with provenance `source`: the City's
+  `featured_event = Yes`), else 0. It lifts the City's own headline picks over an equal one-off
+  library program (`.claude/plans/big-events.md`).
 
 Every weight lives in one `rankingConfig` module (`web/src/lib/ranking/config.ts`), not in scattered
 constants. Base terms computed at ingestion (`quality`, `uniqueness`) come from .NET and arrive
@@ -236,6 +241,9 @@ Scoring gives a list. A **slate** is what the user sees. Composition runs per bl
    40 % of a block from one category, and possible duplicates never together.
 5. **Seeded randomness.** A daily seed per device plus a pull-to-refresh increment adds small
    jitter (±0.05), so the feed feels alive but stays stable within a session.
+6. **Big this season** (every horizon, 2026-12-13): a carousel right after the Feature, made of
+   featured events only (target 6, at least 2 or no block), with the venue and category caps but
+   no source cap (every item is the City's pick). Its cards lead with the featured reason.
 
 ## 6. Explanations
 
@@ -252,6 +260,7 @@ generated per request by an LLM.
 | wildcard bucket | "A little outside your usual" · "Something different" |
 | weather | "Indoors, with rain or snow likely" (M7: only for a source/venue-stated indoor setting, never an AI one) |
 | price | "Free" |
+| featured | "Featured on the City of Toronto's events calendar" (source fact only) |
 
 Rules: at most one explanation per card, and only on Feature, Surprise and Wildcard slots plus
 1-in-4 standard cards. Never invent the reason. The template's facts come from the same fields

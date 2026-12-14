@@ -68,9 +68,10 @@ internal static class QualityScorer
 
     /// <summary>
     /// 0–1, rounded to 3 decimals: high for a one-off, lower the more often it recurs in the next
-    /// 60 days (a weekly series is low, a run is in between).
+    /// 60 days (a weekly series is low, a run is in between). A series on nearly every day of a span of a
+    /// week or more scores as a run (<see cref="Quality.IsContinuousRun"/>).
     /// </summary>
-    public static decimal Uniqueness(EventKind kind, int occurrencesInNext60Days) =>
+    public static decimal Uniqueness(EventKind kind, IReadOnlyCollection<Occurrence> occurrencesInNext60Days) =>
         Quality.Uniqueness(kind, occurrencesInNext60Days);
 }
 

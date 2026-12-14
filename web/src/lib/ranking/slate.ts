@@ -266,6 +266,18 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
     : null;
   if (featurePick) place([featurePick], state);
 
+  // 1b. Big this season (every horizon): the City's headline events (facts.featured). Fewer than
+  //     two left after the Feature → no block.
+  let season: Built | null = null;
+  {
+    const cfg = S.season;
+    const pool = placeable.filter((s) => s.candidate.facts.featured === true);
+    // No source cap: every item carries the City source by definition, so a merged City+TPL event
+    // would otherwise turn the cap on and stop the block at 3.
+    const { items, debug } = fillBlock(pool, { target: cfg.target, min: cfg.min, ...caps, sourceShare: null }, state);
+    if (items.length > 0) season ={ id: "season", kind: "season", title: "Big this season", presentation: "carousel", items, debug };
+  }
+
   // 2. Starting soon (Today only).
   let startingSoon: Built | null = null;
   if (horizon === "today") {
@@ -409,7 +421,7 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
   {
     const cfg = S.wildcard;
     const shown = new Map<string, number>();
-    for (const b of [feature, startingSoon, freeNearby, cluster, endingSoon, ...themes, library, planAhead]) {
+    for (const b of [feature, season, startingSoon, freeNearby, cluster, endingSoon, ...themes, library, planAhead]) {
       for (const s of b?.items ?? []) shown.set(s.candidate.category, (shown.get(s.candidate.category) ?? 0) + 1);
     }
     const top = new Set(
@@ -442,7 +454,7 @@ export function composeFeedDetailed(input: RankingInput): DetailedFeed {
     if (items.length > 0) more = { id: "more", kind: "more", title: MORE_TITLE[horizon], presentation: "list", items, debug: NO_DEBUG };
   }
 
-  const ordered = [feature, startingSoon, freeNearby, cluster, themes[0], endingSoon, themes[1], library, planAhead, themes[2], ...themes.slice(3), wildcard, more].filter(
+  const ordered = [feature, season, startingSoon, freeNearby, cluster, themes[0], endingSoon, themes[1], library, planAhead, themes[2], ...themes.slice(3), wildcard, more].filter(
     (b): b is Built => b !== null && b !== undefined,
   );
 
@@ -534,6 +546,7 @@ const EXPLAINED_EVERY_CARD: ReadonlySet<BlockKind> = new Set(["feature", "wildca
 
 /** The fact a block is about goes first when it is grounded (e.g. "Ends Sunday" in Ending soon). */
 const BLOCK_PREFERS: Partial<Record<BlockKind, ScoreTerm>> = {
+  season: "featured",
   "starting-soon": "timing",
   "ending-soon": "urgency",
   "plan-ahead": "uniqueness",

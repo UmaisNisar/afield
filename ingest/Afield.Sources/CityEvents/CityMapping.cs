@@ -221,7 +221,8 @@ internal static partial class CityMapping
 
     /// <summary>
     /// Stated facts only: accessibility, <c>booking</c> from <c>reservations_required</c> (Yes → required,
-    /// No → none, anything else unset) and <c>age</c> from an "Ages 19+" feature.
+    /// No → none, anything else unset), <c>age</c> from an "Ages 19+" feature, and <c>featured</c> = true
+    /// when the City marks a headline event (<c>featured_event</c> Yes; No or missing → no key).
     /// </summary>
     public static Dictionary<string, object> MapAttributes(CityRow r)
     {
@@ -230,6 +231,7 @@ internal static partial class CityMapping
         if (accessibility.Count > 0) attributes["accessibility"] = accessibility.ToArray();
         if (IsYes(r.ReservationsRequired)) attributes["booking"] = "required";
         else if (IsNo(r.ReservationsRequired)) attributes["booking"] = "none";
+        if (IsYes(r.FeaturedEvent)) attributes["featured"] = true;
         foreach (var f in r.EventFeatures ?? [])
         {
             if (AgeFeature().Match(f) is { Success: true } m)
@@ -301,8 +303,16 @@ internal static partial class CityMapping
     private static decimal? Amount(string? value) =>
         decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) && d >= 0 ? d : null;
 
-    private static double? Number(JsonElement obj, string name) =>
-        obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : null;
+    /// <summary>A JSON number, or a number written as a string (some rows quote their GPS); else null.</summary>
+    private static double? Number(JsonElement obj, string name)
+    {
+        if (!obj.TryGetProperty(name, out var v)) return null;
+        double d = 0;
+        var ok = v.ValueKind == JsonValueKind.Number ? v.TryGetDouble(out d)
+            : v.ValueKind == JsonValueKind.String
+              && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out d);
+        return ok && double.IsFinite(d) ? d : null;
+    }
 
     public static bool IsYes(string? value) => string.Equals(value?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase);
 

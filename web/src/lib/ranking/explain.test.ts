@@ -11,7 +11,7 @@ const now = new Date("2026-11-30T20:00:00Z"); // Mon 15:00 EST
 const at = (min: number) => new Date(now.getTime() + min * 60_000).toISOString();
 
 function breakdown(terms: Partial<Record<ScoreTerm, number>>, affinity = 0, walkMin: number | null = null): ScoreBreakdown {
-  const all = { timing: 0, quality: 0, uniqueness: 0, novelty: 0, urgency: 0, relevance: 0, repetition: 0, dampening: 0, proximity: 0, centrality: 0, price: 0, weather: 0, ...terms };
+  const all = { timing: 0, quality: 0, uniqueness: 0, novelty: 0, urgency: 0, relevance: 0, repetition: 0, dampening: 0, proximity: 0, centrality: 0, price: 0, weather: 0, featured: 0, ...terms };
   return { terms: all, total: Object.values(all).reduce((a, b) => a + b, 0), affinity, walkMin };
 }
 
@@ -82,6 +82,20 @@ describe("explain", () => {
     const series = makeCandidate({ kind: "series", slotCount: 3, finalEnd: "2026-12-04T03:00:00Z" });
     const b = { candidate: series, slot: series.slots[0]!, bucket: "quality" as const, breakdown: breakdown({ uniqueness: 0.3, urgency: 0.1 }) };
     expect(explain(b, { now, c: 0, prefer: "urgency" })?.text).toBe("Ends Thursday");
+  });
+
+  it("big-events D5: the featured reason, only for facts.featured", () => {
+    const series = makeCandidate({ kind: "series", slotCount: 3, finalEnd: "2027-01-30T00:00:00Z", facts: { featured: true } });
+    const b = { candidate: series, slot: series.slots[0]!, bucket: "quality" as const, breakdown: breakdown({ quality: 0.8, featured: 0.25 }) };
+    const e = explain(b, { now, c: 0 });
+    expect(e).toEqual({ term: "featured", text: "Featured on the City of Toronto's events calendar" });
+    expect(explain({ ...b, candidate: { ...series, facts: {} } }, { now, c: 0 })).toBeNull();
+    // Preferred (the season block) even when a stronger term has a fact.
+    const one = makeCandidate({ facts: { featured: true } });
+    const strong = { candidate: one, slot: one.slots[0]!, bucket: "quality" as const, breakdown: breakdown({ uniqueness: 0.4, featured: 0.25 }) };
+    expect(explain(strong, { now, c: 0 })?.term).toBe("uniqueness");
+    expect(explain(strong, { now, c: 0, prefer: "featured" })?.term).toBe("featured");
+    expect(explanationText({ candidate: series, slot: series.slots[0]!, score: 1, bucket: "quality", explanation: e }, now)).toBe(e!.text);
   });
 });
 

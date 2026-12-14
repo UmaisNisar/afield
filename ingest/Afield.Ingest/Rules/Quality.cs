@@ -54,6 +54,34 @@ internal static class Quality
     public static bool IsGenericTitle(string title) =>
         GenericTitles.Contains(title.Trim()) || title.Count(char.IsLetter) < 3;
 
+    /// <summary>A continuous run's occurrences fall on at least this share of the calendar days of its span...</summary>
+    public const decimal ContinuousRunMinDayShare = 0.85m;
+
+    /// <summary>...and its span is at least this many days (first to last occurrence date, inclusive).</summary>
+    public const int ContinuousRunMinSpanDays = 7;
+
+    private static readonly TimeZoneInfo Toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
+
+    /// <summary>
+    /// <see cref="Uniqueness(EventKind, int)"/> for the <paramref name="upcoming"/> occurrences, except that a
+    /// series which is a continuous run (a seasonal market or a nightly light show listed once per day) scores
+    /// as a <see cref="EventKind.Run"/>. The kind itself stays <c>series</c>.
+    /// </summary>
+    public static decimal Uniqueness(EventKind kind, IReadOnlyCollection<Occurrence> upcoming) =>
+        kind == EventKind.Series && IsContinuousRun(upcoming) ? Uniqueness(EventKind.Run, 0) : Uniqueness(kind, upcoming.Count);
+
+    /// <summary>
+    /// The occurrences start on ≥ <see cref="ContinuousRunMinDayShare"/> of the Toronto calendar days of a
+    /// span of ≥ <see cref="ContinuousRunMinSpanDays"/> days. Weekly and occasional series never are.
+    /// </summary>
+    public static bool IsContinuousRun(IReadOnlyCollection<Occurrence> occurrences)
+    {
+        if (occurrences.Count == 0) return false;
+        var days = occurrences.Select(o => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(o.StartsAt, Toronto).DateTime)).ToHashSet();
+        var span = days.Max().DayNumber - days.Min().DayNumber + 1;
+        return span >= ContinuousRunMinSpanDays && days.Count >= ContinuousRunMinDayShare * span;
+    }
+
     public static decimal Uniqueness(EventKind kind, int occurrencesInNext60Days) => kind switch
     {
         EventKind.Single => 0.9m,

@@ -195,6 +195,20 @@ Quirks and gotchas, newest first. Each line: the fact, then where it came from.
   lighter feed. (CKAN `package_show?id=festivals-events`)
 - City feed coordinates are in `event_locations[].location_gps` (a JSON string). `geo_lat`/
   `geo_long` are empty. Images give `bin_id`/`file_name` with no URL. (DATA_SOURCE_RESEARCH §2.1)
+  Inside it, `gps_lat`/`gps_lng` are usually numbers but **some rows quote them** (`"43.6505"`):
+  9 of 347 current submissions on 2026-12-13, including the featured Distillery Winter Village. Reading
+  numbers only silently rejected them as `NoLocation`; `CityMapping.Number` now accepts both.
+- City rows carry `featured_event` (Yes/No): the City's own pick of headline events (11 of ~347 current
+  submissions on 2026-12-13: Distillery Winter Village, Skate by the Lake, the big winter markets).
+  Stored as `attributes.featured` (source), read as `facts.featured`: a +0.25 score term and the
+  "Big this season" block (`.claude/plans/big-events.md`).
+- **A City "Daily" event is one row per day**, so a 7-week market became a `series` of ~50 and scored
+  uniqueness 0.10 (below a one-off library talk's 0.9). A series on ≥ 85 % of the days of a ≥ 7-day
+  span now scores as a run (0.6). It also lifts museum exhibitions and theatre runs listed daily; no
+  TPL series qualifies (densest 64 %).
+- **Changing an ingest rule doesn't re-score stored events** unless the payload changes:
+  `Payload.RulesVersion` is folded into the hash, so bump it with any rule that changes stored output.
+  A source that answers 304 is still not re-read; production catches up on the feed's next change.
 - TPL events feed has no coordinates and no descriptions. Join to `library-branch-general-information`
   for geo. It's about 48 % children's programming, so filter on `Audiences`.
 - Green P parking dataset is frozen at 2019 ("Will not be Refreshed"). Current capacity and

@@ -36,6 +36,9 @@ internal sealed class CityRow
     public string? AccessibleEvent { get; set; }
     public string? ReservationsRequired { get; set; }
 
+    /// <summary>"Yes"/"No": the City's own pick of headline events (11 of ~347 current submissions on 2026-12-13).</summary>
+    public string? FeaturedEvent { get; set; }
+
     /// <summary>"Approved" on every row seen; checked for cancel/postpone markers anyway.</summary>
     public string? EventStatus { get; set; }
 

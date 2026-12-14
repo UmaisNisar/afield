@@ -48,7 +48,7 @@ rule "no `ok` run in 2× `sync_interval`".
 | `source_id`, `source_event_id` | Unique pair. If a source has no stable id, use a hash of (url, start, title). |
 | `event_id` | FK to the canonical event it was merged into |
 | `payload` | jsonb, the raw normalised-input record (kept for reprocessing and audit) |
-| `payload_hash` | Skip reprocessing when unchanged |
+| `payload_hash` | Skip reprocessing when unchanged. Hashes the payload plus the rules version (`Payload.RulesVersion`), so a rules bump re-scores every record once |
 | `source_url`, `ticket_url` | |
 | `first_seen_at`, `last_seen_at` | `last_seen_at` drives the "disappeared from source" detection |
 | `missed_runs` | smallint ≥ 0, default 0. Consecutive successful runs that didn't see the record; the pipeline unlists at 2 (§6) |
@@ -77,7 +77,7 @@ Retention: payloads are kept 30 days after the event ends, then trimmed to the i
 | `status` | enum | `scheduled`, `cancelled`, `postponed`, `sold_out`, `moved_online`, `unlisted` (gone from all sources, §6) |
 | `attributes` | jsonb | See §2. Every attribute carries a value and a provenance. |
 | `quality` | numeric(4,3) 0–1 | §5. Numeric, not `real`: `0.35::real >= 0.35` is false in Postgres. |
-| `uniqueness` | numeric(4,3) 0–1 | One-off or rare = high, weekly recurring = low |
+| `uniqueness` | numeric(4,3) 0–1 | One-off or rare = high, weekly recurring = low; a series on ≥ 85 % of the days of a span of ≥ 7 days (a seasonal market) scores as a run |
 | `summary_provenance` | text | NULL, `source`, or `rule:…`/`ai:…`. An AI summary is never shown as fact. |
 | `last_verified_at` | timestamptz | Latest `last_seen_at` across linked source records |
 | `first_seen_at`, `updated_at` | | |
