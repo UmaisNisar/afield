@@ -86,3 +86,102 @@
   border-radius: var(--r-xs);
   background: var(--paper-sunk);
 }
+
+/*
+ * A row (M8 S3): swipe left to remove. It collapses in place (grid rows 1fr → 0fr), so the rows
+ * below glide up instead of jumping; Undo opens it again. Under Reduce Motion it only fades.
+ * Content is clipped only while moving, so the focus ring is never cut off.
+ */
+.row {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--d-base) var(--ease-out),
+    opacity var(--d-base) var(--ease-out);
+}
+
+.row[data-leaving] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.row[data-entering] {
+  animation: row-in var(--d-base) var(--ease-out);
+}
+
+.rowClip {
+  position: relative;
+  min-height: 0;
+}
+
+.row[data-leaving] .rowClip,
+.row[data-entering] .rowClip,
+.row[data-swiping] .rowClip {
+  overflow: hidden;
+}
+
+.removeLayer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: var(--s-4);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--t-meta-size);
+  font-weight: 600;
+  visibility: hidden;
+}
+
+.row[data-swiping] .removeLayer,
+.row[data-leaving] .removeLayer {
+  visibility: visible;
+}
+
+.swipe {
+  position: relative;
+  background: var(--paper);
+  transform: translateX(var(--dx, 0px));
+  touch-action: pan-y; /* vertical scrolling stays native; horizontal moves are the swipe */
+  transition: transform var(--d-base) var(--ease-out);
+}
+
+.row[data-swiping]:not([data-leaving]) .swipe {
+  transition: none; /* follows the finger */
+}
+
+.row[data-leaving] .swipe {
+  transform: translateX(-100%);
+}
+
+@keyframes row-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    transition: opacity var(--d-base) linear;
+  }
+  .row[data-leaving] {
+    grid-template-rows: 1fr;
+  }
+  .row[data-leaving] .swipe {
+    transform: translateX(var(--dx, 0px));
+  }
+  .row[data-entering] {
+    animation-name: row-fade;
+  }
+  .swipe {
+    transition: none;
+  }
+  @keyframes row-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

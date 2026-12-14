@@ -315,6 +315,7 @@
 
 .facts {
   margin: 0;
+  container-type: inline-size;
 }
 
 .fact {
@@ -336,6 +337,16 @@
 .fact dd {
   margin: 0;
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* Large text (17 rem is wider than a phone's column only past ~130 %): the term sits above its
+   value, or the value column shrank to ~66 px at 200 % and ran off the screen (M8 S5). */
+@container (max-width: 17rem) {
+  .fact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
 }
 
 .cta {
@@ -399,11 +410,14 @@
 
 /* ---- M4: Getting there ---- */
 
-/* One line at a fixed height whatever it holds (nothing yet, the estimate, or the prompt). */
+/*
+ * One line at a fixed height whatever it holds (nothing yet, the estimate, or the prompt). A
+ * minimum, so at 200 % text the two-line prompt grows the row instead of overlapping (M8 S5).
+ */
 .walkRow {
   display: flex;
   align-items: center;
-  height: var(--hit);
+  min-height: var(--hit);
   min-width: 0;
 }
 

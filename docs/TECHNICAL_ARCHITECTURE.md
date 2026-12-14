@@ -185,7 +185,9 @@ One module (`web/src/lib/time/horizon.ts`) serves the server query and the devic
   (Ticketmaster CDN, Wikimedia), and the ECCC API (server-side only).
 - **No user data on the server** (`PRIVACY.md`), so there's no auth surface in the MVP.
   `POST /api/events/by-ids` is bounded (≤ 200 ids, ≤ 16 KB body, one indexed query, `no-store`).
-  **Not done yet:** a per-IP edge rate limit on it (Vercel firewall rule); M8 launch checklist.
+  It is rate-limited at the edge to 30 requests per 60 s per IP (Vercel WAF rule "by-ids rate
+  limit", M8; Hobby includes one rate-limit rule). Over the limit the client keeps its offline
+  snapshot. Launch status: `LAUNCH_CHECKLIST.md`.
 
 ## 7. Images (constrained by rights, see `DESIGN_SYSTEM.md` §7)
 
@@ -223,6 +225,27 @@ slowdown and a 9 Mbit/s, 150 ms-latency network, real data:
 **M4 (2026-11-30):** Discover grew by +1.9 KB gz (192.1 KB transferred, 10 scripts): `MapHost` in the root layout plus Turbopack re-splitting modules shared with the lazy Map chunk. No MapLibre code loads on `/`. The Map tab loads ~629 KB gz on first open (MapLibre 290 KB + its worker 148 KB + ~27 KB map screen + shared app code); it is lazy, then cached by the service worker per build. Accepted for now; M8 revisits (an older MapLibre line with a smaller worker, or route-level splitting). 60 fps panning is unmeasured until the iPhone pass.
 
 **M5 (2026-11-30):** Discover grew by +3.2 KB gz (192.4 → 195.6 KB of scripts on `/?h=week`, same method both times): the cluster detection and card. Event detail gains `transit`/`parking` (about 1 KB of JSON); the view computes them with GiST nearest-neighbour searches, about 6 ms per detail on the local DB. The saved-status refresh joins `v_event_detail` for `next_all_day` and so also runs the parking lookup (about 9 ms for 50 ids); a later migration can move `all_day` onto `v_event_status`. Ingestion gains two reference loaders (`reference parking`, `reference transit`) that run from `ingest --all` at most daily, inside a 17-minute run budget, and never fail the job.
+
+**M8 (2026-12-13), S6.** Same method as M3–M5: production build, default headless Chromium at 390×844, 4× CPU slowdown, 9 Mbit/s with 150 ms latency, the real City + TPL feed in the local database, server weather off so both builds rank alike. LCP comes from interleaved runs of the build before and after (4 cold loads each, the LCP element is the Feature card title throughout).
+
+| Metric | Budget | Before S6 | After S6 | Status |
+|---|---|---|---|---|
+| LCP cold, Today / Week / Month | ≤ 2.5 s | 1.40–1.47 / 1.66–1.72 / 1.76–1.80 s | 1.26–1.37 / 1.57–1.72 / 1.69–1.86 s | Met |
+| JS on Discover (`/?h=week`, gz), first load | ≤ 150 KB | 197.0 KB (11 scripts, 206.5 KB transferred) | 186.9 KB (11 scripts, 196.4 KB transferred) | **Exception, now with a CI ratchet** |
+| …after load (not render-blocking) | | Saved route prefetch 4.5 KB | Saved route prefetch 15.9 KB; sheets 10.4 KB and Surprise 19.0 KB, loaded when idle, from the service worker's cache once it is installed | |
+| First-load JS of other routes (gz, from the build manifests) | | `/saved` 184.7, `/map` and `/privacy` 180.2 KB | `/saved` 158.9, `/map` and `/privacy` 143.0 KB | |
+| Candidate payload (gz), local DB | ≤ 60 KB | | Today 2.3 KB (13 events, measured at 22:40), Week 53.8 KB (540), Month 78.5 KB (782) | Today and Week met; **Month stays an exception** (M3 reason) |
+| Map tab, first open (gz, scripts loaded after the tap) | not budgeted | 454.8 KB | 454.2 KB: MapLibre 289.6 + its worker 148.2 + the Map screen ~16.4 | Recorded. M4's 629 KB also counted app code then shared with the Map chunk. |
+| Ranking | ≤ 15 ms / 400 | | `slate.test.ts`, `features.test.ts` timing tests pass | Met |
+
+What changed:
+- **Sheets are lazy chunks** (`components/lazySheet.tsx`): More, Filters, Neighbourhood, the card menu, Privacy, Starting point and Surprise. The More chip moved to its own file so the filter sheet's code isn't pulled in by it, and `lib/ranking/index.ts` no longer re-exports `surprise`/`describeProfile` (only lazy sheets use them). A sheet's code loads when the browser is idle after the load event and the service worker is ready, or at once if it is opened first; once loaded it renders like a static import, so no sheet opens late, flashes or resizes (screenshots of Privacy, Starting point and Filters open match the eager build pixel for pixel; More differs only in its top 2 px edge, where the feed behind it shows through the rounded corners). Surprise is lazy in the root layout, which is what shrinks `/saved`, `/map` and `/privacy` most.
+- **Offline first opens:** M3's objection to lazy sheets was that their first offline open broke. The service worker now also precaches the lazy chunks that the precached pages' scripts load directly (Turbopack's chunk loaders name them as `"static/chunks/…"`). It goes one level only, so MapLibre, which the Map screen loads in turn, still caches on first use. That is about 45.6 KB gz more to download once per deploy, in the background at install, including the Map screen's own code (~16 KB). No test yet covers a first Map open offline. `e2e/offline.spec.ts` clears the HTTP cache, goes offline and opens every sheet for the first time.
+- **CI ratchet:** `npm run check:budget` (`web/scripts/check-js-budget.mjs`, in `ci-web.yml` after the build) sums the gzip -6 size of `/`'s first-load scripts from the build output: `build-manifest.json` `rootMainFiles` plus the `/` page's `entryJSFiles` in `server/app/page_client-reference-manifest.js`. That is exactly the set the browser runs, and the totals matched the browser measurement byte for byte. The ceiling is in `web/perf-budget.json` (189,000 B, the measurement plus ~2 KB). The check also fails if the manifests move.
+
+What stays an exception, and why: **Next.js + React alone are 132.2 KB gz** (the five root main files), so 150 KB would leave Discover 18 KB for the feed, ranking, stores and chrome, against the 54.7 KB they are now. Getting there means a product trade-off, not a split. Options left (not taken):
+- Keep `lib/geo/start-points.ts` (the 158 neighbourhood points, ~3 KB gz) off the first load. This needs the stored starting point to carry its own coordinates.
+- Prefetch the capsule's Saved link on intent, not in the viewport. That saves ~16 KB of background script on Discover, but the tab switch then waits a round trip for its data.
 
 ## 9. Costs and triggers
 

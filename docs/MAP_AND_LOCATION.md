@@ -58,8 +58,8 @@ most one fix per page (a later silent fix only when the Permissions API already 
   measure < 1.18, a Toronto rail-corridor sample measured 1.36). Above 45 min, show
   "≈ N km" instead.
 - **"Walkable" filter:** ≤ 20 min estimated by default, adjustable to 10 / 20 / 30 in the filter
-  sheet. (M4 ships the filter as "Near me" with the threshold in the URL, `w=10|30`; the on-screen
-  control waits for the M8 filter sheet.)
+  sheet. (M4 shipped the filter as "Near me" with the threshold in the URL, `w=10|30`; since M8
+  the Filters sheet behind the "More" chip sets it: off / 10 / 20 / 30 min, on Discover and Map.)
 - **Event detail:** the same estimate plus a **Walking directions** deep link. No routing API in the
   MVP: the free routing options are non-commercial (OSRM demo, GraphHopper) or would send the
   user's location to a third party (openrouteservice). Revisit in Phase 5 with ORS plus disclosure,

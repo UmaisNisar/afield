@@ -26,8 +26,8 @@ export { dailySeed } from "./seed";
 export { rankingConfig } from "./config";
 // M6
 export { signalFields, priceBand, timeBucket, bucketFor, neighbours, type SignalFields } from "./profile";
-export { surprise, SURPRISE_KINDS, type SurpriseKind, type SurpriseSlot, type SurpriseOptions } from "./surprise";
-export { describeProfile, type ProfileDescription, type Described } from "./describe";
+// Surprise and describeProfile are imported from their own modules ("./surprise", "./describe"):
+// re-exported here they stayed in Discover's first load although only lazy sheets use them (M8 S6).
 export { allocate, type Allocation } from "./bandit";
 // M7
 export { badWeather, slotWeather, toHours, weatherFit, weatherOutlook } from "./weather";

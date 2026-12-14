@@ -154,12 +154,6 @@
   font-weight: 600;
 }
 
-.chipValue {
-  max-width: 16ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .header {
   container-type: inline-size;
 }

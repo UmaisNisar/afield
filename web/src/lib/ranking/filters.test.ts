@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Price } from "@/lib/contracts";
-import { makeCandidate, weekReal } from "./__fixtures__/make";
+import { parseDiscoveryContext, toFeedFilters } from "@/lib/discovery-context";
+import { makeCandidate, weekInput, weekReal } from "./__fixtures__/make";
 import { applyFilters, isFree, isUnder25 } from "./filters";
+import { composeFeed } from "./index";
 import { NO_FILTERS } from "./types";
 
 const price = (status: Price["status"], min: number | null = null, max: number | null = null): Price => ({
@@ -54,5 +56,22 @@ describe("applyFilters", () => {
     expect(applyFilters([a, b, c], { ...NO_FILTERS, neighbourhood: "Annex" })).toEqual([a, b]);
     expect(applyFilters([a, b, c], { ...NO_FILTERS, neighbourhood: "annex" })).toEqual([]);
     expect(applyFilters([a, b, c], { ...NO_FILTERS, free: true, categories: ["music-nightlife"] })).toEqual([a]);
+  });
+});
+
+describe("categories from the URL (filter sheet, M8 S2)", () => {
+  it("narrow the composed feed to the chosen families, and unknown ones narrow nothing", () => {
+    const filters = toFeedFilters(parseDiscoveryContext(new URLSearchParams("h=week&c=stage-screen,music-nightlife,jazz")));
+    expect(filters.categories).toEqual(["music-nightlife", "stage-screen"]);
+    const feed = composeFeed(weekInput({ filters }));
+    const shown = feed.blocks.flatMap((b) => b.items.map((i) => i.candidate.category));
+    expect(shown.length).toBeGreaterThan(0);
+    expect(new Set(shown)).toEqual(new Set(["music-nightlife", "stage-screen"]));
+    const all = composeFeed(weekInput());
+    expect(feed.eligible).toBeLessThan(all.eligible);
+
+    const unknownOnly = toFeedFilters(parseDiscoveryContext(new URLSearchParams("c=jazz,%3Cb%3E")));
+    expect(unknownOnly.categories).toEqual([]);
+    expect(composeFeed(weekInput({ filters: unknownOnly })).eligible).toBe(all.eligible);
   });
 });

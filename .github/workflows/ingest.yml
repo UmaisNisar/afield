@@ -2,8 +2,9 @@ name: ingest
 
 # Scheduled ingestion into Neon (TECHNICAL_ARCHITECTURE.md §5). Each source runs only when it is
 # due (its sync_interval: City 6 h, TPL 12 h, Ticketmaster 24 h), then `health` decides the job's
-# result: it fails when an enabled source has had no ok run in 2x its interval, and that failure
-# email is the alert. A single failed source run does not fail the job on its own.
+# result: it fails when an enabled source has had no ok run in 2x its interval. A failed job opens
+# the issue "Ingest alert: source health failing" (last step), and GitHub's failure email is the
+# backup. A single failed source run does not fail the job on its own.
 #
 # Off until the owner sets BOTH the secret NEON_INGEST_URL (the ingest login) and the repository
 # variable INGEST_ENABLED=true (Settings -> Secrets and variables -> Actions -> Variables). Until
@@ -43,6 +44,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: ingest
@@ -121,4 +123,43 @@ jobs:
         env:
           AFIELD_DB_URL: ${{ secrets.NEON_INGEST_URL }}
           TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
-        run: dotnet run --project ingest/Afield.Ingest -c Release --no-build -- health
+        # An explicit `shell: bash` adds pipefail (the default is `bash -e`), so tee keeps health's exit code.
+        shell: bash
+        run: dotnet run --project ingest/Afield.Ingest -c Release --no-build -- health 2>&1 | tee "$RUNNER_TEMP/health.txt"
+
+      # M8 source monitoring: one open issue while the job is failing (GitHub emails the owner when
+      # it opens), a comment at most once a day while it stays failing, closed by the next good run.
+      # A cancelled run changes nothing. Uses only GITHUB_TOKEN ($0).
+      - name: Alert issue
+        if: always() && job.status != 'cancelled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          JOB_STATUS: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Ingest alert: source health failing"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number,updatedAt --jq '.[0] // empty')
+          number=$(jq -r '.number // empty' <<<"$open")
+          body="$RUNNER_TEMP/alert.md"
+          {
+            echo "Run: $RUN_URL"
+            echo
+            if [ -s "$RUNNER_TEMP/health.txt" ]; then
+              echo '```'; tail -n 40 "$RUNNER_TEMP/health.txt"; echo '```'
+            else
+              echo "Health did not run: an earlier step failed (see the run log)."
+            fi
+          } > "$body"
+          if [ "$JOB_STATUS" = "success" ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "Recovered: $RUN_URL"
+            fi
+          elif [ -z "$number" ]; then
+            gh issue create --title "$title" --body-file "$body"
+          else
+            updated=$(jq -r '.updatedAt' <<<"$open")
+            if [ $(( $(date +%s) - $(date -d "$updated" +%s) )) -ge 72000 ]; then
+              gh issue comment "$number" --body-file "$body"
+            fi
+          fi

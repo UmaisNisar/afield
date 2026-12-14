@@ -9,6 +9,10 @@ import {
   toFeedFilters,
   toggleFilter,
   withWalkThreshold,
+  withWalk,
+  withPrice,
+  priceChoice,
+  sheetFilterCount,
   withCategories,
   withContext,
   withNeighbourhood,
@@ -190,5 +194,39 @@ describe("helpers", () => {
   it("withContext appends the query only when there is one", () => {
     expect(withContext("/map", DEFAULT_CONTEXT)).toBe("/map");
     expect(withContext("/map", ctx({ horizon: "week", filters: ["free"] }))).toBe("/map?h=week&f=free");
+  });
+});
+
+describe("filter sheet helpers (M8 S2)", () => {
+  it("withWalk turns the walk filter on at a threshold, or off, keeping other filters", () => {
+    expect(withWalk(DEFAULT_CONTEXT, 10)).toEqual(ctx({ filters: ["walk"], walkThreshold: 10 }));
+    expect(serialiseDiscoveryContext(withWalk(ctx({ filters: ["free"] }), 30))).toBe("f=free,walk&w=30");
+    expect(withWalk(ctx({ filters: ["free", "walk"], walkThreshold: 30 }), 20)).toEqual(ctx({ filters: ["free", "walk"] }));
+    expect(withWalk(ctx({ filters: ["free", "walk"], walkThreshold: 10 }), null)).toEqual(ctx({ filters: ["free"] }));
+    // Idempotent: applying the same choice twice (a double tap) never toggles it back off.
+    expect(withWalk(withWalk(DEFAULT_CONTEXT, 10), 10)).toEqual(withWalk(DEFAULT_CONTEXT, 10));
+    expect(withWalk(DEFAULT_CONTEXT, 15 as unknown as 10).walkThreshold).toBe(20);
+  });
+
+  it("price is one choice: Free and Under $25 replace each other, Any clears both", () => {
+    expect(withPrice(DEFAULT_CONTEXT, "free").filters).toEqual(["free"]);
+    expect(withPrice(ctx({ filters: ["free", "walk"] }), "under25").filters).toEqual(["under25", "walk"]);
+    expect(withPrice(ctx({ filters: ["under25", "walk"] }), "any").filters).toEqual(["walk"]);
+    expect(priceChoice(DEFAULT_CONTEXT)).toBe("any");
+    expect(priceChoice(ctx({ filters: ["under25"] }))).toBe("under25");
+    // An old URL with both reads as Free (the stricter), and choosing again writes one.
+    const both = parse("f=free,under25");
+    expect(priceChoice(both)).toBe("free");
+    expect(serialiseDiscoveryContext(withPrice(both, "under25"))).toBe("f=under25");
+  });
+
+  it("sheetFilterCount counts the sheet's groups, walk only with an origin", () => {
+    expect(sheetFilterCount(DEFAULT_CONTEXT)).toBe(0);
+    expect(sheetFilterCount(ctx({ query: "jazz", horizon: "week" }))).toBe(0);
+    const all = parse("f=free,under25,walk&w=10&c=family,stage-screen,jazz&n=Annex");
+    expect(sheetFilterCount(all)).toBe(4);
+    expect(sheetFilterCount(all, false)).toBe(3);
+    expect(sheetFilterCount(parse("c=family,stage-screen"))).toBe(1);
+    expect(sheetFilterCount(parse("c=jazz"))).toBe(0); // unknown categories are dropped, so they count for nothing
   });
 });

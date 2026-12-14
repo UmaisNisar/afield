@@ -57,6 +57,9 @@ jobs:
       - name: Integration tests (server read path, real-data fixture)
         run: npm run test:integration
       - run: npm run build
+      # Discover's initial JS (gz) against the ceiling in web/perf-budget.json (TECHNICAL_ARCHITECTURE §8).
+      - name: JS budget (Discover initial JS, gz)
+        run: npm run check:budget
       - name: Install Playwright headless Chromium
         run: npx playwright install --with-deps --only-shell chromium
       # The build above is reused: `npm run e2e` would run `next build` a second time.

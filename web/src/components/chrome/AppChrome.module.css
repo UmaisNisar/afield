@@ -66,12 +66,17 @@
   color: var(--paper);
 }
 
+/*
+ * Capped like an iOS tab bar's labels, which don't grow with Dynamic Type: the capsule's geometry is
+ * fixed, and at 200 % text "Discover" overran its item and covered "Map" (M8 S5). 14 px still fits
+ * 76 px; the link's accessible name is unaffected.
+ */
 .label {
-  font-size: var(--t-micro-size); /* 12 px: the floor */
-  line-height: var(--t-micro-line);
+  font-size: min(var(--t-micro-size), 14px); /* 12 px: the floor */
+  line-height: min(var(--t-micro-line), 18px);
   font-weight: 600;
   white-space: nowrap;
-  max-height: var(--t-micro-line);
+  max-height: min(var(--t-micro-line), 18px);
   transition:
     opacity var(--d-base) var(--ease-out),
     max-height var(--d-base) var(--ease-out);

@@ -22,8 +22,9 @@ import { SearchRow } from "@/components/feed/EventCards";
 import { FeedActionsContext, useFeedActionsValue, type CardEvent } from "@/components/feed/FeedActions";
 import { FeedBlocks, FeedSkeleton, RowsSkeleton } from "@/components/feed/FeedBlocks";
 import { UndoToast } from "@/components/feed/UndoToast";
-import { LocationSheet, type LocationReason } from "@/components/location/LocationSheet";
-import { PrivacySheet } from "@/components/privacy/PrivacySheet";
+import { lazySheet } from "@/components/lazySheet";
+import type { LocationReason, LocationSheetProps } from "@/components/location/LocationSheet";
+import type { PrivacySheetProps } from "@/components/privacy/PrivacySheet";
 import { useCandidates } from "@/lib/client/candidates";
 import { useImpressions } from "@/lib/client/impressions";
 import { SEARCH_MAX_CHARS, useSearch } from "@/lib/client/search";
@@ -32,17 +33,21 @@ import {
   clearFilters,
   hasFilters,
   parseDiscoveryContext,
+  priceChoice,
   serialiseDiscoveryContext,
+  sheetFilterCount,
   toFeedFilters,
   toggleFilter,
   withCategories,
   withContext,
   withNeighbourhood,
+  withPrice,
   withQuery,
+  withWalk,
   type DiscoveryContext,
   type Horizon,
+  type WalkThreshold,
 } from "@/lib/discovery-context";
-import { categoryLabel } from "@/lib/format/labels";
 import { formatClock, formatSlot } from "@/lib/format/time";
 import type { LatLng } from "@/lib/geo/distance";
 import { useOrigin, type Origin } from "@/lib/geo/origin";
@@ -63,7 +68,8 @@ import { useSaves } from "@/lib/store/saves";
 import { usePrivacy, useDeviceSeed } from "@/lib/store/settings";
 import { recordSignal, useSignalSummary, useSignalsReady } from "@/lib/store/signals";
 import { contextualTitle } from "@/lib/time/toronto";
-import { CardMenuSheet, CategorySheet, MoreSheet, NeighbourhoodSheet } from "./DiscoverSheets";
+import type { CardMenuSheetProps, FilterSheetProps, MoreSheetProps, NeighbourhoodSheetProps } from "./DiscoverSheets";
+import { MoreFiltersChip } from "./MoreFiltersChip";
 import { HORIZON_LABELS, HorizonTabs } from "./HorizonTabs";
 import { primeForecast, useWeather, useWeatherForecast } from "./useWeather";
 import styles from "./DiscoverScreen.module.css";
@@ -76,7 +82,25 @@ const STALE_MS = 24 * HOUR_MS;
 const HORIZON_PHRASE: Record<Horizon, string> = { today: "today", week: "this week", month: "this month" };
 const NEXT_HORIZON: Record<Horizon, Horizon | null> = { today: "week", week: "month", month: null };
 
-type SheetKind = "more" | "category" | "neighbourhood" | "card" | "privacy" | "location";
+type SheetKind = "more" | "filters" | "neighbourhood" | "card" | "privacy" | "location";
+
+// Sheets are their own chunks, off Discover's first load (M8 S6, components/lazySheet.tsx).
+const isOpen = (props: { open: boolean }) => props.open;
+const MoreSheet = lazySheet<MoreSheetProps>(() => import("./DiscoverSheets").then((m) => m.MoreSheet), isOpen);
+const FilterSheet = lazySheet<FilterSheetProps>(() => import("./DiscoverSheets").then((m) => m.FilterSheet), isOpen);
+const NeighbourhoodSheet = lazySheet<NeighbourhoodSheetProps>(
+  () => import("./DiscoverSheets").then((m) => m.NeighbourhoodSheet),
+  isOpen,
+);
+const CardMenuSheet = lazySheet<CardMenuSheetProps>(() => import("./DiscoverSheets").then((m) => m.CardMenuSheet), isOpen);
+const PrivacySheet = lazySheet<PrivacySheetProps>(
+  () => import("@/components/privacy/PrivacySheet").then((m) => m.PrivacySheet),
+  isOpen,
+);
+const LocationSheet = lazySheet<LocationSheetProps>(
+  () => import("@/components/location/LocationSheet").then((m) => m.LocationSheet),
+  isOpen,
+);
 
 /**
  * A silent fix from an earlier session (permission already granted) usually lands well within
@@ -318,6 +342,8 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null, i
   };
 
   const changeFilters = (next: DiscoveryContext) => {
+    // A choice that changes nothing (a double tap, the chosen segment again) writes and records nothing.
+    if (serialiseDiscoveryContext(next) === serialiseDiscoveryContext(context)) return;
     update(next);
     recordFilterUse();
   };
@@ -325,6 +351,8 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null, i
   /* ------------------------------------------------------------ location */
 
   const [locationReason, setLocationReason] = useState<LocationReason>("walk");
+  // The walk threshold chosen in the filter sheet while there was no origin; null = keep the current one.
+  const [walkAsk, setWalkAsk] = useState<WalkThreshold | null>(null);
   const openLocation = (reason: LocationReason) => {
     setLocationReason(reason);
     setSheet("location");
@@ -337,10 +365,21 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null, i
   // (the location pre-prompt or a start point) and doesn't filter until there is an answer.
   const onWalkChip = () => {
     if (origin) changeFilters(toggleFilter(context, "walk"));
-    else openLocation("walk");
+    else {
+      setWalkAsk(null);
+      openLocation("walk");
+    }
+  };
+  // The filter sheet's walk choice: the same flow as the chip, with a threshold.
+  const chooseWalk = (minutes: WalkThreshold | null) => {
+    if (minutes !== null && !origin) {
+      setWalkAsk(minutes);
+      openLocation("walk");
+    } else changeFilters(withWalk(context, minutes));
   };
   const onLocationReady = () => {
-    if (locationReason === "walk" && !walkOn) changeFilters(toggleFilter(context, "walk"));
+    // Idempotent: a second report (double tap) finds the filter already on and writes nothing.
+    if (locationReason === "walk") changeFilters(withWalk(context, walkAsk ?? context.walkThreshold));
   };
   const originLabel =
     origin?.source === "start" ? `from ${origin.label}` : !origin && location.status === "outside" ? "Browsing Toronto" : null;
@@ -455,12 +494,9 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null, i
   const nextHorizon = NEXT_HORIZON[context.horizon];
   const showOffline = candidates.offline && data !== null;
   const stale = data?.dataAsOf && now.getTime() - Date.parse(data.dataAsOf) > STALE_MS ? data.dataAsOf : null;
-  const categoryChip =
-    context.categories.length === 0
-      ? "Category"
-      : context.categories.length === 1
-        ? categoryLabel(context.categories[0] as Category)
-        : `${context.categories.length} categories`;
+  const price = priceChoice(context);
+  // The body cross-fades when the horizon or a filter changes (UX rule 3); the query swaps its own view.
+  const bodyKey = serialiseDiscoveryContext(withQuery(context, ""));
 
   const refresh = () => {
     candidates.retry();
@@ -714,7 +750,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null, i
             <span ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
           </div>
           <div role="group" aria-label="Filters" className={styles.chips}>
-            <Chip pressed={context.filters.includes("free")} onClick={() => changeFilters(toggleFilter(context, "free"))}>
+            <Chip pressed={price === "free"} onClick={() => changeFilters(withPrice(context, price === "free" ? "any" : "free"))}>
               Free
             </Chip>
             <Chip
@@ -725,30 +761,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null, i
             >
               Near me
             </Chip>
-            <Chip
-              pressed={context.filters.includes("under25")}
-              onClick={() => changeFilters(toggleFilter(context, "under25"))}
-            >
-              Under $25
-            </Chip>
-            <Chip
-              active={context.categories.length > 0}
-              aria-haspopup="dialog"
-              aria-label={`Category: ${context.categories.length === 0 ? "all" : categoryChip}`}
-              onClick={() => setSheet("category")}
-            >
-              <span className={styles.chipValue}>{categoryChip}</span>
-              <Icon name="chevron-down" size={16} />
-            </Chip>
-            <Chip
-              active={context.neighbourhood !== null}
-              aria-haspopup="dialog"
-              aria-label={`Neighbourhood: ${context.neighbourhood ?? "anywhere"}`}
-              onClick={() => setSheet("neighbourhood")}
-            >
-              <span className={styles.chipValue}>{context.neighbourhood ?? "Neighbourhood"}</span>
-              <Icon name="chevron-down" size={16} />
-            </Chip>
+            <MoreFiltersChip count={sheetFilterCount(context, origin !== null)} onClick={() => setSheet("filters")} />
           </div>
         </header>
 
@@ -761,7 +774,7 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null, i
           className={styles.feed}
         >
           {searchBody}
-          <div key={context.horizon} className={styles.fade} hidden={searching}>
+          <div key={bodyKey} className={styles.fade} hidden={searching}>
             {body}
           </div>
         </section>
@@ -789,12 +802,26 @@ export function DiscoverScreen({ initialNow, initialQuery, initialData = null, i
         refreshing={candidates.state === "loading"}
         weatherCredit={weather?.attribution ?? null}
       />
-      <CategorySheet
-        open={sheet === "category"}
+      <FilterSheet
+        open={sheet === "filters"}
         onClose={() => setSheet(null)}
-        selected={context.categories}
+        walk={walkActive ? context.walkThreshold : null}
+        walkAsks={origin === null}
+        walkHint={
+          origin
+            ? `From ${origin.source === "start" ? origin.label : "where you are"}`
+            : "Asks where you’re starting from first"
+        }
+        onWalk={chooseWalk}
+        price={price}
+        onPrice={(p) => changeFilters(withPrice(context, p))}
+        categories={context.categories}
         counts={categoryCounts}
-        onChange={(categories) => changeFilters(withCategories(context, categories))}
+        onCategories={(categories) => changeFilters(withCategories(context, categories))}
+        neighbourhood={context.neighbourhood}
+        onNeighbourhood={() => setSheet("neighbourhood")}
+        active={sheetFilterCount(context, origin !== null)}
+        onClear={() => changeFilters(clearFilters(context))}
       />
       <NeighbourhoodSheet
         open={sheet === "neighbourhood"}

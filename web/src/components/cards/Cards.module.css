@@ -79,6 +79,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere; /* a word wider than the card (200 % text) breaks, not cut mid-letter (M8 S5) */
 }
 
 .clamp1 {
