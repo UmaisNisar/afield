@@ -85,3 +85,43 @@ test("delete everything (after a confirm step) clears saves", async ({ page, req
   await page.goto("/saved");
   await expect(page.getByText("Nothing saved yet")).toBeVisible();
 });
+
+// M8 S4: the plain-language notice at /privacy.
+test("the privacy notice opens from ⋯ More and from the Privacy sheet, dated and with every credit", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings and more" }).click();
+  await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: /^Privacy notice/ }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy notice" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Last updated 13 December 2026")).toBeVisible();
+  for (const heading of ["What stays on this phone", "What leaves this phone", "Location", "Your controls", "Sources and credits"]) {
+    await expect(page.getByRole("heading", { level: 2, name: heading })).toBeVisible();
+  }
+  const credits = page.getByTestId("credits");
+  await expect(credits).toContainText("Environment and Climate Change Canada");
+  await expect(credits).toContainText("Ticketmaster Discovery API, when its events are shown");
+  await expect(credits).toContainText("Google Gemini");
+
+  // The Privacy sheet shows the same credits and links to the notice.
+  const sheet = await openPrivacy(page);
+  await expect(sheet.getByTestId("credits")).toContainText("Environment and Climate Change Canada");
+  await sheet.getByRole("link", { name: "Privacy notice" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy notice" })).toBeVisible();
+});
+
+// Needs the production server (the service worker registers only in production builds).
+test("the privacy notice opens offline, styled, without having been visited", async ({ page, context }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => navigator.serviceWorker?.controller?.state === "activated", undefined, { timeout: 30_000 });
+  await context.setOffline(true);
+  try {
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy notice" })).toBeVisible();
+    // Its own stylesheet applied: the date line is --ink-3.
+    await expect(page.getByText("Last updated 13 December 2026")).toHaveCSS("color", "rgb(111, 103, 92)");
+  } finally {
+    await context.setOffline(false);
+  }
+});

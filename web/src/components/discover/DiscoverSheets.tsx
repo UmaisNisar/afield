@@ -5,36 +5,96 @@ import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import type { CardEvent } from "@/components/feed/FeedActions";
 import { CATEGORIES, type Category } from "@/lib/contracts";
+import { PRICE_CHOICES, WALK_THRESHOLDS, type PriceChoice, type WalkThreshold } from "@/lib/discovery-context";
 import { categoryLabel } from "@/lib/format/labels";
 import styles from "./DiscoverSheets.module.css";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export interface CategorySheetProps {
+const WALK_CHOICES: ReadonlyArray<{ value: WalkThreshold | null; label: string }> = [
+  { value: null, label: "Off" },
+  ...WALK_THRESHOLDS.map((value) => ({ value, label: `${value} min` })),
+];
+const PRICE_LABELS: Record<PriceChoice, string> = { any: "Any", free: "Free", under25: "Under $25" };
+
+export interface FilterSheetProps {
   open: boolean;
   onClose(): void;
-  selected: readonly Category[];
+  /** The walk threshold that narrows the feed now; null = off (also while there is no origin). */
+  walk: WalkThreshold | null;
+  /** Choosing a walk asks for a starting point first (no origin yet). */
+  walkAsks: boolean;
+  /** One line under the walk choices: where walks are measured from. */
+  walkHint: string;
+  onWalk(minutes: WalkThreshold | null): void;
+  price: PriceChoice;
+  onPrice(price: PriceChoice): void;
+  categories: readonly Category[];
   /** Events per category in this horizon (with the other filters applied). */
   counts: ReadonlyMap<Category, number>;
-  onChange(categories: Category[]): void;
+  onCategories(categories: Category[]): void;
+  neighbourhood: string | null;
+  /** Opens the neighbourhood picker. */
+  onNeighbourhood(): void;
+  /** Active groups (sheetFilterCount): Clear is inert at 0. */
+  active: number;
+  onClear(): void;
 }
 
-/** Multi-select over the eight families. Changes apply at once; the feed updates behind the sheet. */
-export function CategorySheet({ open, onClose, selected, counts, onChange }: CategorySheetProps) {
-  const toggle = (c: Category, on: boolean) =>
-    onChange(on ? [...selected, c] : selected.filter((s) => s !== c));
+/**
+ * The filters behind the "More" chip (UX_DESIGN §1 rule 4, M8 S2). Fixed height with internal
+ * scroll; every choice applies at once and the feed cross-fades behind the sheet.
+ */
+export function FilterSheet(props: FilterSheetProps) {
+  const { open, onClose, walk, walkAsks, walkHint, onWalk, price, onPrice, categories, counts, onCategories } = props;
+  const toggle = (c: Category, on: boolean) => onCategories(on ? [...categories, c] : categories.filter((s) => s !== c));
   return (
-    <Sheet open={open} onClose={onClose} title="Category" detent="medium">
-      <div className={styles.toolbar}>
-        <span className={styles.summary}>{selected.length === 0 ? "All categories" : `${selected.length} selected`}</span>
-        {selected.length > 0 ? (
-          <button type="button" className={styles.clear} onClick={() => onChange([])}>
-            Clear
-          </button>
-        ) : null}
-      </div>
-      <fieldset className={styles.options}>
-        <legend className="visually-hidden">Show these categories</legend>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Filters"
+      detent="large"
+      action={
+        <button
+          type="button"
+          className={styles.clear}
+          aria-disabled={props.active === 0 || undefined}
+          onClick={() => props.active > 0 && props.onClear()}
+        >
+          Clear
+        </button>
+      }
+    >
+      <fieldset className={styles.group}>
+        <legend className={styles.groupTitle}>Walking distance</legend>
+        <div className={styles.segments}>
+          {WALK_CHOICES.map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              className={styles.segment}
+              aria-pressed={walk === o.value}
+              aria-haspopup={walkAsks && o.value !== null ? "dialog" : undefined}
+              onClick={() => onWalk(o.value)}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <p className={styles.groupHint}>{walkHint}</p>
+      </fieldset>
+      <fieldset className={styles.group}>
+        <legend className={styles.groupTitle}>Price</legend>
+        <div className={styles.segments}>
+          {PRICE_CHOICES.map((p) => (
+            <button key={p} type="button" className={styles.segment} aria-pressed={price === p} onClick={() => onPrice(p)}>
+              {PRICE_LABELS[p]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className={`${styles.group} ${styles.options}`}>
+        <legend className={styles.groupTitle}>Categories</legend>
         {CATEGORIES.map((c) => {
           const n = counts.get(c) ?? 0;
           return (
@@ -42,7 +102,7 @@ export function CategorySheet({ open, onClose, selected, counts, onChange }: Cat
               <input
                 type="checkbox"
                 className={styles.input}
-                checked={selected.includes(c)}
+                checked={categories.includes(c)}
                 onChange={(e) => toggle(c, e.target.checked)}
               />
               <span className={styles.label}>{categoryLabel(c)}</span>
@@ -53,6 +113,13 @@ export function CategorySheet({ open, onClose, selected, counts, onChange }: Cat
           );
         })}
       </fieldset>
+      <div className={styles.group}>
+        <button type="button" className={styles.pick} aria-haspopup="dialog" onClick={props.onNeighbourhood}>
+          <span className={styles.groupTitle}>Neighbourhood</span>
+          <span className={styles.label}>{props.neighbourhood ?? "Anywhere in Toronto"}</span>
+          <Icon name="chevron-down" size={16} />
+        </button>
+      </div>
     </Sheet>
   );
 }
@@ -166,7 +233,7 @@ export interface MoreSheetProps {
 /** Discover's ⋯: settings is not a destination (UX_DESIGN §2). */
 export function MoreSheet({ open, onClose, onRefresh, onPrivacy, onLocation, refreshing, weatherCredit }: MoreSheetProps) {
   return (
-    <Sheet open={open} onClose={onClose} title="More">
+    <Sheet open={open} onClose={onClose} title="More" detent="medium">
       <ul className={styles.menu}>
         <li>
           <button type="button" className={styles.menuItem} onClick={onRefresh} aria-disabled={refreshing || undefined}>
@@ -194,6 +261,15 @@ export function MoreSheet({ open, onClose, onRefresh, onPrivacy, onLocation, ref
               <span className={styles.menuHint}>Personalisation, reset and delete</span>
             </span>
           </button>
+        </li>
+        <li>
+          <Link href="/privacy" className={styles.menuItem} onClick={onClose}>
+            <Icon name="file-text" size={20} />
+            <span className={styles.menuText}>
+              <span>Privacy notice</span>
+              <span className={styles.menuHint}>What leaves this phone, and credits</span>
+            </span>
+          </Link>
         </li>
       </ul>
       {weatherCredit ? <p className={styles.note}>Weather: {weatherCredit}</p> : null}

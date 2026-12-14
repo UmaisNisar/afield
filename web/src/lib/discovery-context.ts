@@ -174,6 +174,40 @@ export function withWalkThreshold(context: DiscoveryContext, walkThreshold: Walk
   return { ...context, walkThreshold: parseWalkThreshold(String(walkThreshold)) };
 }
 
+/** The filter sheet's walk control: off, or on at a threshold. */
+export function withWalk(context: DiscoveryContext, minutes: WalkThreshold | null): DiscoveryContext {
+  const others: readonly Filter[] = context.filters.filter((f) => f !== "walk");
+  if (minutes === null) return { ...context, filters: others, walkThreshold: DEFAULT_WALK };
+  return { ...context, filters: FILTERS.filter((f) => f === "walk" || others.includes(f)), walkThreshold: parseWalkThreshold(String(minutes)) };
+}
+
+/** Price is one choice in the UI. The URL may carry both (old links); Free is the stricter, so it wins. */
+export const PRICE_CHOICES = ["any", "free", "under25"] as const;
+export type PriceChoice = (typeof PRICE_CHOICES)[number];
+
+export function priceChoice(context: DiscoveryContext): PriceChoice {
+  if (context.filters.includes("free")) return "free";
+  return context.filters.includes("under25") ? "under25" : "any";
+}
+
+export function withPrice(context: DiscoveryContext, price: PriceChoice): DiscoveryContext {
+  const others: readonly Filter[] = context.filters.filter((f) => f !== "free" && f !== "under25");
+  return { ...context, filters: FILTERS.filter((f) => f === price || others.includes(f)) };
+}
+
+/**
+ * How many of the filter sheet's groups narrow the feed (walk, price, categories, neighbourhood),
+ * for the More chip's badge. Walk counts only with an origin, as in hasFilters.
+ */
+export function sheetFilterCount(context: DiscoveryContext, walkApplies = true): number {
+  return (
+    Number(walkApplies && context.filters.includes("walk")) +
+    Number(priceChoice(context) !== "any") +
+    Number(context.categories.length > 0) +
+    Number(context.neighbourhood !== null)
+  );
+}
+
 export function withQuery(context: DiscoveryContext, query: string): DiscoveryContext {
   return { ...context, query: parseQuery(query) };
 }

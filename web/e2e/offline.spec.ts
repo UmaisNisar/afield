@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { settle } from "./helpers";
 
 const PAPER = "rgb(245, 239, 230)";
 
@@ -44,6 +45,79 @@ test("offline: precached screens work with their CSS and JS; others fall back to
     await page.goto("/design");
     await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();
     await expect(page.locator("body")).toHaveCSS("background-color", PAPER);
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
+// M8 S6: the sheets are lazy chunks (components/lazySheet.tsx). The service worker precaches the
+// chunks the pages' scripts load directly, so each sheet opens offline on its very first open.
+test("offline: every lazy sheet opens on its first open, from the service worker's precache", async ({ page, context }) => {
+  // Install the worker from a page that runs no app code: the app itself would load the sheets
+  // when idle (through the worker, which caches them too) and hide a precache that missed them.
+  await page.goto("/api/health");
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.register("/sw.js?v=e2e-lazy", { scope: "/" });
+    await navigator.serviceWorker.ready;
+    if (registration.active?.state !== "activated") {
+      await new Promise((resolve) => registration.active?.addEventListener("statechange", resolve));
+    }
+  });
+
+  // Same rule as the worker: chunks named in the scripts the precached pages reference.
+  const precache = await page.evaluate(async () => {
+    const stat = (await caches.keys()).find((n) => n.startsWith("afield-static-"));
+    if (!stat) return null;
+    const cache = await caches.open(stat);
+    const scripts = new Set<string>();
+    for (const path of ["/", "/map", "/saved", "/privacy", "/offline"]) {
+      const html = await (await fetch(path)).text();
+      for (const m of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"?#]+\.js)"/g)) scripts.add(m[1] as string);
+    }
+    const lazy = new Set<string>();
+    for (const path of scripts) {
+      const body = (await (await cache.match(path))?.text()) ?? "";
+      for (const m of body.matchAll(/"(static\/chunks\/[\w.-]+\.(?:js|css))"/g)) lazy.add(`/_next/${m[1]}`);
+    }
+    const missing: string[] = [];
+    for (const url of lazy) if (!scripts.has(url) && !(await cache.match(url))) missing.push(url);
+    let largest = 0;
+    for (const request of await cache.keys()) largest = Math.max(largest, (await (await cache.match(request))!.text()).length);
+    return { lazy: lazy.size, missing, largest };
+  });
+  expect(precache, "static cache").not.toBeNull();
+  expect(precache!.lazy).toBeGreaterThan(0);
+  expect(precache!.missing).toEqual([]);
+  // MapLibre (~1 MB raw) is loaded by the Map screen's chunk, one level further: never precached.
+  expect(precache!.largest).toBeLessThan(600_000);
+
+  // Nothing may come from the HTTP cache: only the service worker's caches serve this offline.
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Network.clearBrowserCache");
+  await context.setOffline(true);
+  try {
+    await page.goto("/?h=week");
+    await settle(page);
+
+    await page.getByRole("button", { name: "Settings and more" }).click();
+    const more = page.getByRole("dialog", { name: "More" });
+    await expect(more).toBeVisible();
+    await more.getByRole("button", { name: /^Privacy/ }).click();
+    await expect(page.getByRole("dialog", { name: "Privacy" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Privacy" })).toBeHidden();
+
+    await page.getByRole("button", { name: "Settings and more" }).click();
+    await page.getByRole("dialog", { name: "More" }).getByRole("button", { name: /^Starting point/ }).click();
+    await expect(page.getByRole("dialog", { name: "Starting point" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByTestId("more-filters").click();
+    await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Surprise me" }).click();
+    await expect(page.getByRole("dialog", { name: "Surprise me" })).toBeVisible();
   } finally {
     await context.setOffline(false);
   }

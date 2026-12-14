@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
-import { SurpriseSheet } from "@/components/surprise/SurpriseSheet";
+import { lazySheet } from "@/components/lazySheet";
+import type { SurpriseSheetProps } from "@/components/surprise/SurpriseSheet";
 import { parseDiscoveryContext, withContext } from "@/lib/discovery-context";
 import styles from "./AppChrome.module.css";
 
@@ -13,6 +14,12 @@ const DESTINATIONS: ReadonlyArray<{ href: string; label: string; icon: IconName 
   { href: "/map", label: "Map", icon: "map" },
   { href: "/saved", label: "Saved", icon: "heart" },
 ];
+
+// Its own chunk, off every route's first load (M8 S6, components/lazySheet.tsx).
+const SurpriseSheet = lazySheet<SurpriseSheetProps>(
+  () => import("@/components/surprise/SurpriseSheet").then((m) => m.SurpriseSheet),
+  (props) => props.openedAt !== null,
+);
 
 /** Scroll distance (px) that must accumulate in one direction before the capsule changes mode. */
 const SCROLL_HYSTERESIS = 8;

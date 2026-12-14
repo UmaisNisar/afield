@@ -1,0 +1,4 @@
+{
+  "$comment": "Ceiling for Discover's (/) initial JS, gzip -6 bytes, checked by scripts/check-js-budget.mjs after `next build` (CI: ci-web.yml). It is a ratchet, not the 150 KB budget: Next + React alone are ~132 KB gz, so the M8 measurement (186,864 B) plus ~2 KB headroom. Lower it whenever Discover shrinks; raise it only with a reason recorded in docs/TECHNICAL_ARCHITECTURE.md §8.",
+  "discoverInitialJsGzBytes": 189000
+}

@@ -74,36 +74,6 @@ test("Free filter narrows the feed to stated-free events and survives reload", a
   expect(new Set(await prices())).toEqual(new Set(["Free"]));
 });
 
-test("category and neighbourhood pickers write the URL and survive reload", async ({ page }) => {
-  await page.goto("/?h=week");
-  await feedReady(page);
-
-  await page.getByRole("button", { name: "Category: all" }).click();
-  const sheet = page.getByRole("dialog", { name: "Category" });
-  await expect(sheet).toBeVisible();
-  await sheet.getByRole("checkbox", { name: "Stage & screen" }).check();
-  await expect(page).toHaveURL(/c=stage-screen/);
-  await page.keyboard.press("Escape");
-  await expect(sheet).toBeHidden();
-  await expect(page.getByRole("button", { name: "Category: Stage & screen" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Neighbourhood: anywhere" }).click();
-  const hood = page.getByRole("dialog", { name: "Neighbourhood" });
-  await expect(hood).toBeVisible();
-  // The list holds only neighbourhoods present in this week's (filtered) events, most first.
-  const first = hood.getByRole("radio").nth(1);
-  const name = (await first.evaluate((el) => el.closest("label")?.querySelector("span")?.textContent)) ?? "";
-  expect(name).not.toBe("");
-  await first.click();
-  await expect(hood).toBeHidden(); // a tap picks and closes
-  await expect(page).toHaveURL(/&n=/);
-
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Category: Stage & screen" })).toBeVisible();
-  await expect(page.getByRole("button", { name: `Neighbourhood: ${name}` })).toBeVisible();
-  await feedReady(page);
-});
-
 test("a filter with no matches says so and offers a way out", async ({ page }) => {
   await page.goto("/?h=week&n=Nowhere+Near+Here");
   const thin = page.getByTestId("thin-state");
@@ -248,9 +218,9 @@ test("axe: Discover with the real feed, search results and a picker open", async
   expect(await axeBlocking(page), "search").toEqual([]);
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Category: all" }).click();
-  await expect(page.getByRole("dialog", { name: "Category" })).toBeVisible();
-  expect(await axeBlocking(page), "category sheet").toEqual([]);
+  await page.getByTestId("more-filters").click();
+  await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+  expect(await axeBlocking(page), "filter sheet").toEqual([]);
 });
 
 test("⋯ opens More: Refresh reshuffles quietly, Privacy opens the privacy sheet", async ({ page }) => {

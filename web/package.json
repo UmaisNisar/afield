@@ -15,6 +15,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run --config test/vitest.config.mts",
+    "check:budget": "node scripts/check-js-budget.mjs",
     "e2e": "npm run build && playwright test",
     "icons": "node scripts/icons.mjs"
   },

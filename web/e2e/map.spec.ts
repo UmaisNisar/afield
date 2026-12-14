@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { box, capsule, settle, surprise } from "./helpers";
 
@@ -96,6 +97,23 @@ test("renders markers from the fixture data; a marker tap opens its card", async
   // Tapping empty map clears the selection and goes back to Peek.
   await page.mouse.click(40, 300);
   await expect(sheet(page)).toHaveAttribute("data-detent", "peek");
+});
+
+// M8 S5: axe with the card sheet open (here, not in a11y-sheets.spec.ts: it needs this project's WebGL).
+test("axe: the map with an event's card open has no serious or critical violations", async ({ page }) => {
+  const place = await lonePlace(page);
+  await openMapAt(page, place);
+  await tapCentre(page);
+  await expect(page.getByTestId("map-carousel").locator(`[data-event-id="${place.id}"]`)).toBeVisible();
+  // Contrast is measured on settled pixels: wait for the detent change to finish.
+  await expect
+    .poll(() => sheet(page).evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length))
+    .toBe(0);
+  const results = await new AxeBuilder({ page }).analyze();
+  const blocking = results.violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(" ")) }));
+  expect(blocking).toEqual([]);
 });
 
 test("tab switch keeps ?h= and filters and never re-creates the map", async ({ page }) => {

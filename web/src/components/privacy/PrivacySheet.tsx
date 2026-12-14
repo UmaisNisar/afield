@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 import { Button } from "@/components/Button";
 import { Sheet } from "@/components/Sheet";
@@ -7,11 +8,9 @@ import { useOrigin, type LocationStatus } from "@/lib/geo/origin";
 import { usePrivacy } from "@/lib/store/settings";
 import { describeProfile } from "@/lib/ranking/describe";
 import { useSignalSummary, useSignalsReady } from "@/lib/store/signals";
+import { Credits } from "./Credits";
 import { whyText } from "./explain";
 import styles from "./PrivacySheet.module.css";
-
-const LICENCE_URL = "https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/";
-const OGL_TORONTO = "Contains information licensed under the Open Government Licence – Toronto.";
 
 function WhyAmISeeingThis({ personalisation }: { personalisation: boolean }) {
   const summary = useSignalSummary();
@@ -155,6 +154,11 @@ export function PrivacySheet({ open, onClose }: PrivacySheetProps) {
             No analytics, ads, trackers or fingerprinting. Fonts are served by Afield. Your location never leaves this
             phone.
           </p>
+          <p className={styles.text}>
+            <Link href="/privacy" className={styles.link} onClick={close}>
+              Privacy notice
+            </Link>
+          </p>
         </section>
 
         <LocationControls id={switchId} />
@@ -226,31 +230,7 @@ export function PrivacySheet({ open, onClose }: PrivacySheetProps) {
           <h3 id={`${switchId}-credits`} className={styles.heading}>
             Sources and credits
           </h3>
-          <ul className={styles.list}>
-            <li>
-              Events from the City of Toronto’s Festivals &amp; Events open data. {OGL_TORONTO}
-            </li>
-            <li>
-              Programs from Toronto Public Library’s events open data, published by the City of Toronto. {OGL_TORONTO}
-            </li>
-            <li>Neighbourhood boundaries and library branch locations from City of Toronto open data. {OGL_TORONTO}</li>
-            <li>
-              Transit stops and routes from the TTC’s GTFS schedule data, and Green P lots, rates and occupancy from the Toronto
-              Parking Authority, both published by the City of Toronto. {OGL_TORONTO}
-            </li>
-            <li>
-              Map tiles from OpenFreeMap. Map design © OpenMapTiles (CC BY 4.0). Map data © OpenStreetMap contributors (ODbL).
-              Map rendering: MapLibre GL JS (BSD-3-Clause).
-            </li>
-            <li>Fonts: Fraunces and Instrument Sans (SIL Open Font License). Icons: Lucide (ISC licence).</li>
-          </ul>
-          <p className={styles.text}>
-            <a href={LICENCE_URL} target="_blank" rel="noopener noreferrer" className={styles.link}>
-              Open Government Licence – Toronto
-              <span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
-          </p>
-          <p className={styles.text}>Each event page names its source and when it was last checked.</p>
+          <Credits />
         </section>
       </div>
     </Sheet>

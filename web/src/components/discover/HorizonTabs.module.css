@@ -1,7 +1,25 @@
+/*
+ * Scrolls sideways when the tabs don't fit (200 % text, M8 S5) instead of cutting "This month" off.
+ * The 4 px padding, cancelled by the margin, keeps the focus ring inside the scroll box, so the
+ * layout at normal sizes is unchanged.
+ */
 .tablist {
   display: flex;
   gap: var(--s-5);
-  height: var(--hit);
+  height: calc(var(--hit) + 8px);
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  flex: none;
 }
 
 .tab {

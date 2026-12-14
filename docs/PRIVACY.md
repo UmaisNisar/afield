@@ -30,6 +30,9 @@ There is **no** analytics SDK, ad SDK, fingerprinting or third-party tracking pi
 self-hosted. Map tiles come from OpenFreeMap, so the tile server sees the viewer's IP and which
 tiles (roughly, which part of Toronto) they view. This is the one third-party request that reveals
 browsing area, and it's disclosed in the privacy notice. Self-hosting PMTiles would remove it.
+Event images (Ticketmaster's, when its events are shown) load straight from the source's image
+server, which sees the viewer's IP and which images load; the notice discloses this too (M8).
+Proxying images through our own host would remove it.
 
 ## 2. What we never do
 

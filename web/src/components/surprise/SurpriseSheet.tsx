@@ -13,7 +13,8 @@ import { addShown, clearShown, readShown, surpriseResets } from "@/lib/client/su
 import { formatSlot } from "@/lib/format/time";
 import { useWeatherForecast } from "@/components/discover/useWeather";
 import { useOrigin, walkFrom, type Origin } from "@/lib/geo/origin";
-import { NO_FILTERS, SURPRISE_KINDS, rankingConfig, surprise, windowEnded, type RankingInput, type SurpriseSlot } from "@/lib/ranking";
+import { NO_FILTERS, rankingConfig, windowEnded, type RankingInput } from "@/lib/ranking";
+import { SURPRISE_KINDS, surprise, type SurpriseSlot } from "@/lib/ranking/surprise";
 import { useSaves } from "@/lib/store/saves";
 import { useDeviceSeed, usePrivacy } from "@/lib/store/settings";
 import { useSignalSummary, useSignalsReady } from "@/lib/store/signals";

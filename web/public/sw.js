@@ -1,9 +1,14 @@
 /* global self, caches, fetch, URL, Response, Headers, setTimeout */
 /*
  * Afield service worker (hand-written, no build step).
- * - Install: precache the HTML of the top-level screens and /offline, plus every static asset
+ * - Install: precache the HTML of the top-level screens, /privacy and /offline, plus every static asset
  *   their HTML references. Client-side tab switches never hit the SW as navigations, so this is
  *   what makes Discover, Map and Saved open offline.
+ * - Install also precaches the lazy chunks those scripts load directly (M8 S6: the sheets, and the
+ *   Map screen's own code), found as "static/chunks/…" strings in them, so a sheet opens offline
+ *   on its first open. One level only: chunks that lazy code loads in turn (MapLibre, ~290 KB gz,
+ *   imported by the Map screen) still cache on first use, so a visitor who never opens Map never
+ *   downloads it. A lazy chunk that fails to precache doesn't fail the install.
  * - Navigations: network first with a 3 s timeout. On timeout, a cached copy if there is one (the
  *   network response still refreshes the cache in the background); on failure, the cached page,
  *   then /offline.
@@ -29,12 +34,14 @@ const PAGES = `afield-pages-${VERSION}`;
 const STATIC = `afield-static-${VERSION}`;
 const RUNTIME = `afield-runtime-${VERSION}`;
 const OFFLINE_URL = "/offline";
-const PRECACHE_PAGES = ["/", "/map", "/saved", OFFLINE_URL];
+const PRECACHE_PAGES = ["/", "/map", "/saved", "/privacy", OFFLINE_URL];
 const NAVIGATION_TIMEOUT_MS = 3000;
 const MAX_PAGES = 30;
 const MAX_RUNTIME = 60;
 const FROM_CACHE_HEADER = "x-afield-from-cache";
 const ASSET_PATTERN = /(?:src|href)="(\/_next\/static\/[^"?#]+)"/g;
+// Turbopack's chunk loaders name their chunks relative to /_next/: ["static/chunks/abc.js", …].
+const LAZY_CHUNK_PATTERN = /"(static\/chunks\/[\w.-]+\.(?:js|css))"/g;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -47,7 +54,18 @@ self.addEventListener("install", (event) => {
         for (const match of (await response.clone().text()).matchAll(ASSET_PATTERN)) assets.add(match[1]);
         await pages.put(path, response);
       }
-      await (await caches.open(STATIC)).addAll([...assets]);
+      const statics = await caches.open(STATIC);
+      await statics.addAll([...assets]);
+      const lazy = new Set();
+      for (const path of assets) {
+        if (!path.endsWith(".js")) continue;
+        const script = await statics.match(path);
+        for (const match of ((await script?.text()) ?? "").matchAll(LAZY_CHUNK_PATTERN)) {
+          const url = `/_next/${match[1]}`;
+          if (!assets.has(url)) lazy.add(url);
+        }
+      }
+      await Promise.all([...lazy].map((url) => statics.add(url).catch(() => {})));
       await self.skipWaiting();
     })(),
   );

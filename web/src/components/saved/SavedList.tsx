@@ -81,6 +81,8 @@ export function SavedList({ headingRef }: { headingRef: RefObject<HTMLHeadingEle
   const [state, setState] = useState<RefreshState>("idle");
   const [changes, setChanges] = useState<ReadonlyMap<string, SlotChange>>(() => new Map(sessionChanges));
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  // The save Undo just put back: its row opens to its height (no jump) and takes focus.
+  const [restored, setRestored] = useState<string | null>(null);
   const latest = useRef<readonly SavedEvent[]>(saved);
 
   useEffect(() => {
@@ -116,11 +118,23 @@ export function SavedList({ headingRef }: { headingRef: RefObject<HTMLHeadingEle
       setToast({
         id: Date.now(),
         text: `Removed “${removed.title}”`,
-        action: { label: "Undo", onClick: () => void restore(removed) },
+        action: {
+          label: "Undo",
+          // The same object back (snapshot and savedAt), so it returns to the same place in the list.
+          onClick: () =>
+            void restore(removed).then(() => {
+              setRestored(removed.id);
+              // The toast (and its button) is going away: focus the restored row's link instead.
+              window.requestAnimationFrame(() => {
+                document.querySelector<HTMLElement>(`[data-saved-id="${CSS.escape(removed.id)}"] a`)?.focus();
+              });
+            }),
+        },
       });
     },
     [remove, restore, headingRef],
   );
+  const entered = useCallback(() => setRestored(null), []);
 
   // One toast for every state, so its live region stays mounted when the last save is removed.
   const toastEl = <Toast message={toast} onDismiss={() => setToast(null)} />;
@@ -150,6 +164,8 @@ export function SavedList({ headingRef }: { headingRef: RefObject<HTMLHeadingEle
                   upcoming
                   change={changes.get(s.id)}
                   onRemove={(item) => void onRemove(item)}
+                  entering={restored === s.id}
+                  onEntered={entered}
                 />
               ))}
             </ul>
@@ -168,6 +184,8 @@ export function SavedList({ headingRef }: { headingRef: RefObject<HTMLHeadingEle
                   upcoming={false}
                   change={undefined}
                   onRemove={(item) => void onRemove(item)}
+                  entering={restored === s.id}
+                  onEntered={entered}
                 />
               ))}
             </ul>

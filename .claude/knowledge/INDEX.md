@@ -2,6 +2,18 @@
 
 Quirks and gotchas, newest first. Each line: the fact, then where it came from.
 
+## Launch (learned in M8, 2026-12-14)
+- **An e2e that clicks the capsule after `page.reload()` must `settle(page)` first.** The capsule is
+  prerendered without the query string and swapped for the live one on hydration; a click in that
+  gap lands on `/map` with no context (round-trip spec failed 2 of 8; 10/10 with `settle`).
+- **A workflow step without `shell:` runs `bash -e {0}`, with no pipefail.** `cmd | tee f` then
+  hides cmd's exit code. Set `shell: bash` (it adds `-o pipefail`), as the ingest Health step does.
+- **`vercel firewall rules add --condition '{json}'` must run from Git Bash.** PowerShell's native
+  argument passing mangles the quotes ("Invalid condition JSON"). Hobby allows 1 rate-limit rule
+  (of 3 custom rules) and 1 M checked requests a month; rules stage first, then `firewall publish`.
+- **GitHub auto-merge is disabled on UmaisNisar/afield**: wait for checks (`gh pr checks --watch`),
+  then `gh pr merge --merge`.
+
 ## AI enrichment, web side (learned in M7 part B, 2026-12-02)
 - **e2e test-only rows in the database go through `web/test/db/e2e-scenarios.ts`**, seeded by
   `setupE2eDatabase` after the fixture loads. Use it when the page is server-rendered (event

@@ -17,7 +17,8 @@ import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { CircleButton } from "@/components/CircleButton";
 import { Icon } from "@/components/Icon";
-import { CategorySheet, NeighbourhoodSheet } from "@/components/discover/DiscoverSheets";
+import { FilterSheet, NeighbourhoodSheet } from "@/components/discover/DiscoverSheets";
+import { MoreFiltersChip } from "@/components/discover/MoreFiltersChip";
 import { HORIZON_LABELS } from "@/components/discover/HorizonTabs";
 import { eventPath } from "@/components/feed/FeedActions";
 import { LocationSheet, type LocationReason } from "@/components/location/LocationSheet";
@@ -29,20 +30,24 @@ import {
   clearFilters,
   hasFilters,
   parseDiscoveryContext,
+  priceChoice,
   serialiseDiscoveryContext,
+  sheetFilterCount,
   toFeedFilters,
   toggleFilter,
   withCategories,
   withNeighbourhood,
+  withPrice,
+  withWalk,
   parseQuery,
   withQuery,
   type DiscoveryContext,
   type Horizon,
+  type WalkThreshold,
 } from "@/lib/discovery-context";
 import type { LatLng } from "@/lib/geo/distance";
 import { useOrigin, walkFrom } from "@/lib/geo/origin";
 import { originState } from "@/lib/geo/origin-core";
-import { categoryLabel } from "@/lib/format/labels";
 import { FOCUS_ZOOM, DEFAULT_CAMERA } from "@/lib/map/config";
 import { fromFeedItem, fromSearchResult, type MapEvent } from "@/lib/map/events";
 import { FEATURED_COUNT, buildMarkers, groupByLocation, locationKey } from "@/lib/map/geojson";
@@ -80,7 +85,7 @@ const VIEWPORT_DEBOUNCE_MS = 300;
 /** Rows rendered at a time in the Expanded list (Month can hold over a thousand in view). */
 const LIST_PAGE = 60;
 
-type SheetKind = "horizon" | "category" | "neighbourhood" | "location";
+type SheetKind = "horizon" | "filters" | "neighbourhood" | "location";
 type EngineState = "loading" | "ready" | "failed";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -152,6 +157,8 @@ export function MapScreen({ active }: { active: boolean }) {
   };
 
   const changeFilters = (next: DiscoveryContext) => {
+    // A choice that changes nothing (a double tap, the chosen segment again) writes and records nothing.
+    if (serialiseDiscoveryContext(next) === contextQuery) return;
     write(next);
     recordSignal({ type: "filter", eventId: null, category: null, venue: null });
   };
@@ -562,12 +569,24 @@ export function MapScreen({ active }: { active: boolean }) {
 
   const walkOn = context.filters.includes("walk");
   const walkActive = walkOn && origin !== null;
+  // The walk threshold chosen in the filter sheet while there was no origin; null = keep the current one.
+  const [walkAsk, setWalkAsk] = useState<WalkThreshold | null>(null);
   const onWalkChip = () => {
     if (origin) changeFilters(toggleFilter(context, "walk"));
-    else openLocation("walk");
+    else {
+      setWalkAsk(null);
+      openLocation("walk");
+    }
+  };
+  const chooseWalk = (minutes: WalkThreshold | null) => {
+    if (minutes !== null && !origin) {
+      setWalkAsk(minutes);
+      openLocation("walk");
+    } else changeFilters(withWalk(context, minutes));
   };
   const onLocationReady = () => {
-    if (locationReason === "walk" && !walkOn) changeFilters(toggleFilter(context, "walk"));
+    // Idempotent: a second report (double tap) finds the filter already on and writes nothing.
+    if (locationReason === "walk") changeFilters(withWalk(context, walkAsk ?? context.walkThreshold));
     if (locationReason !== "locate") return;
     // The origin usually exists already when the sheet reports ready, so the effect above (keyed
     // on origin) would not run again: go there now, or once the engine is ready.
@@ -786,18 +805,14 @@ export function MapScreen({ active }: { active: boolean }) {
   /* ------------------------------------------------------------ pickers */
 
   const pool = useMemo(() => {
-    if (sheet !== "category" && sheet !== "neighbourhood") return [];
+    if (sheet !== "filters" && sheet !== "neighbourhood") return [];
     if (!data || expired) return [];
     const windowEnd = Date.parse(data.window.end);
     return data.candidates.filter((c) => !summary.dismissed.has(c.id) && nextSlot(c, now, windowEnd) !== null);
   }, [sheet, data, expired, summary.dismissed, now]);
 
-  const categoryChip =
-    context.categories.length === 0
-      ? "Category"
-      : context.categories.length === 1
-        ? categoryLabel(context.categories[0] as Category)
-        : `${context.categories.length} categories`;
+  const price = priceChoice(context);
+  const sheetFilters = sheetFilterCount(context, origin !== null);
 
   /* ------------------------------------------------------------ render */
 
@@ -876,33 +891,13 @@ export function MapScreen({ active }: { active: boolean }) {
             {HORIZON_LABELS[context.horizon]}
             <Icon name="chevron-down" size={16} />
           </Chip>
-          <Chip pressed={context.filters.includes("free")} onClick={() => changeFilters(toggleFilter(context, "free"))}>
+          <Chip pressed={price === "free"} onClick={() => changeFilters(withPrice(context, price === "free" ? "any" : "free"))}>
             Free
           </Chip>
           <Chip pressed={walkActive} aria-haspopup={origin ? undefined : "dialog"} onClick={onWalkChip}>
             Near me
           </Chip>
-          <Chip pressed={context.filters.includes("under25")} onClick={() => changeFilters(toggleFilter(context, "under25"))}>
-            Under $25
-          </Chip>
-          <Chip
-            active={context.categories.length > 0}
-            aria-haspopup="dialog"
-            aria-label={`Category: ${context.categories.length === 0 ? "all" : categoryChip}`}
-            onClick={() => setSheet("category")}
-          >
-            {categoryChip}
-            <Icon name="chevron-down" size={16} />
-          </Chip>
-          <Chip
-            active={context.neighbourhood !== null}
-            aria-haspopup="dialog"
-            aria-label={`Neighbourhood: ${context.neighbourhood ?? "anywhere"}`}
-            onClick={() => setSheet("neighbourhood")}
-          >
-            {context.neighbourhood ?? "Neighbourhood"}
-            <Icon name="chevron-down" size={16} />
-          </Chip>
+          <MoreFiltersChip count={sheetFilters} onClick={() => setSheet("filters")} />
         </div>
         {engineState === "failed" ? (
           <p className={styles.note} role="status" data-testid="map-note">
@@ -931,12 +926,26 @@ export function MapScreen({ active }: { active: boolean }) {
         value={context.horizon}
         onChange={(horizon) => write({ ...context, horizon })}
       />
-      <CategorySheet
-        open={sheet === "category"}
+      <FilterSheet
+        open={sheet === "filters"}
         onClose={() => setSheet(null)}
-        selected={context.categories}
+        walk={walkActive ? context.walkThreshold : null}
+        walkAsks={origin === null}
+        walkHint={
+          origin
+            ? `From ${origin.source === "start" ? origin.label : "where you are"}`
+            : "Asks where you’re starting from first"
+        }
+        onWalk={chooseWalk}
+        price={price}
+        onPrice={(p) => changeFilters(withPrice(context, p))}
+        categories={context.categories}
         counts={countCategories(pool, filters, originPoint)}
-        onChange={(categories) => changeFilters(withCategories(context, categories))}
+        onCategories={(categories) => changeFilters(withCategories(context, categories))}
+        neighbourhood={context.neighbourhood}
+        onNeighbourhood={() => setSheet("neighbourhood")}
+        active={sheetFilters}
+        onClear={() => changeFilters(clearFilters(context))}
       />
       <NeighbourhoodSheet
         open={sheet === "neighbourhood"}
